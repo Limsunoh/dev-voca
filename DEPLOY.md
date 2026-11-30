@@ -689,6 +689,11 @@ Railway 를 Pro 로 올려 Railway 의 백업을 쓰게 되면 처리방침 3절
    재시도는 하지 않는다. 성공하면 로그에 `restore check words|sentences|users|answers:
    3503|5329|5|25` 같은 줄이 남는다. 이 줄의 표 이름(vocab_word 등)을 바꾸는
    마이그레이션을 하면 여기도 고친다.
+   임시 Postgres 가 쓰는 `/tmp/pgcheck` 는 쓰기 전에 비운다(`find $d -mindepth 1 -delete`).
+   Railway 는 같은 배포를 다음 날 다시 돌릴 때 컨테이너의 `/tmp` 를 지우지 않는다. 비우지
+   않으면 새로 배포한 뒤 첫 실행만 되고 다음 실행은 `initdb: error: directory
+   "/tmp/pgcheck" exists but is not empty` 로 멈춘다. 실패한 날은 Railway 가 다음 실행을
+   새 배포로 띄워 다시 되므로, 백업이 하루씩 걸러 빠졌다(2026-11-26·28 새벽).
 4. 되살린 사본에서 정기 정리(아래 "정기 정리", 매일 UTC 18:00)가 지웠어야 할 행을 센다.
    발급 31일이 지난 로그인 토큰과, 만료된 지 하루가 지난 시도 횟수 행이다. 전날 정리가
    돌았으면 둘 다 0 이다. 0 이 아니면 백업 파일은 그대로 저장한 뒤 명령을 실패로 끝내
@@ -729,7 +734,7 @@ Schedule 을 바꾸면 Sentry 의 Crons > db-backup 일정도 같이 바꾼다. 
 새로 배포하고, 다음 날 로그에서 그 줄을 확인한다.
 
 ```
-timeout -k 60 50m sh -c 'set -eu; find /backups -name "*.part" -delete; find /backups -name "devvoca-*.dump" -mmin +$((BACKUP_KEEP_DAYS * 1440 - 180)) -print -delete; f=/backups/devvoca-$(date -u +%Y%m%dT%H%M%SZ).dump; pg_dump --dbname="$DATABASE_URL" --format=custom --file="$f.part"; d=/tmp/pgcheck; mkdir -p $d; chown postgres $d; gosu postgres initdb -D $d -A trust >/dev/null; gosu postgres pg_ctl -D $d -o "-c listen_addresses=" -w start >/dev/null; gosu postgres createdb check; gosu postgres pg_restore -d check --no-owner --no-privileges --exit-on-error "$f.part"; n=$(gosu postgres psql -d check -Atc "select (select count(*) from vocab_word), (select count(*) from vocab_sentence), (select count(*) from accounts_user), (select count(*) from learning_quizanswer)"); echo "restore check words|sentences|users|answers: $n"; test "${n%%|*}" -gt 0; s=$(gosu postgres psql -d check -Atc "select (select count(*) from accounts_logintoken where created < now() - make_interval(days => 31)) + (select count(*) from throttle_cache where expires < now() - make_interval(days => 1))") || s=err; echo "cleanup check stale rows: $s"; gosu postgres pg_ctl -D $d -w stop >/dev/null; mv "$f.part" "$f"; ls -l /backups; df -h /backups; test "$s" -eq 0; k=${SENTRY_DSN#https://}; h=${k#*@}; h=${h%%/*}; r=$(printf "GET /api/${k##*/}/cron/db-backup/${k%%@*}/?status=ok HTTP/1.1\r\nHost: $h\r\nConnection: close\r\n\r\n" | timeout 30 openssl s_client -quiet -connect "$h:443" -servername "$h" 2>/dev/null | head -n 1); echo "sentry check-in: $r"'
+timeout -k 60 50m sh -c 'set -eu; find /backups -name "*.part" -delete; find /backups -name "devvoca-*.dump" -mmin +$((BACKUP_KEEP_DAYS * 1440 - 180)) -print -delete; f=/backups/devvoca-$(date -u +%Y%m%dT%H%M%SZ).dump; pg_dump --dbname="$DATABASE_URL" --format=custom --file="$f.part"; d=/tmp/pgcheck; mkdir -p $d; find $d -mindepth 1 -delete; chown postgres $d; gosu postgres initdb -D $d -A trust >/dev/null; gosu postgres pg_ctl -D $d -o "-c listen_addresses=" -w start >/dev/null; gosu postgres createdb check; gosu postgres pg_restore -d check --no-owner --no-privileges --exit-on-error "$f.part"; n=$(gosu postgres psql -d check -Atc "select (select count(*) from vocab_word), (select count(*) from vocab_sentence), (select count(*) from accounts_user), (select count(*) from learning_quizanswer)"); echo "restore check words|sentences|users|answers: $n"; test "${n%%|*}" -gt 0; s=$(gosu postgres psql -d check -Atc "select (select count(*) from accounts_logintoken where created < now() - make_interval(days => 31)) + (select count(*) from throttle_cache where expires < now() - make_interval(days => 1))") || s=err; echo "cleanup check stale rows: $s"; gosu postgres pg_ctl -D $d -w stop >/dev/null; mv "$f.part" "$f"; ls -l /backups; df -h /backups; test "$s" -eq 0; k=${SENTRY_DSN#https://}; h=${k#*@}; h=${h%%/*}; r=$(printf "GET /api/${k##*/}/cron/db-backup/${k%%@*}/?status=ok HTTP/1.1\r\nHost: $h\r\nConnection: close\r\n\r\n" | timeout 30 openssl s_client -quiet -connect "$h:443" -servername "$h" 2>/dev/null | head -n 1); echo "sentry check-in: $r"'
 ```
 
 ### 되살리는 법
