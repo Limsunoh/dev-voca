@@ -25,25 +25,7 @@ Django REST framework, PostgreSQL, Next.js, Android TWA. 백엔드와 DB 는 Rai
 
 ## 시스템 구조
 
-```mermaid
-graph LR
-  App["폰 앱 (TWA)"] --> Next
-  subgraph Vercel
-    Next["Next.js 화면 서버<br/>서버 컴포넌트 · 서버 액션 · /api 중계"]
-  end
-  subgraph Railway
-    API["Django REST API"]
-    DB[("PostgreSQL")]
-    Backup["db-backup (매일)"]
-    Cleanup["cleanup (매일)"]
-  end
-  Next -- "로그인 토큰은 화면 서버만 들고 있음" --> API
-  API --> DB
-  Backup --> DB
-  Cleanup --> DB
-  Admin["관리자 명령"] -- "생성" --> Claude["Claude API"]
-  Admin -- "검수 전 상태로 저장" --> DB
-```
+<img src="docs/images/architecture.png" alt="시스템 구조. Android 앱(TWA)이 HTTPS 로 Vercel 의 Next.js 화면 서버를 부르고, 화면 서버가 로그인 토큰을 httpOnly 쿠키에 든 채 Railway(싱가포르)의 Django REST API 를 부르며, API 는 PostgreSQL 을 읽고 쓴다. 화면 서버와 API 의 오류는 Sentry 로 간다. Railway 에서는 매일 새벽 두 작업이 DB 를 다룬다. db-backup 은 02:30 에 pg_dump 로 백업해 새 DB 에 되살려 검사하고 14일 보관하며, cleanup 은 03:00 에 만료된 로그인 기록과 오래 안 쓴 계정을 정리한다.">
 
 앱은 백엔드를 직접 부르지 않습니다. 화면 서버(Next.js)가 로그인 토큰을 자바스크립트로 읽을 수 없는 쿠키(httpOnly)에 들고 있다가 대신 부릅니다. 화면에 스크립트가 끼어들어도 토큰을 꺼내 갈 수 없습니다.
 
