@@ -18,6 +18,9 @@ from apps.accounts.views import admin_login
 from django.contrib import admin
 from django.urls import include, path
 
+from config.app_version import AppVersionView
+from config.ip_probe import IpProbeView
+
 urlpatterns = [
     # Admin 로그인 시도를 센다. admin/ 보다 앞에 있어야 가로챈다.
     path("admin/login/", admin_login),
@@ -25,4 +28,8 @@ urlpatterns = [
     path("api/vocab/", include("apps.vocab.urls")),
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/learning/", include("apps.learning.urls")),
+    # Android 앱이 켤 때 부른다. 어느 도메인 앱에도 속하지 않아 여기 둔다.
+    path("api/app/version/", AppVersionView.as_view(), name="app-version"),
+    # 임시. Railway 가 접속 IP 머리를 어떻게 다루는지 재고 나면 지운다(config/ip_probe.py).
+    path("api/app/ip-probe/", IpProbeView.as_view()),
 ]

@@ -194,6 +194,19 @@ Host 가 `healthcheck.railway.app` 이라 일반 뷰로 두면 400·301 이 된�
 | `RELAY_SECRET` | 무작위 긴 값. **Vercel 에도 같은 이름·같은 값** | 가입·로그인(구글 포함)과 로그인하지 않은 사람의 문제풀기·순위표·소리내어 읽기 IP 제한이 모든 사람을 한 통으로 센다 |
 | `SECURE_HSTS_SECONDS` | `31536000`(1년) | 브라우저가 첫 접속을 http 로 할 수 있다. Admin 로그인을 가로채기 쉬워진다 |
 | `FRONTEND_BASE_URL` | `https://dev-voca.vercel.app` (끝 슬래시 없이). **web 과 cleanup 둘 다** | 메일에 넣는 링크(이메일 변경 확인 등)가 기본값 `http://localhost:3000` 을 가리킨다. 오류 없이 "보냈습니다" 만 떠서 알아채기 어렵다 |
+| `ANDROID_MIN_VERSION_CODE` | Android 앱이 쓸 수 있는 가장 낮은 versionCode(정수). 넣지 않아도 된다 | 기본값 3. 1~2100000000 의 정수가 아니거나 LATEST 보다 크면 기동 실패 |
+| `ANDROID_LATEST_VERSION_CODE` | Play 에 공개된 versionCode(정수). 넣지 않아도 된다 | 기본값 3. 1~2100000000 의 정수가 아니면 기동 실패 |
+
+이 둘은 Kotlin 으로 다시 만드는 Android 앱이 읽는다. 그 앱은 켤 때 `/api/app/version/` 을
+부르고, 자기 versionCode 가 MIN 보다 작으면 업데이트 안내 화면만 보인다
+(backend/config/app_version.py). 기본값 3 은 그 앱의 첫 버전이다. 지금 Play 에 있는 앱(웹을
+감싼 TWA, versionCode 2)은 이 주소를 부르지 않아 영향이 없다.
+
+- `ANDROID_LATEST_VERSION_CODE` 는 새 버전을 Play 에 **공개한 뒤에** 올린다.
+- `ANDROID_MIN_VERSION_CODE` 는 옛 앱을 멈춰 세울 때만 올린다. LATEST 보다 크게 넣으면
+  서버가 뜨지 않는다. Play 에 없는 버전을 요구하면 모든 사용자가 받을 업데이트가 없는 채로
+  앱을 못 쓰게 되므로 막아 둔 것이다. 이때 Railway 는 옛 배포로 계속 받는다.
+- LATEST 까지 틀리게 넣는 것은 못 막는다. 올리기 전에 그 버전이 Play 에 공개돼 있는지 본다.
 
 화면(Vercel Production)에는 `API_URL`(백엔드 주소, `https://xxx.up.railway.app`)이 있어야 한다.
 없으면 화면 서버가 백엔드를 부를 때마다 바로 오류를 낸다(frontend/src/lib/api/client.ts).
