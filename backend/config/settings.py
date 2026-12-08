@@ -332,6 +332,40 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 # "Next 를 거치지 않은 요청" 한 통으로 센다.
 RELAY_SECRET = os.getenv("RELAY_SECRET", "")
 
+
+def _android_version_code(key: str, default: int) -> int:
+    """환경변수에서 Android versionCode 를 읽는다. 틀린 값이면 기동을 막는다.
+
+    Play 가 받는 범위(1 이상 2100000000 이하)의 정수만 받는다. int() 에 그대로 넘기면
+    "1_0"(10), 전각 숫자, 음수도 통과해서 오타가 조용히 다른 버전이 된다.
+    """
+    raw = os.getenv(key, str(default)).strip()
+    # 길이를 먼저 본다. 수천 자리 숫자는 int() 가 자릿수 제한에 걸려 ValueError 로 죽는다.
+    well_formed = raw.isascii() and raw.isdigit() and len(raw) <= 10
+    if not well_formed or not 1 <= int(raw) <= 2_100_000_000:
+        raise ImproperlyConfigured(f"{key} 는 1 이상 2100000000 이하의 정수여야 합니다.")
+    return int(raw)
+
+
+# Android 앱이 켤 때 묻는 버전(config/app_version.py). versionCode 는 Play 가 새 버전을
+# 가리는 정수다. 앱은 자기 값이 MIN 보다 작으면 업데이트 안내 화면만 보인다.
+#
+# 기본값 3 은 Kotlin 으로 다시 만드는 앱의 첫 버전이다. 지금 Play 에 있는 앱(웹을 감싼
+# TWA, versionCode 2)은 이 주소를 부르지 않으므로 MIN 이 3 이어도 막히지 않는다.
+#
+# LATEST 는 Play 에 공개된 버전이다. 새 버전을 공개한 뒤에 올린다. MIN 은 LATEST 보다
+# 클 수 없다. Play 에 없는 버전을 요구하면 모든 사용자가 받을 업데이트가 없는 채로 막히기
+# 때문이다. 그래서 그런 값이면 기동을 막는다. 새 배포가 뜨지 않으면 Railway 는 옛 배포로
+# 계속 받는다(DEPLOY.md 의 Healthcheck).
+ANDROID_MIN_VERSION_CODE = _android_version_code("ANDROID_MIN_VERSION_CODE", 3)
+ANDROID_LATEST_VERSION_CODE = _android_version_code("ANDROID_LATEST_VERSION_CODE", 3)
+if ANDROID_MIN_VERSION_CODE > ANDROID_LATEST_VERSION_CODE:
+    raise ImproperlyConfigured(
+        "ANDROID_MIN_VERSION_CODE 가 ANDROID_LATEST_VERSION_CODE 보다 큽니다. "
+        "Play 에 공개된 버전보다 높은 버전을 요구하면 모든 사용자가 앱을 못 씁니다."
+    )
+ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=com.devvoca.app"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
