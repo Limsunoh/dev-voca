@@ -328,9 +328,16 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 
 # Next 서버가 백엔드에 실제 접속 IP 를 넘길 때 같이 싣는 비밀값(apps.accounts.throttles 의
 # came_through_next). Vercel 의 같은 이름 환경변수와 같아야 한다. 비면 넘겨받은 IP 를 믿지
-# 않고 모든 가입·로그인과 로그인하지 않은 사람의 판·낱개 채점·순위표·소리내어 읽기를
-# "Next 를 거치지 않은 요청" 한 통으로 센다.
+# 않는다. 그러면 가입·로그인과 로그인하지 않은 사람의 판·낱개 채점·순위표·소리내어 읽기에서
+# 웹 사용자를 접속 IP 가 아니라 Next 서버의 주소로 센다(바로 아래 설정).
 RELAY_SECRET = os.getenv("RELAY_SECRET", "")
+
+# Railway 앞단이 붙이는 X-Real-IP 를 접속 IP 로 믿을지(apps.accounts.throttles 의
+# edge_ip_bucket). Next 를 거치지 않고 바로 온 요청(Android 앱)을 IP 별로 세는 데 쓴다.
+# Railway 가 공개 도메인을 붙여 준 서비스에서만 믿는다. 그 밖(로컬, 테스트, 다른 플랫폼)
+# 에서는 이 머리가 보낸 사람이 적은 그대로일 수 있어, 믿으면 IP 를 지어 보내 요청 제한을
+# 피한다.
+EDGE_CLIENT_IP_TRUSTED = bool(os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip())
 
 
 def _android_version_code(key: str, default: int) -> int:
@@ -538,10 +545,11 @@ REST_FRAMEWORK = {
     #
     # 로그인·가입은 먼저 제출된 이메일로 센다(한 계정의
     # 비밀번호를 무한히 추측하는 것). 이메일마다 한 번씩 던지는 것은 이메일
-    # 카운터로 못 막아서 접속 IP 로도 센다. IP 는 Next 서버가 비밀값과 함께
-    # 실어 보낸 것만 믿는다(apps.accounts.throttles 의 came_through_next).
-    # 백엔드가 공개 도메인이라 Next 를 건너뛰고 직접 두드릴 수 있어, 그런
-    # 요청은 IP 를 보지 않고 한 통으로 센다.
+    # 카운터로 못 막아서 접속 IP 로도 센다. 웹은 Next 서버가 비밀값과 함께
+    # 실어 보낸 IP 를 믿는다(apps.accounts.throttles 의 came_through_next).
+    # Next 를 거치지 않고 바로 온 요청(Android 앱, 그리고 백엔드를 직접 두드리는
+    # 봇)은 Railway 앞단이 붙인 IP 로 센다(edge_ip_bucket). Railway 밖에서는 그
+    # IP 를 믿지 않고 한 통으로 센다.
     #
     # 테스트에서는 넉넉하게 둔다. 테스트는 사람보다 훨씬 빠르게 요청해서
     # 운영 값이면 관계없는 테스트까지 429 로 막힌다.
@@ -570,8 +578,8 @@ REST_FRAMEWORK = {
         # 가입·로그인을 접속 IP 로도 센다(apps.accounts.throttles 의 SignUpIpThrottle,
         # LoginIpThrottle). 휴대폰 통신사나 강의실·회사는 여러 사람이 같은 IP 를 쓰므로
         # 사람 기준으로 넉넉하게 잡는다(강의실 30명이 한 시간에 같이 가입해도 된다).
-        # Next 를 거치지 않은 요청은 모두 한 통에서 이 값을 나눠 쓴다. 로컬(DEBUG)은
-        # RELAY_SECRET 이 없어 전부 그 한 통에 들므로 테스트처럼 넉넉하게 둔다.
+        # 로컬(DEBUG)과 테스트는 RELAY_SECRET 도 Railway 앞단도 없어 모든 요청이 한 통
+        # ("direct")에서 이 값을 나눠 쓴다. 그래서 테스트처럼 넉넉하게 둔다.
         "signup_ip": "1000/min" if sys.argv[1:2] == ["test"] or DEBUG else "30/hour",
         "login_ip": "1000/min" if sys.argv[1:2] == ["test"] or DEBUG else "60/hour",
         # 이메일 변경 신청. 확인 메일이 나가는 자리라 낮게 잡는다 - 반복해서

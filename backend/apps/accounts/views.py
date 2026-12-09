@@ -244,7 +244,7 @@ class GoogleLoginView(APIView):
     """
 
     permission_classes = [AllowAny]
-    # Next 가 비밀값과 함께 넘긴 접속 IP 로 센다(throttles 참고).
+    # 접속 IP 로 센다. 웹은 Next 가 넘긴 IP, 앱은 Railway 앞단이 붙인 IP 다(throttles 참고).
     throttle_classes = [GoogleIpThrottle]
 
     @staticmethod

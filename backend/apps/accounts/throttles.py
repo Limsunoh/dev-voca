@@ -9,10 +9,14 @@
   계정을 찍어 내거나 여러 계정에 같은 비밀번호를 대보는 것. 이메일로는 한 번씩 다
   통과한다. 구글 로그인은 이메일을 모르므로 IP 로만 센다.
 
-IP 는 그냥 볼 수 없다. 브라우저는 백엔드를 직접 부르지 않고 Next 서버가 대신
-불러서, 백엔드가 보는 접속 주소는 늘 Next 서버(Vercel)다. 그래서 Next 가 실제
-접속 IP 를 머리에 실어 보내고, 위조를 막으려고 둘이 나눠 가진 비밀값을 같이
-싣는다(came_through_next, client_ip_bucket).
+접속 IP 를 아는 길은 둘이다(client_ident).
+
+- 웹: 브라우저는 백엔드를 직접 부르지 않고 Next 서버가 대신 불러서, 백엔드가 보는
+  접속 주소는 Next 서버(Vercel)다. 그래서 Next 가 실제 접속 IP 를 머리에 실어 보내고,
+  위조를 막으려고 둘이 나눠 가진 비밀값을 같이 싣는다(came_through_next,
+  client_ip_bucket).
+- Android 앱: Next 를 거치지 않고 바로 부른다. 이때는 Railway 앞단이 붙인 X-Real-IP 로
+  센다(edge_ip_bucket). 그 머리를 믿는 근거와 한계는 그 함수에 적었다.
 """
 
 from __future__ import annotations
@@ -146,8 +150,10 @@ class AdminLoginThrottle(EmailRateThrottle):
     DRF 화면이 아니라 Django 폼이라 request.data 가 없다. 세는 방식은 위와 같다.
 
     이메일로만 세면 관리자 이메일을 아는 사람이 시간당 10번씩 보내 Admin 로그인을 계속
-    막아 둘 수 있었다. Admin 은 Next 를 거치지 않아 접속 IP 를 믿을 수 없다(Railway
-    문서는 X-Real-IP 를 사용자가 지어 보내면 덮어쓰는지 적지 않았다). 그래서 기기 쿠키를
+    막아 둘 수 있었다. 이 제한을 만들 때는 접속 IP 를 믿을 수 없었다. Admin 은 Next 를
+    거치지 않고, Railway 문서는 X-Real-IP 를 사용자가 지어 보내면 덮어쓰는지 적지
+    않았다(2026-12-08 에 재 보니 덮어쓴다, edge_ip_bucket). Admin 을 IP 로 세게 바꾸는
+    일은 하지 않았다. 지금 방식으로 막히고 있어서다. 그래서 기기 쿠키를
     쓴다(OWASP 의 device cookie). 그 이메일로 로그인에 성공한 브라우저에는 쿠키를 주고,
     쿠키를 낸 시도는 이메일 통이 아니라 그 기기의 통으로 센다. 남이 이메일 통을 채워도
     로그인해 본 브라우저는 들어온다. 쿠키는 횟수를 따로 세게 할 뿐 로그인을 대신하지 않고,
@@ -175,7 +181,7 @@ class AdminLoginTotalThrottle(SimpleRateThrottle):
     이메일 통만 있으면 이메일을 바꿔 가며 끝없이 보낼 수 있다. 없는 이메일이어도 Django 가
     비밀번호 해시(PBKDF2 100만 회, 이 PC 에서 0.2초)를 돌아 작업자 CPU 를 먹고, 요청마다
     시도 횟수 행이 하나씩 쌓인다(넘쳐도 살아 있는 행은 안 지우지만 표가 커진다,
-    config/throttle_cache.py 의 _cull). IP 를 믿을 수 없는 자리라(AdminLoginThrottle 주석)
+    config/throttle_cache.py 의 _cull). 이 제한은 IP 를 보지 않고(AdminLoginThrottle 주석)
     통 하나로 센다.
 
     대가: 남이 이 통을 채우면 처음 쓰는 브라우저의 관리자 로그인도 한 시간 막힌다. 로그인해
@@ -330,6 +336,8 @@ class AvatarPhotoThrottle(SimpleRateThrottle):
 # Next 서버가 싣는 머리(frontend/src/lib/client-ip.ts). WSGI 가 HTTP_ 를 붙이고 - 를 _ 로 바꾼다.
 RELAY_SECRET_HEADER = "HTTP_X_NEXT_RELAY"
 CLIENT_IP_HEADER = "HTTP_X_NEXT_CLIENT_IP"
+# Railway 앞단이 붙이는 접속 IP 머리. Next 를 거치지 않고 바로 온 요청(Android 앱)에서 쓴다.
+EDGE_IP_HEADER = "HTTP_X_REAL_IP"
 
 
 def came_through_next(request: Request) -> bool:
@@ -340,8 +348,8 @@ def came_through_next(request: Request) -> bool:
     화면에 붙여 넣다 줄바꿈이 붙으면 맞는 값도 틀린 값이 된다.
 
     머리는 왔는데 값이 틀리면 운영 로그에 한 줄 남긴다. Railway 와 Vercel 의 값이
-    어긋나면 실제 사용자 전원이 "바로 부른 요청" 한 통에 들어 가입이 막히는데, 그 원인을
-    알 길이 이것뿐이다. 값 대신 보낸 값의 지문(sha256 앞 8자)을 찍는다. 같은 지문이
+    어긋나면 웹 사용자가 접속 IP 가 아니라 Next 서버의 주소로 세어지는데(client_ident),
+    그 원인을 알 길이 이것뿐이다. 값 대신 보낸 값의 지문(sha256 앞 8자)을 찍는다. 같은 지문이
     되풀이되면 Next 의 설정이 어긋난 것이고, 매번 다르면 머리를 지어 보내는 봇이다.
     지문마다 한 번만 찍어 봇이 로그를 채우지 못하게 한다.
     """
@@ -373,19 +381,15 @@ def _warn_mismatch(sent: str) -> None:
     )
 
 
-def client_ip_bucket(request: Request) -> str | None:
-    """Next 가 실어 보낸 접속 IP 를 세는 단위로 바꾼다. IP 꼴이 아니면 None.
-
-    Next 는 Vercel 이 접속자 IP 로 덮어써 둔 x-forwarded-for 의 맨 앞을 싣는다. 사용자가
-    이 값을 지어 보내도 Vercel 이 덮어쓴다. 이 함수는 came_through_next 가 참일 때만 부른다.
+def _ip_bucket(raw: str) -> str | None:
+    """IP 글자를 세는 단위로 바꾼다. IP 꼴이 아니면 None.
 
     IPv6 는 앞 64비트(/64)로 묶는다. 가정 회선이나 서버 한 대가 /64 를 통째로 받는 것이
     보통이라, 주소 하나 단위로 세면 주소를 바꿔 가며 통을 끝없이 늘릴 수 있다.
     IPv4 를 IPv6 꼴로 적은 것(::ffff:1.2.3.4)은 IPv4 로 센다. 표기만 다른 같은 주소다.
     """
-    raw = request.META.get(CLIENT_IP_HEADER, "").strip()
     try:
-        ip = ipaddress.ip_address(raw)
+        ip = ipaddress.ip_address(raw.strip())
     except ValueError:
         return None
     if isinstance(ip, ipaddress.IPv6Address):
@@ -398,6 +402,52 @@ def client_ip_bucket(request: Request) -> str | None:
     return str(ip)
 
 
+def client_ip_bucket(request: Request) -> str | None:
+    """Next 가 실어 보낸 접속 IP 를 세는 단위로 바꾼다. IP 꼴이 아니면 None.
+
+    Next 는 Vercel 이 접속자 IP 로 덮어써 둔 x-forwarded-for 의 맨 앞을 싣는다. 사용자가
+    이 값을 지어 보내도 Vercel 이 덮어쓴다. 이 함수는 came_through_next 가 참일 때만 부른다.
+    """
+    return _ip_bucket(request.META.get(CLIENT_IP_HEADER, ""))
+
+
+def edge_ip_bucket(request: Request) -> str | None:
+    """Railway 앞단이 붙인 접속 IP 를 세는 단위로 바꾼다. 믿을 수 없거나 없으면 None.
+
+    Next 를 거치지 않고 백엔드를 바로 부른 요청에 쓴다. Android 앱이 그렇게 부른다.
+
+    믿는 근거: 2026-12-08 에 운영에서 쟀다. X-Real-IP 와 X-Forwarded-For 를 지어 실은
+    요청 여덟 개를 보냈는데 Railway 앞단이 둘 다 덮어썼다. 지어낸 값은 한 번도 백엔드에
+    닿지 않았고, X-Real-IP 에는 늘 실제 접속 IP 하나만 들어 있었다. Railway 문서에는 이
+    동작이 적혀 있지 않아서 잰 것이다. IPv4 로, 한 곳에서, 하루 잰 결과다. 운영 주소에는
+    IPv6 주소(AAAA)가 없어 IPv6 접속은 재지 못했다.
+
+    다시 재려면 `git show 26c397b:backend/config/ip_probe.py` 로 임시 주소를 되살린다.
+    재는 법은 그 커밋 메시지와 DEPLOY.md 의 RELAY_SECRET 절에 있다. Railway 가 바뀌었을
+    때의 결과는 이렇다.
+
+    - 뒤에 덧붙이게 바뀜: 그대로 맞다. 그래서 값이 여럿이면 맨 오른쪽을 쓴다.
+    - 머리를 안 붙이게 바뀜: 모두 direct 한 통으로 돌아간다. 앱 사용자의 429 가 늘어
+      드러난다.
+    - 지어 보낸 값을 그대로 두게 바뀜: IP 를 지어 보내 통을 고를 수 있다. 정상 사용자
+      에게는 증상이 없어서 재 보지 않으면 모른다. 이때는 settings.EDGE_CLIENT_IP_TRUSTED
+      를 False 로 고정해 배포한다.
+
+    같이 기대는 것이 둘 더 있다.
+
+    - Railway 밖에서는 믿지 않는다(settings.EDGE_CLIENT_IP_TRUSTED). 앞단이 없으면 이
+      머리는 보낸 사람이 적은 그대로다. 다른 곳에 올리게 되면 그곳 앞단부터 잰다.
+    - gunicorn 은 이름에 밑줄이 든 머리(X_Real_IP)를 버린다(header_map 기본값 drop).
+      버리지 않으면 앞단이 덮어쓰지 않는 그 머리가 같은 HTTP_X_REAL_IP 로 합쳐진다.
+      Procfile 에서 이 옵션을 바꾸거나 서버를 바꾸면 여기부터 다시 본다.
+    """
+    if not settings.EDGE_CLIENT_IP_TRUSTED:
+        return None
+    raw = request.META.get(EDGE_IP_HEADER, "")
+    rightmost = raw.rsplit(",", 1)[-1]
+    return _ip_bucket(rightmost)
+
+
 def client_ident(request: Request) -> str | None:
     """접속자를 세는 키. 가입·로그인 제한과, 로그인하지 않은 사람의 문제풀기·순위표·소리내어
     읽기 제한(PerUserOrIpThrottle)이 같이 쓴다.
@@ -405,19 +455,26 @@ def client_ident(request: Request) -> str | None:
     - Next 를 거친 요청: 접속 IP(IPv6 는 /64)마다 따로 센다. IP 원문은 캐시 키에 두지
       않고, 이메일과 같이 서버 비밀값을 섞은 해시로 바꾼다. Next 가 IP 를 싣지 못한
       요청은 None(세지 않음)이다.
-    - Next 를 거치지 않은 요청(비밀값이 없거나 틀림): IP 를 보지 않고 한 통("direct")에
-      담는다. 실제 사용자는 늘 Next 를 거치므로 이 통에는 봇과 시험하는 사람만 든다.
-      Railway 앞단이 붙이는 X-Real-IP 는 사용자가 지어 보낸 값을 덮어쓰는지 문서로
-      확인하지 못해 믿지 않는다.
+    - Next 를 거치지 않은 요청(비밀값이 없거나 틀림): Railway 앞단이 붙인 접속 IP 로
+      센다(edge_ip_bucket). Android 앱이 이 길로 온다. 키를 만드는 법이 위와 같아서,
+      같은 IP 는 웹으로 오든 앱으로 오든 같은 통에 든다. 두 길을 번갈아 써서 한도를
+      두 배로 쓰지 못한다.
+    - 그 IP 도 없거나 믿을 수 없으면 한 통("direct")에 담는다. 로컬, 테스트, Railway
+      밖이 그렇다.
 
     비밀값이 Railway 와 Vercel 중 한쪽에만 있거나 다르면, 또는 프론트를 이 기능 전으로
-    되돌리면, 실제 사용자도 모두 direct 통에 든다(DEPLOY.md 의 RELAY_SECRET).
+    되돌리면, 웹 사용자는 접속 IP 가 아니라 Next 서버(Vercel)의 주소로 세어진다. 여러
+    사람이 서버 주소 하나의 통을 나눠 쓰게 된다. 그 주소가 몇 개인지는 재지 않았다
+    (DEPLOY.md 의 RELAY_SECRET).
     """
-    if not came_through_next(request):
-        return "direct"
-    bucket = client_ip_bucket(request)
-    if bucket is None:
-        return None
+    if came_through_next(request):
+        bucket = client_ip_bucket(request)
+        if bucket is None:
+            return None
+    else:
+        bucket = edge_ip_bucket(request)
+        if bucket is None:
+            return "direct"
     return salted_hmac("accounts.throttles.ip", bucket, algorithm="sha256").hexdigest()
 
 
@@ -440,12 +497,12 @@ class PerUserOrIpThrottle(SimpleRateThrottle):
     로그인하지 않은 방문자 전원이 429 를 봤다.
 
     로그인하지 않은 사람의 통(IP 하나, 또는 direct)은 계정 통의 guest_multiplier 배다.
-    학교·회사 와이파이처럼 IP 하나를 여럿이 쓴다. direct 에도 같은 배수가 붙어, RELAY_SECRET
-    이 어긋나 실제 사용자가 모두 direct 에 들어도 예전 guest 한 통과 같은 크기는 남는다.
+    학교·회사 와이파이처럼 IP 하나를 여럿이 쓴다. RELAY_SECRET 이 어긋나 웹 사용자가 모두
+    Next 서버의 주소로 세어져도 통마다 예전 guest 한 통과 같은 크기는 남는다.
 
     IP 를 못 실은 요청(client_ident 가 None)은 세지 않는다. 가입·로그인과 같다. Vercel 을
-    거친 요청에는 x-forwarded-for 가 늘 있고, 비밀값 없이 바로 부른 요청은 direct 로 가므로
-    이 길을 밖에서 고를 수 없다.
+    거친 요청에는 x-forwarded-for 가 늘 있고, 비밀값 없이 바로 부른 요청은 앞단이 붙인
+    IP 나 direct 로 세므로 이 길을 밖에서 고를 수 없다.
     """
 
     guest_multiplier = 20
@@ -482,9 +539,8 @@ class GoogleIpThrottle(_ClientIpThrottle):
 
     구글 요청에는 코드나 신분 토큰만 들어 있어 이메일로 셀 수 없다. 예전에는 사이트
     전체를 한 통(1분에 120번)으로 셌는데, 그러면 한 사람이 그만큼 두드려 그동안 모두의
-    구글 로그인을 막을 수 있었다. 이제 Next 를 거친 요청은 접속 IP 마다 따로 세고,
-    백엔드를 바로 부른 요청은 "direct" 한 통에 담는다. 실제 사용자는 늘 Next 를 거치므로
-    봇이 direct 통을 다 써도 막히지 않는다.
+    구글 로그인을 막을 수 있었다. 이제 Next 를 거친 요청도, 백엔드를 바로 부른 요청
+    (Android 앱)도 접속 IP 마다 따로 센다(client_ident).
 
     로그인 여부로 통을 나누지 않는다(부모 클래스가 사용자를 보지 않는다). 토큰을 붙이면
     세지 않는 구현이면 계정 하나만 만들어 제한을 없앨 수 있다.
