@@ -13,7 +13,8 @@ import { headers } from "next/headers";
  *
  * 둘이 나눠 가진 비밀값(RELAY_SECRET)도 싣는다. 백엔드 주소는 공개돼 있어 아무나 이
  * 머리를 지어 바로 보낼 수 있으므로, 백엔드는 비밀값이 맞는 요청만 Next 에서 온 것으로
- * 보고 나머지는 한 통으로 센다.
+ * 본다. 나머지는 이 머리를 보지 않고 Railway 앞단이 붙인 접속 IP 로 센다
+ * (backend/apps/accounts/throttles.py 의 client_ident).
  *
  * RELAY_SECRET 이 없으면(로컬 개발) 아무것도 싣지 않는다.
  */

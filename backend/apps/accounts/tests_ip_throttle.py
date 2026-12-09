@@ -1,7 +1,9 @@
 """가입·로그인을 접속 IP 로 세는 제한(throttles.SignUpIpThrottle, LoginIpThrottle, GoogleIpThrottle).
 
 Next 서버가 비밀값과 함께 넘긴 IP(IPv6 는 /64)마다 세고, 비밀값이 없거나 틀린 요청(백엔드를
-바로 부른 것)은 IP 를 보지 않고 한 통으로 센다. 처리방침 v3 시행일인 2026-11-19 부터 센다.
+바로 부른 것)은 이 파일에서 늘 한 통이다. 테스트 환경은 Railway 가 아니라서다. Railway
+위에서는 그런 요청을 앞단이 붙인 IP 로 센다(tests_edge_ip_throttle.py). 처리방침 v3
+시행일인 2026-11-19 부터 센다.
 
 비율은 테스트에서 2/min 으로 좁힌다. override_settings 로는 안 되고 get_rate 를 바꾼다
 (DRF 가 스로틀을 만들 때 설정을 한 번 읽고 굳힌다, tests.py 의 EmailRateThrottle 테스트).
@@ -184,7 +186,8 @@ class SignUpIpThrottleTest(_IpThrottleCase):
 
     @override_settings(RELAY_SECRET="")
     def test_without_secret_everyone_shares_the_direct_bucket(self):
-        """한쪽에만 비밀값을 넣으면 실제 사용자도 한 통에 든다(DEPLOY.md 가 경고하는 것)."""
+        """한쪽에만 비밀값을 넣으면 Next 가 넘긴 IP 를 안 본다. 테스트 환경은 Railway 가 아니라
+        모두 한 통이고, Railway 위에서는 Next 서버의 주소로 센다(tests_edge_ip_throttle.py)."""
         self.assertEqual(self.signup(1, **relayed("203.0.113.7")).status_code, 201)
         self.assertEqual(self.signup(2, **relayed("203.0.113.8")).status_code, 201)
         self.assertEqual(self.signup(3, **relayed("203.0.113.9")).status_code, 429)

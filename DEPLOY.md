@@ -191,7 +191,7 @@ Host 가 `healthcheck.railway.app` 이라 일반 뷰로 두면 400·301 이 된�
 | `DJANGO_ALLOWED_HOSTS` | `xxx.up.railway.app` (스킴 없이) | 기동 실패 |
 | `DJANGO_DEBUG` | `0` | 에러 페이지에 소스 노출. 가입·로그인 IP 제한도 사실상 꺼진다(DEBUG 면 1분 1000번) |
 | `DATABASE_URL` | PostgreSQL 추가 시 자동 | 로컬 기본값을 침 |
-| `RELAY_SECRET` | 무작위 긴 값. **Vercel 에도 같은 이름·같은 값** | 가입·로그인(구글 포함)과 로그인하지 않은 사람의 문제풀기·순위표·소리내어 읽기 IP 제한이 모든 사람을 한 통으로 센다 |
+| `RELAY_SECRET` | 무작위 긴 값. **Vercel 에도 같은 이름·같은 값** | 가입·로그인(구글 포함)과 로그인하지 않은 사람의 문제풀기·순위표·소리내어 읽기 IP 제한이 웹 사용자를 접속 IP 가 아니라 Next 서버의 주소로 묶어 센다 |
 | `SECURE_HSTS_SECONDS` | `31536000`(1년) | 브라우저가 첫 접속을 http 로 할 수 있다. Admin 로그인을 가로채기 쉬워진다 |
 | `FRONTEND_BASE_URL` | `https://dev-voca.vercel.app` (끝 슬래시 없이). **web 과 cleanup 둘 다** | 메일에 넣는 링크(이메일 변경 확인 등)가 기본값 `http://localhost:3000` 을 가리킨다. 오류 없이 "보냈습니다" 만 떠서 알아채기 어렵다 |
 | `ANDROID_MIN_VERSION_CODE` | Android 앱이 쓸 수 있는 가장 낮은 versionCode(정수). 넣지 않아도 된다 | 기본값 3. 1~2100000000 의 정수가 아니거나 LATEST 보다 크면 기동 실패 |
@@ -220,12 +220,37 @@ Host 가 `healthcheck.railway.app` 이라 일반 뷰로 두면 400·301 이 된�
 `RELAY_SECRET` 은 Next 서버가 가입·로그인 요청(구글 로그인 포함, 2026-11-22 부터)과 로그인하지
 않은 사람의 90초 한 판·낱개 연습 채점·순위표·소리내어 읽기 요청(2026-11-25 부터)에 싣는 값이다
 (frontend/src/lib/client-ip.ts, backend/apps/accounts/throttles.py 의 client_ident). 백엔드는 이 값이 맞는 요청만 Next 에서 온 것으로 보고
-접속 IP 로 세고, 나머지는 백엔드를 바로 부른 요청으로 보고 한 통에 담는다. 2026-11-19
-(처리방침 v3 시행일)부터 센다.
+Next 가 넘긴 접속 IP 로 센다. 2026-11-19(처리방침 v3 시행일)부터 센다.
 
-- 한쪽에만 넣거나 값이 다르면 실제 사용자도 모두 한 통에 들어, 가입이 사이트 전체로
-  한 시간 30건, 구글 로그인이 한 시간 60건에 묶인다. 로그인하지 않은 사람의 판·순위표도
-  IP 하나 몫(계정 한도의 20배, 답하기는 5배)을 모두가 나눠 쓴다.
+나머지는 백엔드를 바로 부른 요청이다. Android 앱이 그렇게 부른다. 이런 요청은 Railway
+앞단이 붙인 `X-Real-IP` 로 센다(throttles.py 의 edge_ip_bucket). 2026-12-08 에 운영에서
+재 보니 Railway 는 사용자가 지어 보낸 `X-Real-IP` 와 `X-Forwarded-For` 를 덮어쓴다.
+Railway 밖(로컬, 테스트)에서는 그 머리를 믿지 않고 바로 부른 요청 전부를 한 통에 담는다.
+
+- "Railway 위" 인지는 `RAILWAY_PUBLIC_DOMAIN` 으로 가른다(settings 의
+  `EDGE_CLIENT_IP_TRUSTED`). Railway 가 공개 도메인을 만든 서비스에 넣어 주는 변수라 위
+  표에는 없다. 이 변수가 사라지면 오류 없이 앱 사용자 전원이 다시 한 통에 든다. 켜져
+  있는지는 `railway ssh --service web -- python -c "import os;
+  print(bool(os.getenv('RAILWAY_PUBLIC_DOMAIN')))"` 로 본다(2026-12-08 에 True).
+- 덮어쓴다는 것은 Railway 문서에 없는 동작이라 Railway 가 바꿀 수 있다. 머리를 안 붙이게
+  바뀌면 앱 사용자의 429 가 늘어 드러난다. 지어 보낸 값을 그대로 두게 바뀌면 정상
+  사용자에게는 증상이 없고, IP 를 지어 보내 가입·로그인 제한을 피할 수 있게 된다. 그래서
+  Railway 가 네트워크 쪽 변경을 알리거나 앱 버전을 낼 때 다시 잰다.
+- 다시 재는 법: `git show 26c397b:backend/config/ip_probe.py` 로 임시 주소를 되살려
+  배포한다(그 커밋에 테스트와 `urls.py` 연결도 있다). `?claim=<IP>&nonce=<아무 글자>` 를
+  붙이고 `X-Real-IP` 를 지어 실어 부른 뒤, web 서비스 로그의 `ip-probe` 줄에서 지어낸
+  IP 의 `pos` 가 -1 인지 본다. -1 이면 닿지 않은 것이다.
+- 재서 지어낸 값이 닿으면 settings 의 `EDGE_CLIENT_IP_TRUSTED` 를 `False` 로 고정해
+  배포한다. 그러면 바로 부른 요청이 예전처럼 한 통으로 돌아간다.
+
+- 한쪽에만 넣거나 값이 다르면 웹 사용자는 접속 IP 가 아니라 Next 서버(Vercel)의 주소로
+  세어진다. 여러 사람이 서버 주소 하나의 통을 나눠 써서, 가입이 통 하나에 한 시간 30건,
+  구글 로그인이 한 시간 60건에 묶이고, 로그인하지 않은 사람의 판·순위표도 IP 하나 몫(계정
+  한도의 20배, 답하기는 5배)을 나눠 쓴다. 서버 주소가 몇 개인지는 재지 않았다. 앱 사용자는
+  영향이 없다.
+  - 예전(2026-12-08 전)에는 이럴 때 모두가 한 통에 들어 가입이 한 시간 안에 사이트 전체로
+    막혔고, 그래서 바로 드러났다. 이제는 통이 여럿이라 "가끔 429" 로만 보인다. 아래
+    로그 줄이나 Vercel 의 환경변수 목록으로 확인한다.
   - 값이 다르면: 백엔드가 운영 로그에 `X-Next-Relay 비밀값이 맞지 않음(보낸 값 지문 ...)`
     을 남긴다(값은 안 찍고 지문 8자만, 지문마다 한 번). 같은 지문이 계속 나오면 Next 쪽
     값이 어긋난 것이니 두 곳 값을 맞춘다. 지문이 매번 다르면 머리를 지어 보내는 봇이다.
@@ -238,10 +263,9 @@ Host 가 `healthcheck.railway.app` 이라 일반 뷰로 두면 400·301 이 된�
   RELAY_SECRET production --sensitive < 파일`, `railway variable set RELAY_SECRET --stdin
   --service web --skip-deploys < 파일` 로 넣고 파일을 지웠다.
 - 프론트를 이 기능 전 배포로 되돌리면(Vercel Instant Rollback) Next 가 비밀값을 싣지
-  않아 같은 일이 생긴다. 그때는 봇이 바로 부른 요청 30번으로 사이트 전체 가입을 한 시간
-  막을 수 있다.
-- 로컬(DEBUG)은 RELAY_SECRET 이 없어 전부 한 통에 들므로 settings 가 테스트처럼 넉넉한
-  비율을 쓴다.
+  않아 같은 일이 생긴다.
+- 로컬(DEBUG)은 RELAY_SECRET 도 Railway 앞단도 없어 전부 한 통에 들므로 settings 가
+  테스트처럼 넉넉한 비율을 쓴다.
 
 ### 오류 알림 (Sentry)
 
@@ -286,7 +310,7 @@ python backend/manage.py shell -c "from django.core.management.utils import get_
 | `/admin/` | 302 (로그인 화면으로 넘김. 넘긴 곳이 200) |
 | `/api/vocab/` | 401 (로그인 없이 부르면 막는 것이 기본값이다. 정상) |
 | `/api/vocab/words/` | 200 |
-| `POST /api/accounts/google/` (본문 `{}`) | **400** (429 도 캐시는 친 것이다. 바로 부른 요청 한 통이 찼다) |
+| `POST /api/accounts/google/` (본문 `{}`) | **400** (429 도 캐시는 친 것이다. 확인하는 사람의 IP 통이 찼다) |
 | `POST /api/accounts/login/` (없는 계정) | **400** |
 
 `/admin/login/` 이 200 인데 `/api/vocab/words/` 가 500 이면 vocab 마이그레이션이
@@ -312,8 +336,8 @@ curl -so /dev/null -w "login  %{http_code}\n" -X POST $H/api/accounts/login/ \
   그 제한은 캐시를 안 친다** - 400 이 나와도 이메일 제한은 검증하지 않은 것이다.
   없는 계정으로 보내면 400 이면서 캐시는 확실히 친다. 2026-11-19 부터는 접속 IP
   제한(LoginIpThrottle)이 이메일과 상관없이 캐시를 친다.
-- `google/` 은 바로 부른 요청을 IP 와 상관없이 `direct` 한 통으로 세므로 `{}` 로
-  충분하다(2026-11-22 부터. 그 전에는 사이트 전체 한 통이었다). 그리고
+- `google/` 은 바로 부른 요청도 접속 IP 로 세어 캐시를 치므로 `{}` 로
+  충분하다(2026-11-22 부터 direct 한 통, 2026-12-08 부터 Railway 앞단이 붙인 IP). 그리고
   `{}` 면 코드 검사에서 먼저 400 이라 **구글로 실제 요청이 나가지 않는다.**
   `{"code":"x"}` 처럼 보내면 매번 구글에 실패 요청을 보내게 되고, 그때는
   키가 없거나 네트워크가 막혀도 똑같이 400 이라 의미를 읽을 수 없다.

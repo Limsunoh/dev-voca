@@ -84,7 +84,7 @@ devvoca 는 Google Play 에 먼저 낸다. 앱은 폰의 Chrome 이 `dev-voca.ve
 |---|---|
 | 계정당 토큰 하나 | 11-13 에 기기별 토큰으로 바꿨다. 끝났다 |
 | 구글 로그인의 nonce | 백엔드는 `{credential, nonce}` 를 받아, 토큰 안 nonce 가 보낸 값의 sha256 인지 본다. 웹에서는 Next 서버 액션이 그 비밀값을 쿠키로 내 줬다. 앱에서는 앱이 비밀값을 만들고 그 sha256 을 Android 의 구글 로그인 요청에 넣으면 되므로 백엔드는 그대로 둘 수 있다고 본다. 실제로 되는지는 앱 쪽 작업에서 확인한다 |
-| IP 기준 제한 | Next 가 비밀값과 함께 넘긴 IP 만 믿고, 백엔드를 바로 부른 요청은 모두 한 통으로 센다. 앱이 직접 부르면 로그인하지 않은 사용자 전원이 그 통에 든다. 새 앱 출시 전에 고친다 |
+| IP 기준 제한 | 12-08 에 고쳤다. 웹은 Next 가 비밀값과 함께 넘긴 IP 로, 백엔드를 바로 부른 요청(앱)은 Railway 앞단이 붙인 `X-Real-IP` 로 센다. Railway 가 지어 보낸 값을 덮어쓰는 것은 문서에 없어서 운영에서 쟀다(`backend/apps/accounts/throttles.py` 의 `edge_ip_bucket`, DEPLOY.md 의 RELAY_SECRET 절) |
 | 브라우저 음성 인식 | 앱은 Android 의 음성 인식을 직접 쓴다 |
 
 ## 폴더 구조
