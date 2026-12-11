@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PRIVACY_CHANGE } from "@/components/LegalDoc";
+import { EFFECTIVE_DATE, koreanDate, PRIVACY_CHANGE } from "@/components/LegalDoc";
 
 /** 오늘 날짜(한국 시간, YYYY-MM-DD). sv-SE 는 날짜를 그 꼴로 쓰는 로캘이다. */
 export function seoulToday(): string {
@@ -23,13 +23,21 @@ export function PolicyNotice({ today = seoulToday() }: { today?: string }) {
   // 해는 뺀다. 7일 뒤 날짜라 헷갈릴 일이 없고, 넣으면 360폭 폰에서 두 줄이 된다.
   // 날짜는 가장 먼저 바뀌는 날이다(LegalDoc.tsx 의 PRIVACY_CHANGE 주석).
   const [, month, day] = PRIVACY_CHANGE.firstChange.split("-").map(Number);
+  // 약관도 같은 날 바뀌면(v7) 둘 다 적는다. 약관 3조가 "시행 7일 전부터 화면에 알린다" 고
+  // 약속한다. 다음에 처리방침만 바꾸면 두 날짜가 달라져 저절로 처리방침만 적는다.
+  // 고르기는 effective 로, 날짜는 firstChange 로 한다. 둘이 다른 개정(앞 버전 공지 기간
+  // 중에 공고)에서 약관도 바꾸면 이 문구를 다시 본다.
+  const docs =
+    EFFECTIVE_DATE === koreanDate(PRIVACY_CHANGE.effective)
+      ? "처리방침과 이용약관이"
+      : "개인정보 처리방침이";
   return (
     <Link
       href="/privacy#changes"
       className="mt-3 inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       style={{ color: "var(--text-muted)" }}
     >
-      개인정보 처리방침이 {month}월 {day}일부터 바뀝니다
+      {docs} {month}월 {day}일부터 바뀝니다
     </Link>
   );
 }

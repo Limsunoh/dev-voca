@@ -7,17 +7,16 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 다섯 항목, 그 밑에 아직 시행 전인 v5 의
- *     공고일·시행일 한 줄이다. 앞 버전 이력은 "이전 버전" 줄까지 모두 지웠다(2026-11-22
- *     사용자 결정). v2·v3·v4 가 다시 나오지 않는다.
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 여섯 항목이다(v7). 앞 버전 이력은 "이전
+ *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
  *   - 문장을 줄여도 사실은 남는다: 요청 횟수 1분·1시간 단위와 최대 1시간, 관리자 화면
- *     로그인 세기, 문제풀기 6시간 10분, 사목의 요청 방식, 14절의 11월 21일 세기 문장.
+ *     로그인 세기, 문제풀기 6시간 10분, 사목의 요청 방식.
  *     해시값을 "되돌릴 수 없다" 로 과장하지 않는다.
  *
- * v6 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄, 14절 Sentry 항목은 v6 의 날짜와
- * 문장을 글자로 박아 두어 DOC_VERSION 이 v6 이 아니면 건너뛴다. 다음 개정 때 이 파일의 v6 절을
+ * v7 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄은 v7 의 날짜와 문장을 글자로 박아
+ * 두어 DOC_VERSION 이 v7 이 아니면 건너뛴다. 다음 개정 때 이 파일의 v7 절을
  * 지우거나 새 버전에 맞춘다. 옛 말, 입력칸 속성, 기간 일치, 줄이면 안 되는 사실(14절 제외),
  * 해시 과장, 화면 문구는 버전과 무관해 늘 돈다.
  */
@@ -57,9 +56,8 @@ const { ProfileForm } = await import("../../components/ProfileForm");
 const { GoogleNameNote } = await import("../(auth)/ConsentChecks");
 const { DOC_VERSION } = await import("../../components/LegalDoc");
 
-// v6 의 날짜·14절 문장을 글자로 박은 검사는 v6 일 때만 돈다. 다음 개정 때 지우거나 맞춘다.
-const IS_V6 = DOC_VERSION === "v6";
-const V6_ONLY = { skip: !IS_V6 };
+// v7 의 날짜·14절 문장을 글자로 박은 검사는 v7 일 때만 돈다. 다음 개정 때 지우거나 맞춘다.
+const V7_ONLY = { skip: DOC_VERSION !== "v7" };
 
 const noop = async () => ({ error: null });
 
@@ -189,56 +187,44 @@ describe("입력칸은 글자만 바뀌었다", () => {
   });
 });
 
-describe("처리방침 14절", V6_ONLY, () => {
+describe("처리방침 14절", V7_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 다섯 항목 - 일곱 항목뿐이다", () => {
-    assert.equal(lis.length, 7, lis.join("\n"));
-    assert.equal(lis[0], "공고일: 2026년 11월 25일");
-    assert.equal(lis[1], "시행일: 2026년 12월 2일");
-    assert.match(lis[2], /^바뀐 내용: /);
-  });
-
-  it("아직 시행 전인 v5 네 가지의 공고일·시행일을 한 줄로 적는다", () => {
-    // 홈 알림이 v5 시행일(11-28)을 띄운다(PRIVACY_CHANGE.firstChange). 14절의 시행일은
-    // v6 의 12월 2일이라, 이 줄이 없으면 알림의 날짜를 14절에서 찾을 수 없다.
-    assert.match(
-      changesText,
-      /Sentry, 데이터베이스 백업, 구글 가입·로그인 시도 세기, 로그인 이어 가기 네 가지는 v5 로 2026년 11월 21일에 공고했고, 2026년 11월 28일에 시행합니다/,
-    );
+  it("공고일·시행일, 바뀐 내용 여섯 항목 - 여덟 항목뿐이다", () => {
+    assert.equal(lis.length, 8, lis.join("\n"));
+    assert.equal(lis[0], "공고일: 2026년 12월 12일");
+    assert.equal(lis[1], "시행일: 2026년 12월 19일");
+    assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
   });
 
   it("앞 버전 이력이 남지 않는다", () => {
     assert.equal(changesText.match(/바뀐 내용/g)?.length, 1);
-    for (const re of [/이전 버전/, /다른 곳은/, /달랐던/, /바꾼\s*내용/, /공고,/, /11월 1[23]일/, /나머지 문장은/, /v[234]\b/]) {
+    for (const re of [/이전 버전/, /다른 곳은/, /달랐던/, /바꾼\s*내용/, /공고,/, /11월/, /12월 2일/, /나머지 문장은/, /v[2-6]\b/]) {
       assert.doesNotMatch(changesText, re);
     }
   });
 
-  it("시행 전부터 하고 있는 다섯 가지의 시작일은 남는다", () => {
-    assert.match(changesText, /로그인하지 않고 문제풀기·순위표·소리내어 읽기를 쓸 때도[^.]*IP 주소의 해시값으로/);
-    assert.match(changesText, /시행일을 기다리지 않고 2026년 11월 25일부터 합니다/);
-    assert.match(changesText, /Sentry 로 보내기는 2026년 11월 20일부터 하고 있습니다/);
-    assert.match(changesText, /백업은 시행일을 기다리지 않고 2026년 11월 21일부터 하고 있습니다/);
-    assert.match(changesText, /구글 가입·로그인 시도도[^.]*IP 주소의 해시값으로/);
-    assert.match(changesText, /시행일을 기다리지 않고 2026년 11월 22일부터 합니다/);
-    assert.match(changesText, /30일 동안 이용하지 않으면 로그인이 끝납니다/);
-    assert.match(changesText, /시행일을 기다리지 않고 2026년 11월 23일부터 합니다/);
+  it("Android 앱의 바뀐 내용이 본문의 제 절을 가리킨다", () => {
+    assert.match(changesText, /폰의 음성 인식 기능을 씁니다.*?음성이 폰 밖으로\s*나가지 않습니다\. 지원하지 않거나, 영어를 알아듣지 못하거나, 시작하지\s*못하면.*?마이크는 선택\s*권한입니다\(2절 바목\)/);
+    assert.match(changesText, /폰의 앱 저장 공간에\s*두고[^(]*암호화합니다\(2절 마목,\s*3절, 10절, 11절\)/);
+    assert.match(changesText, /Android 앱도 오류를 Sentry 로 바로 보냅니다\. 앱 오류에 싣는 기기 정보와\s*싣지 않는 정보를 적었고, 보내지 못한 오류는 폰에 잠시 둡니다\(2절 사목,\s*6절, 10절\)/);
+    assert.match(changesText, /구글 계정 선택 창\(Google Play 서비스\)[^.]*바로 요청합니다\. 순위표의 구글 프로필 사진도 앱이 구글 서버에서 직접\s*받습니다\(2절 나목, 5절, 6절, 7절\)/);
+    assert.match(changesText, /이용약관도 같은 날부터 제4조[^(]*\(이용약관 부칙\)/);
   });
 });
 
-describe("처리방침 본문(14절 밖)의 날짜", V6_ONLY, () => {
+describe("처리방침 본문(14절 밖)의 날짜", V7_ONLY, () => {
   it("남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다", () => {
     const found = [...bodyText.matchAll(/(?:\d{4}년\s*)?\d{1,2}월\s*\d{1,2}일[^ ]*\s*\S+/g)].map((m) => m[0]);
     assert.deepEqual(found, [
-      "2026년 12월 2일 DeVoca",
+      "2026년 12월 19일 DeVoca",
       "2026년 11월 21일부터 운영자가",
       "2026년 11월 21일 전에",
     ]);
   });
 
-  it("버전 줄은 버전 v6 · 시행일 2026년 12월 2일 이다", () => {
-    assert.match(privacyText, /버전 v6 · 시행일 2026년 12월 2일/);
+  it("버전 줄은 버전 v7 · 시행일 2026년 12월 19일 이다", () => {
+    assert.match(privacyText, /버전 v7 · 시행일 2026년 12월 19일/);
     assert.equal(privacyText.match(/버전 v\d/g)?.length, 1);
   });
 
@@ -248,14 +234,15 @@ describe("처리방침 본문(14절 밖)의 날짜", V6_ONLY, () => {
   });
 
   it("지난 시작일·옛 버전 이름이 본문에 없다", () => {
-    for (const re of [/11월 19일/, /11월 22일/, /11월 13일/, /11월 20일/, /v[234]\b/]) {
+    // v5 는 7절("v5 를 공고한 2026년 11월 21일 전에 가입한 회원")에 남아 있어 뺐다.
+    for (const re of [/11월 19일/, /11월 22일/, /11월 13일/, /11월 20일/, /12월 2일/, /v[2346]\b/]) {
       assert.doesNotMatch(bodyText, re);
     }
   });
 
-  it("약관에 남은 날짜는 버전 줄과 부칙의 약관 시행일뿐이다", () => {
+  it("약관에 남은 날짜는 버전 줄과 부칙의 시행일·공고일뿐이다", () => {
     const found = [...text(html.terms).matchAll(/\d{4}년\s*\d{1,2}월\s*\d{1,2}일/g)].map((m) => m[0]);
-    assert.deepEqual(found, ["2026년 11월 9일", "2026년 11월 9일"]);
+    assert.deepEqual(found.sort(), ["2026년 12월 12일", "2026년 12월 19일", "2026년 12월 19일"]);
   });
 });
 
@@ -297,13 +284,11 @@ describe("처리방침 3·4절과 계정 삭제 안내 4절의 기간", () => {
     });
   }
 
-  it("백업 기간은 처리방침 3절·4절·14절에서 모두 14일이다", () => {
+  it("백업 기간은 처리방침 3절·4절에서 모두 14일이다", () => {
     for (const s of [
       pick(retention, /^데이터베이스 백업/),
       pick(destruction, /백업에는 최대/),
       pick(destruction, /운영자가 만든 데이터베이스 백업/),
-      // 14절의 백업 문장은 v5 의 바뀐 내용이라 v5 가 시행된 뒤의 개정 때 빠진다.
-      ...(IS_V6 ? [changesText] : []),
     ]) {
       // 백업을 말하는 문장 안의 일수는 모두 14일이다(같은 항목의 "사진 최대 7일" 은 백업이 아니다).
       const backup = s.split(/(?<=\.)\s/).filter((x) => x.includes("백업"));
@@ -369,15 +354,6 @@ describe("처리방침에서 줄이면 안 되는 사실", () => {
     const mail = pickOne(items2, /^운영자에게 가는 오류 알림 메일/);
     assert.match(mail, /코드 위치, 요청 방식,/);
     assert.match(mail, /오류 메시지는 넣지 않습니다/);
-  });
-
-  it("14절 Sentry 항목: 이메일 1시간 세기와 관리자 화면 로그인 세기를 2026년 11월 21일부터 한다고 적는다", V6_ONLY, () => {
-    const s = pickOne(items(changes), /^바뀐 내용: /);
-    assert.match(s, /이메일 로그인 시도를 1시간 단위로도 세고/);
-    assert.match(s, /관리자 화면 로그인 시도도 이메일 해시값으로 셉니다/);
-    assert.match(s, /둘 다 2026년 11월 21일부터 하고 있습니다/);
-    // Sentry 시작일과 섞이지 않는다.
-    assert.ok(s.indexOf("11월 20일") < s.indexOf("관리자 화면"), s);
   });
 
   it("해시값을 '되돌릴 수 없다'·'알아볼 수 없다' 로 과장하지 않는다(세 문서 모두)", () => {

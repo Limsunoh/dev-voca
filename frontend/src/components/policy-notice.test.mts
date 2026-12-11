@@ -80,10 +80,7 @@ describe("홈의 처리방침 알림", () => {
     const html = renderToStaticMarkup(
       createElement(PolicyNotice, { today: PRIVACY_CHANGE.announced }),
     );
-    assert.ok(
-      html.includes(`개인정보 처리방침이 ${m}월 ${d}일부터 바뀝니다`),
-      html,
-    );
+    assert.ok(html.includes(`${m}월 ${d}일부터 바뀝니다`), html);
   });
 
   it("해가 넘어가도 문자열 비교가 맞다", () => {

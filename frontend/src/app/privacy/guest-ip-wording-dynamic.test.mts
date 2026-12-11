@@ -1,11 +1,10 @@
 /**
- * 처리방침 v6: 로그인하지 않은 문제풀기·순위표·소리내어 읽기를 IP 로 센다는 말이 제 절에 있는가.
+ * 처리방침: 로그인하지 않은 문제풀기·순위표·소리내어 읽기를 IP 로 센다는 말이 제 절에 있는가.
+ * v6 에서 더했다.
  *
  * 실행: cd frontend && npm test
  *
- * 14절 항목과 날짜는 changes-section-dynamic·policy-wording-dynamic·policy-notice-v6 테스트가
- * 본다. 여기서는 14절 다섯째 항목이 가리키는 "2절 마목, 3절, 6절" 에 실제로 그 말이 있는지,
- * 그리고 v5 한 줄의 날짜를 본다. 14절이 가리키는 절을 지우거나 옮겨도 14절 테스트는 초록이다.
+ * 2절 마목, 3절, 6절에 실제로 그 말이 있는지 본다.
  *
  * 백엔드가 세는 것(apps/learning·vocab 의 throttles)과 말이 어긋나면 안 된다. 세는 자리
  * 셋(문제풀기, 순위표, 소리내어 읽기)을 이름으로 하나씩 찾는다.
@@ -22,7 +21,6 @@ mock.module("next/link", {
 });
 
 const { default: PrivacyPage } = await import("./page");
-const { DOC_VERSION } = await import("../../components/LegalDoc");
 
 const html = renderToStaticMarkup(createElement(PrivacyPage));
 
@@ -47,7 +45,9 @@ function assertGuestIpSentence(text: string, where: string) {
   assert.ok(hit, `${where} 에 로그인하지 않은 요청의 IP 문장이 없다\n${text}`);
 }
 
-describe("처리방침 v6 - 로그인하지 않은 요청의 IP", { skip: DOC_VERSION !== "v6" }, () => {
+// v6 에서 더한 문장이다. v7 부터 14절에서는 빠졌지만 본문(2절 마목·3절·6절)에는 남아 버전과
+// 상관없이 본다.
+describe("처리방침 - 로그인하지 않은 요청의 IP", () => {
   it("2절 마목(로그인하지 않은 이용자)에 있다", () => {
     const items = section("items");
     const ma = items.slice(items.indexOf("마. 로그인하지 않은 이용자"));
@@ -68,21 +68,5 @@ describe("처리방침 v6 - 로그인하지 않은 요청의 IP", { skip: DOC_VE
     const processors = section("processors");
     assertGuestIpSentence(processors, "6절");
     assert.match(processors, /원문은 저장하지 않습니다/);
-  });
-
-  it("14절 다섯째 항목이 2절 마목·3절·6절을 가리키고 11월 25일부터 한다", () => {
-    const changes = section("changes");
-    assert.match(
-      changes,
-      /로그인하지 않고 문제풀기·순위표·소리내어 읽기를 쓸 때도[^.]*\(2절 마목, 3절, 6절\)\. 이것도 시행일을 기다리지 않고 2026년 11월 25일부터 합니다/,
-    );
-  });
-
-  it("v5 네 가지는 11월 21일 공고, 11월 28일 시행 한 줄로 남는다", () => {
-    const changes = section("changes");
-    assert.match(
-      changes,
-      /v5 로 2026년 11월 21일에 공고했고, 2026년 11월 28일에 시행합니다/,
-    );
   });
 });
