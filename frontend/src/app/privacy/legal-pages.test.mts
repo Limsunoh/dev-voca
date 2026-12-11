@@ -122,21 +122,18 @@ describe("처리방침 변경 공고", () => {
     assert.match(changes, new RegExp(`시행일: ${korean(effective)}`));
   });
 
-  // v6 은 v5 시행(11-28) 전에 공고해서 v5 의 바뀐 내용도 14절에 그대로 있다.
-  it("v5: Sentry 를 사목·3·6·7절과 14절에 적는다", {
-    skip: !["v5", "v6"].includes(DOC_VERSION),
-  }, () => {
+  // v5 에서 더한 Sentry 문장이다. v7 부터 14절에서는 빠졌지만 본문에는 남아 버전과 상관없이 본다.
+  it("Sentry 를 사목·3·6·7절에 적는다", () => {
     const section = (id: string) =>
       pages.privacy.match(new RegExp(`<section[^>]*id="${id}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? "";
-    for (const id of ["items", "retention", "processors", "transfer", "changes"]) {
+    for (const id of ["items", "retention", "processors", "transfer"]) {
       assert.match(section(id), /Sentry/, id);
     }
     assert.match(section("transfer"), /compliance@sentry\.io/);
     assert.match(section("items"), /IP\s+주소를 저장하지 않도록 설정했습니다/);
     assert.match(section("items"), /앱 화면에서는 오류가 났을 때만\s+보냅니다/);
-    // v5 에서 새로 센 관리자 화면 로그인 시도는 3절과 14절 바뀐 내용에 남는다.
+    // v5 에서 새로 센 관리자 화면 로그인 시도는 3절에 남는다.
     assert.match(section("retention"), /관리자 화면 로그인 시도는 이메일로/);
-    assert.match(section("changes"), /관리자 화면\s+로그인 시도도 이메일 해시값으로 셉니다/);
     assert.match(pages["delete-account"], /Sentry 로 보낸 오류 기록/);
   });
 
@@ -163,7 +160,24 @@ describe("처리방침 변경 공고", () => {
     assert.ok(retention);
     assert.match(retention, /2026년 11월 21일부터 운영자가 매일 한 번 데이터베이스\s+전체를 백업/);
     assert.match(retention, /14일이 지난 백업은\s+자동으로 지웁니다/);
-    assert.doesNotMatch(pages.privacy, /따로 만드는 백업은 없습니다/);
+    assert.match(retention, /싱가포르/);
+    for (const name of ["privacy", "terms", "delete-account"] as const) {
+      assert.doesNotMatch(pages[name], /따로 만드는 백업은 없습니다/, name);
+    }
+  });
+
+  it("다른 곳에서 계정을 지워도 앱이 깔린 폰에는 다음 연결 때까지 남는다고 두 문서가 같이 적는다", () => {
+    // 앱은 30일을 폰에서 세지 않고, 서버가 토큰을 거절할 때 폰의 로그인 정보를 지운다
+    // (dev-voca-app 의 Session.signedOut). 처리방침 3절과 계정 삭제 안내 4절이 같은 말을 한다.
+    const retention = pages.privacy.match(
+      /<section[^>]*id="retention"[^>]*>([\s\S]*?)<\/section>/,
+    )?.[1];
+    assert.ok(retention);
+    assert.match(retention, /다른 곳에서 계정을\s+삭제했으면 앱이\s+다음에 서버에 연결해 그것을 알 때까지/);
+    assert.match(
+      pages["delete-account"],
+      /다른 곳에서 계정이 삭제됐을 때[\s\S]*?그 폰의 앱이 다음에 서버에 연결할 때/,
+    );
   });
 
   it("IP 주소는 원문이 아니라 해시값으로만 둔다고 적는다", () => {

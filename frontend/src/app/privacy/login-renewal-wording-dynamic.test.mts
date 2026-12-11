@@ -5,10 +5,10 @@
  *
  * 계약:
  *   - 3절·10절의 "30일" 은 lib/token-cookie.ts 의 TOKEN_MAX_AGE, 백엔드 LoginToken.LIFETIME 과 같다.
- *   - 3절·10절·14절의 "하루에 한 번" 은 RENEW_AFTER_SECONDS, 백엔드 LoginToken.RENEW_AFTER 와 같다.
+ *   - 3절·10절의 "하루에 한 번" 은 RENEW_AFTER_SECONDS, 백엔드 LoginToken.RENEW_AFTER 와 같다.
  *   - 3절 로그인 쿠키는 고정 30일이 아니라 "로그인하거나 새 토큰을 받은 때부터" 센다.
  *   - 2절 계정 정보에 이어 받은 토큰을 묶는 값과 바뀐 시각이 적혀 있다.
- *   - 10절에 devvoca_token 항목이 있고, 14절 넷째 바뀐 내용의 시작일은 2026년 11월 23일이다.
+ *   - 10절에 devvoca_token 항목이 있다. (14절 항목은 v6 까지 봤고, v7 에서 14절이 바뀌어 뺐다.)
  *
  * 상수를 바꾸면 이 테스트가 처리방침 문구도 같이 고치라고 알린다(token-cookie.ts 주석의 약속).
  */
@@ -98,17 +98,5 @@ describe("처리방침의 로그인 이어 가기 문구", () => {
     const item = itemStarting("cookies", TOKEN_COOKIE);
     assert.ok(item.includes("자바스크립트로 읽을 수 없음"), item);
     assert.ok(item.includes(`${lifetimeDays}일(이용하는 동안 ${renewPhrase} 새로 받아 이어짐)`), item);
-  });
-
-  it("14절 넷째 바뀐 내용이 로그인 이어 가기이고 2026년 11월 23일부터다", () => {
-    const list = items("changes").filter((item) => !/^(공고일|시행일)/.test(item));
-    // 다섯째는 v6 에서 더한 로그인하지 않은 요청의 IP 세기다.
-    assert.equal(list.length, 5, list.join("\n"));
-    const fourth = list[3];
-    assert.ok(fourth.startsWith("서비스를 이용하는 동안 로그인을 이어 갑니다."), fourth);
-    assert.ok(fourth.includes(`${renewPhrase} 새 로그인 토큰으로 바꾸고`), fourth);
-    assert.ok(fourth.includes(`${lifetimeDays}일 동안 이용하지 않으면`), fourth);
-    assert.ok(fourth.includes("(2절 라목, 3절, 10절)"), fourth);
-    assert.ok(fourth.includes("2026년 11월 23일부터"), fourth);
   });
 });
