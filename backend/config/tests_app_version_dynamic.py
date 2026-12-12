@@ -272,7 +272,10 @@ class AppVersionProductionShapeTest(SimpleTestCase):
             res = client.get(URL, HTTP_HOST=self.HOST, HTTP_X_FORWARDED_PROTO="https")
             self.assertEqual(res.status_code, 200)
             self.assertEqual(res.headers["Content-Type"], "application/json")
-            self.assertEqual(set(res.json()), {"min_version_code", "latest_version_code", "store_url"})
+            self.assertEqual(
+                set(res.json()),
+                {"min_version_code", "latest_version_code", "store_url", "policy_notice"},
+            )
             self.assertEqual(res.headers["Strict-Transport-Security"], "max-age=31536000")
             self.assertEqual(res.headers["X-Content-Type-Options"], "nosniff")
 

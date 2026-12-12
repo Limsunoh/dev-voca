@@ -9,6 +9,8 @@ Android 앱은 웹과 달리 한 번 깔리면 사용자가 업데이트할 때�
 - latest_version_code: 지금 Play 에 올라가 있는 버전. 낮은 앱에 새 버전이 있다고
   알리는 데만 쓰고 막지는 않는다.
 - store_url: 업데이트하러 갈 Play 주소.
+- policy_notice: 홈에 띄울 처리방침·이용약관 변경 알림 한 줄. 없으면 빈 글자다(policy_notice.py).
+  버전과는 상관없지만, 앱이 켤 때 부르는 주소가 이것 하나라 여기에 싣는다.
 
 인자 없이 부르면 Android 의 값을 준다. 폰에 깔린 앱이 그렇게 읽으므로 이 기본
 응답은 바꾸지 않는다. 다른 종류의 앱이 생기면 인자를 더해 가른다. 앱은
@@ -20,7 +22,7 @@ Android 앱은 웹과 달리 한 번 깔리면 사용자가 업데이트할 때�
 오면 401 을 낸다. 오래 안 쓴 앱이 바로 그 상태다. 인증을 태우면 업데이트 안내가
 가장 필요한 사람에게 이 주소가 막힌다.
 
-응답의 세 이름은 폰에 깔린 앱이 읽는다. 바꾸거나 빼지 않는다(CLAUDE.md 의
+응답의 네 이름은 폰에 깔린 앱이 읽는다. 바꾸거나 빼지 않는다(CLAUDE.md 의
 "Kotlin 앱으로 옮기는 중").
 """
 
@@ -31,6 +33,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from config.policy_notice import policy_notice
 
 
 class AppVersionView(APIView):
@@ -43,5 +47,6 @@ class AppVersionView(APIView):
                 "min_version_code": settings.ANDROID_MIN_VERSION_CODE,
                 "latest_version_code": settings.ANDROID_LATEST_VERSION_CODE,
                 "store_url": settings.ANDROID_STORE_URL,
+                "policy_notice": policy_notice(),
             }
         )

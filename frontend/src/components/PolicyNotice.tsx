@@ -13,7 +13,8 @@ export function seoulToday(): string {
  * 처리방침 14절이 "바꾸면 시행 7일 전부터 서비스 화면에 알린다" 고 약속해서
  * 둔다. 홈에 두는 이유: 앱을 열면 처음 뜨는 화면이다(manifest 의 start_url).
  * 시행일이 지나면 그리지 않으므로 지울 필요가 없다. 다음에 처리방침을 바꿀 때
- * PRIVACY_CHANGE 의 날짜만 고치면 다시 뜬다.
+ * PRIVACY_CHANGE 의 날짜만 고치면 다시 뜬다. Android 앱의 홈 알림은 백엔드가 같은 문구와
+ * 규칙으로 낸다. 여기를 고치면 backend/config/policy_notice.py 도 같이 고친다.
  *
  * 홈은 쿠키를 읽어 요청마다 서버에서 그린다. 그래서 날짜를 서버에서 비교해도
  * 빌드한 날에 굳지 않는다.
