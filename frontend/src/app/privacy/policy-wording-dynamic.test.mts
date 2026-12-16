@@ -7,7 +7,7 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 여섯 항목이다(v7). 앞 버전 이력은 "이전
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 일곱 항목이다(v7). 앞 버전 이력은 "이전
  *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
@@ -190,8 +190,8 @@ describe("입력칸은 글자만 바뀌었다", () => {
 describe("처리방침 14절", V7_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 여섯 항목 - 여덟 항목뿐이다", () => {
-    assert.equal(lis.length, 8, lis.join("\n"));
+  it("공고일·시행일, 바뀐 내용 일곱 항목 - 아홉 항목뿐이다", () => {
+    assert.equal(lis.length, 9, lis.join("\n"));
     assert.equal(lis[0], "공고일: 2026년 12월 12일");
     assert.equal(lis[1], "시행일: 2026년 12월 19일");
     assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
@@ -210,6 +210,15 @@ describe("처리방침 14절", V7_ONLY, () => {
     assert.match(changesText, /Android 앱도 오류를 Sentry 로 바로 보냅니다\. 앱 오류에 싣는 기기 정보와\s*싣지 않는 정보를 적었고, 보내지 못한 오류는 폰에 잠시 둡니다\(2절 사목,\s*6절, 10절\)/);
     assert.match(changesText, /구글 계정 선택 창\(Google Play 서비스\)[^.]*바로 요청합니다\. 순위표의 구글 프로필 사진도 앱이 구글 서버에서 직접\s*받습니다\(2절 나목, 5절, 6절, 7절\)/);
     assert.match(changesText, /이용약관도 같은 날부터 제4조[^(]*\(이용약관 부칙\)/);
+  });
+
+  // 내정보는 비밀번호가 없는 계정(has_password 가 false)에 비밀번호·이메일 바꾸기를 그리지 않는다.
+  it("비밀번호·이메일은 비밀번호가 있는 계정만 바꾼다고 8절, 14절, 약관 6조가 같이 적는다", () => {
+    assert.match(text(section(html.privacy, "rights")), /비밀번호가 있는 계정은 비밀번호와 이메일도 바꿀 수 있고[^]*비밀번호가 없는 계정에는 비밀번호와 이메일을 바꾸는 칸이 없고, 가입할 때 받은 구글 이메일을 그대로 씁니다\./);
+    assert.match(lis[8], /^2026년 12월 16일에 더한 내용:[^]*8절[^]*이용약관 제6조[^]*운영자가 로그인을 끊는 경우를 3절과 4절에 더했습니다\./);
+    const art6 = text(section(html.terms, "art6"));
+    assert.match(art6, /비밀번호가 있는 회원은 계정이 도용되면 비밀번호를 바꾸시기 바랍니다\. 바꾸면 다른 기기의 로그인이 모두 끊깁니다\./);
+    assert.match(art6, /비밀번호가 없는 회원은 계정이 도용되면 구글 계정의 비밀번호를 바꾸고 운영자에게 알려 주시기 바랍니다\. 운영자가 모든 기기의 로그인을 끊으며/);
   });
 });
 
@@ -240,9 +249,9 @@ describe("처리방침 본문(14절 밖)의 날짜", V7_ONLY, () => {
     }
   });
 
-  it("약관에 남은 날짜는 버전 줄과 부칙의 시행일·공고일뿐이다", () => {
+  it("약관에 남은 날짜는 버전 줄과 부칙의 시행일·공고일·더한 날뿐이다", () => {
     const found = [...text(html.terms).matchAll(/\d{4}년\s*\d{1,2}월\s*\d{1,2}일/g)].map((m) => m[0]);
-    assert.deepEqual(found.sort(), ["2026년 12월 12일", "2026년 12월 19일", "2026년 12월 19일"]);
+    assert.deepEqual(found.sort(), ["2026년 12월 12일", "2026년 12월 16일", "2026년 12월 19일", "2026년 12월 19일"]);
   });
 });
 
@@ -320,6 +329,12 @@ describe("처리방침 3·4절과 계정 삭제 안내 4절의 기간", () => {
 // ---------------------------------------------------------------------------
 
 describe("처리방침에서 줄이면 안 되는 사실", () => {
+  it("운영자가 로그인을 끊는 경우를 3절, 4절, 계정 삭제 안내가 같이 적는다", () => {
+    assert.match(text(section(html.privacy, "retention")), /계정 삭제 때와 운영자가 로그인을 끊은 때 삭제하고/);
+    assert.match(text(section(html.privacy, "destruction")), /지우거나 고치거나 로그인을 끊은 경우 회원 번호와/);
+    assert.match(text(section(html["delete-account"], "kept")), /지우거나 고치거나 로그인을 끊은 적이 있으면 회원 번호와/);
+  });
+
   const items2 = items(section(html.privacy, "items"));
   const retention = items(section(html.privacy, "retention"));
   const pickOne = (list: string[], re: RegExp): string => {
