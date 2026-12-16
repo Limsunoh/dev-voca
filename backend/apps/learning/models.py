@@ -306,6 +306,8 @@ class StudyPlan:
     bonus: int
     chunk_size: int
     chunk_count: int
+    # 문제를 다 푼 뒤 이어지는 개념 주제 수. 점수는 없고, 다 봐야 완주 보너스가 붙는다.
+    topic_count: int = 0
 
     @property
     def from_study(self) -> int:
@@ -322,9 +324,9 @@ class StudyPlan:
 # 묶음이 딱 떨어지게 잡았다. 안 떨어지면 마지막 묶음만 크기가 달라지고,
 # 그걸 화면에 설명할 방법이 없다.
 STUDY_PLANS: dict[str, StudyPlan] = {
-    StudyLength.SHORT: StudyPlan(total=10, bonus=5, chunk_size=2, chunk_count=4),
-    StudyLength.MEDIUM: StudyPlan(total=25, bonus=10, chunk_size=5, chunk_count=4),
-    StudyLength.LONG: StudyPlan(total=40, bonus=25, chunk_size=5, chunk_count=6),
+    StudyLength.SHORT: StudyPlan(total=10, bonus=5, chunk_size=2, chunk_count=4, topic_count=1),
+    StudyLength.MEDIUM: StudyPlan(total=25, bonus=10, chunk_size=5, chunk_count=4, topic_count=1),
+    StudyLength.LONG: StudyPlan(total=40, bonus=25, chunk_size=5, chunk_count=6, topic_count=2),
 }
 
 
@@ -429,6 +431,13 @@ class DailyStudy(models.Model):
     answered = models.PositiveIntegerField("푼 문제 수", default=0)
     correct = models.PositiveIntegerField("맞힌 문제 수", default=0)
 
+    # 문제를 다 푼 뒤 아직 안 본 개념 주제 번호. 마지막 답에서 채우고(daily_study.answer),
+    # 하나 마칠 때마다 뺀다. 판을 닫을 때 비어 있지 않으면 완주 보너스를 안 준다.
+    #
+    # 개념을 모르는 화면(웹, 옛 앱)으로 푼 판은 늘 비어 있어 지금까지와 똑같이 닫힌다.
+    # db_default 는 배포 중 잠깐 남는 옛 서버가 이 칸 없이 넣는 행을 위한 것이다.
+    topic_ids = models.JSONField("남은 개념 주제", default=list, db_default=[], blank=True)
+
     # 지금까지 얻은 점수. 맞히면 +1, 틀리면 0 이라 answered 와 별개로 둘
     # 이유는 없어 보이지만, 완주 보너스가 여기 더해진다.
     score = models.IntegerField("점수", default=0)
@@ -461,6 +470,43 @@ class DailyStudy(models.Model):
     def is_done(self) -> bool:
         return self.finished_at is not None
 
+
+
+class TopicProgress(models.Model):
+    """사람마다 개념 주제를 어디까지 봤는지. 주제의 글은 apps.concepts 에 있다.
+
+    비우면 모두가 개념을 처음부터 다시 본다. 이 표를 모르는 옛 배포로 되돌릴 때의 주의는
+    DEPLOY.md 에 있다.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="topic_progress",
+        verbose_name="사용자",
+    )
+    topic = models.ForeignKey(
+        "concepts.Topic",
+        on_delete=models.CASCADE,
+        related_name="progress",
+        verbose_name="주제",
+    )
+    card = models.PositiveSmallIntegerField("본 카드(0부터)", default=0)
+    # 끝까지 본 때. 다시 보기 시작해도 지우지 않고, 다시 끝까지 보면 그때로 바꾼다.
+    done_at = models.DateTimeField("마친 때", null=True, blank=True)
+    updated_at = models.DateTimeField("마지막으로 본 때", auto_now=True)
+
+    class Meta:
+        verbose_name = "개념 진행"
+        verbose_name_plural = "개념 진행"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "topic"], name="learning_topicprogress_user_topic_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} {self.topic_id} {self.card}"
 
 
 class DailyPreview(models.Model):
