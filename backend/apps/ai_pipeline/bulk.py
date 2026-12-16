@@ -70,6 +70,18 @@ def _has_emoji(value: str) -> bool:
     return any(_is_symbol(c) for c in value)
 
 
+def tone_problems(text: str) -> list[str]:
+    """콘텐츠 종류와 상관없이 글에 있으면 안 되는 것. 개념 글(apps.concepts.schema)이 쓴다."""
+    found = []
+    if _LOOK_ENDING.search(text):
+        found.append('에 "~봅니다" 말투')
+    if _JAMO.search(text):
+        found.append("에 낱자모")
+    if _has_emoji(text):
+        found.append("에 이모지나 그림 기호")
+    return found
+
+
 # ---------------------------------------------------------------------------
 # 원문 정규화와 key
 # ---------------------------------------------------------------------------

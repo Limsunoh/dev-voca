@@ -276,6 +276,8 @@ class WordDetailSerializer(
     # 만들지 않는다.
     reading = ReviewedReadingField()
     reading_note = ReviewedReadingField("reading_note")
+    # 이 단어가 나오는 개념 주제. Android 앱만 쓴다.
+    topics = serializers.SerializerMethodField()
 
     class Meta:
         model = Word
@@ -300,10 +302,14 @@ class WordDetailSerializer(
             "is_reviewed",
             "created_at",
             "updated_at",
+            "topics",
         ]
         # is_reviewed 는 API 로 못 바꾼다. 검수는 Admin 에서만 한다
         # (API 로 열면 검수 게이트를 클라이언트가 스스로 통과시킬 수 있다).
         read_only_fields = ["is_reviewed", "created_at", "updated_at"]
+
+    def get_topics(self, word: Word) -> list[dict]:
+        return list(word.topics.visible().values("id", "title"))
 
     # 내용이 바뀌면 다시 검수받아야 하는 필드. 난이도·분류·출처는 분류 정보라
     # 바뀌어도 "사람이 확인한 내용"이 달라지지 않으므로 제외한다.

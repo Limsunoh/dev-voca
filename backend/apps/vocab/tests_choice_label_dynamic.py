@@ -108,7 +108,8 @@ class EveryValueMatchesTest(TestCase):
         self.assertEqual(data["difficulty_label"], "99")
 
     def test_none_value_is_null_like_before(self):
-        obj = Word(term="x", meaning="y", difficulty=None, category=None)
+        # 저장하지 않은 단어다. pk 가 없으면 상세의 관련 주제(다대다)를 읽을 수 없다.
+        obj = Word(pk=0, term="x", meaning="y", difficulty=None, category=None)
         for serializer_class in (vocab_serializers.WordListSerializer, vocab_serializers.WordDetailSerializer):
             new = serializer_class(obj).data
             old = old_version(serializer_class)(obj).data
