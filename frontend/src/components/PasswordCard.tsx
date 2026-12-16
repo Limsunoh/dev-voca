@@ -41,15 +41,7 @@ export function passwordsAfter(
 }
 
 /**
- * 비밀번호 변경 카드. 처음 설정하는 경우도 같이 받는다.
- *
- * 두 흐름이 한 화면이다. 비밀번호를 이미 가진 사람에게는 현재
- * 비밀번호를 묻고, 구글로만 가입한 사람에게는 묻지 않는다. 후자는 댈 수
- * 있는 값이 없어서, 칸을 그리면 비밀번호를 만들 수 없다.
- *
- * 그 판정을 화면에서 하지 않고 hasPassword 로 받는다. 서버가 아는 값이고
- * (has_usable_password), 화면이 짐작할 근거가 없다 - 구글 사진이 있는지로
- * 가늠하면 이메일로 가입한 뒤 구글을 붙인 사람이 잘못 걸린다.
+ * 비밀번호 변경 카드. 비밀번호가 있는 계정에만 그린다(page.tsx).
  *
  * 'use client' 인 이유는 ProfileForm 과 같다. useActionState 로 서버가
  * 돌려준 결과를 받아 입력칸을 정리한다(passwordsAfter).
@@ -66,18 +58,10 @@ export function passwordsAfter(
  */
 export function PasswordCard({
   action,
-  hasPassword,
   email,
 }: {
   /** 서버 액션. profile/actions.ts 의 changePasswordAction. */
   action: (prev: PasswordState, formData: FormData) => Promise<PasswordState>;
-  /**
-   * 쓸 수 있는 비밀번호가 이미 있나.
-   *
-   * false 면 현재 비밀번호 칸을 그리지 않는다. disabled 로 두지
-   * 않는 이유: 그러면 빈 값이 폼에 실려 서버가 400 으로 막는다.
-   */
-  hasPassword: boolean;
   /**
    * 로그인한 계정의 이메일. 화면에 그리지 않고 비밀번호 관리자에게만
    * 알려준다 - 아래 username 칸 주석 참고.
@@ -144,13 +128,11 @@ export function PasswordCard({
           fontWeight: "var(--weight-bold)",
         }}
       >
-        {hasPassword ? "비밀번호 바꾸기" : "비밀번호 설정하기"}
+        비밀번호 바꾸기
       </h3>
 
       <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-        {hasPassword
-          ? "바꾸면 이 기기만 로그인 상태로 남고 다른 기기는 로그아웃됩니다."
-          : "구글로 가입한 계정입니다. 비밀번호를 정하면 이메일로도 로그인할 수 있습니다."}
+        바꾸면 이 기기만 로그인 상태로 남고 다른 기기는 로그아웃됩니다.
       </p>
 
       {/* 비밀번호 관리자에게 "어느 계정의 비밀번호인가" 를 알려준다.
@@ -177,36 +159,33 @@ export function PasswordCard({
         className="sr-only"
       />
 
-      {/* 비밀번호가 있는 사람에게만 현재 비밀번호를 묻는다. 위 주석 참고. */}
-      {hasPassword && (
-        <div>
-          <label
-            htmlFor="pw-current"
-            className="block text-sm"
-            style={{
-              color: "var(--text-body)",
-              fontWeight: "var(--weight-bold)",
-            }}
-          >
-            현재 비밀번호
-          </label>
-          <input
-            id="pw-current"
-            {...bind("current_password")}
-            type="password"
-            required
-            autoComplete="current-password"
-            className="mt-2 w-full rounded-[var(--radius-xl)] px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            style={{
-              minHeight: "var(--hit-floor)",
-              background: "var(--surface-field)",
-              color: "var(--foreground)",
-              border: "1px solid var(--text-muted)",
-              boxShadow: "var(--lift-card)",
-            }}
-          />
-        </div>
-      )}
+      <div>
+        <label
+          htmlFor="pw-current"
+          className="block text-sm"
+          style={{
+            color: "var(--text-body)",
+            fontWeight: "var(--weight-bold)",
+          }}
+        >
+          현재 비밀번호
+        </label>
+        <input
+          id="pw-current"
+          {...bind("current_password")}
+          type="password"
+          required
+          autoComplete="current-password"
+          className="mt-2 w-full rounded-[var(--radius-xl)] px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          style={{
+            minHeight: "var(--hit-floor)",
+            background: "var(--surface-field)",
+            color: "var(--foreground)",
+            border: "1px solid var(--text-muted)",
+            boxShadow: "var(--lift-card)",
+          }}
+        />
+      </div>
 
       <div>
         <label
@@ -311,14 +290,12 @@ export function PasswordCard({
               color: "var(--correct-deep)",
             }}
           >
-            {state.created
-              ? "비밀번호를 설정했습니다. 이제 이메일로도 로그인할 수 있습니다."
-              : "비밀번호를 바꿨습니다. 다른 기기는 로그아웃했습니다."}
+            비밀번호를 바꿨습니다. 다른 기기는 로그아웃했습니다.
           </p>
         )}
       </div>
 
-      <SubmitButton hasPassword={hasPassword} />
+      <SubmitButton />
     </form>
   );
 }
@@ -336,9 +313,8 @@ export function PasswordCard({
  * boxShadow 도 같은 이유로 인라인에 두지 않는다. 누를 때 내려앉는
  * :active 가 죽는다. 두께는 --lift 변수로 넘긴다.
  */
-function SubmitButton({ hasPassword }: { hasPassword: boolean }) {
+function SubmitButton() {
   const { pending } = useFormStatus();
-  const label = hasPassword ? "비밀번호 바꾸기" : "비밀번호 설정";
 
   return (
     <button
@@ -359,7 +335,7 @@ function SubmitButton({ hasPassword }: { hasPassword: boolean }) {
         } as React.CSSProperties
       }
     >
-      {pending ? "저장하는 중" : label}
+      {pending ? "저장하는 중" : "비밀번호 바꾸기"}
     </button>
   );
 }

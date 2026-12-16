@@ -172,7 +172,7 @@ export function MicCheck() {
       style={{ background: "var(--paper)" }}
     >
       <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-        소리가 들어오는지 봅니다. 인식과는 따로 돕니다.
+        마이크에 소리가 들어오는지 확인하는 기능입니다. 음성 인식과는 별개입니다.
       </p>
 
       {phase === "running" && (
@@ -234,9 +234,9 @@ export function MicCheck() {
                 <li>
                   1. 이어폰이 꽂혀 있거나 블루투스 이어폰이 연결돼 있으면 그
                   마이크가 쓰일 수 있습니다. 이어폰 마이크에 대고 말하거나,
-                  이어폰을 빼고 해봅니다.
+                  이어폰을 빼고 해보세요.
                 </li>
-                <li>2. &apos;그만 보기&apos;를 누르고 &apos;마이크 소리 확인&apos;을 다시 눌러 봅니다.</li>
+                <li>2. &apos;그만 보기&apos;를 누르고 &apos;마이크 소리 확인&apos;을 다시 눌러주세요.</li>
               </ol>
               <p className="mt-2">
                 마이크는 폰이 정한 것을 씁니다. 이 앱에서 고를 수는 없습니다.

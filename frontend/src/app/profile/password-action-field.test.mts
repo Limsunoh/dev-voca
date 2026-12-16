@@ -176,11 +176,33 @@ describe("백엔드가 짚은 칸", () => {
   });
 });
 
+describe("현재 비밀번호가 비었을 때", () => {
+  for (const [label, fields] of [
+    ["빈 값", { ...filled, current_password: "" }],
+    ["칸이 없음", { new_password: filled.new_password, new_password_confirm: filled.new_password }],
+  ] as const) {
+    it(`${label}: 빈 글자로 보내고 서버 오류를 현재 비밀번호 칸에 잇는다`, async () => {
+      let sent: unknown;
+      globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify({ current_password: ["현재 비밀번호를 입력해주세요."] }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }) as typeof fetch;
+      const s = await changePasswordAction({}, form(fields));
+      assert.deepEqual(sent, { current_password: "", new_password: filled.new_password });
+      assert.deepEqual(s, { error: "현재 비밀번호를 입력해주세요.", field: "current_password" });
+      assert.equal(cookieJar.get("devvoca_token"), "tok-old");
+    });
+  }
+});
+
 describe("성공", () => {
   it("saved 이고 field·error 가 없으며 비밀번호가 결과에 안 실린다", async () => {
     backend(200, { token: "tok-new", created: false });
     const s = await changePasswordAction({}, form(filled));
-    assert.deepEqual(s, { saved: true, created: false });
+    assert.deepEqual(s, { saved: true });
     assert.equal(cookieJar.get("devvoca_token"), "tok-new");
     assert.doesNotMatch(JSON.stringify(s), /pass-1/);
   });

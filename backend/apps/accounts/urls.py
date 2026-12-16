@@ -35,8 +35,8 @@ urlpatterns = [
         name="email-change-confirm",
     ),
     # 비밀번호 변경과 최초 설정이 같은 경로다. 구글로만 가입한 사람은
-    # 비밀번호가 없어 "변경" 이 아니라 "설정" 이지만, 화면도 저장 경로도
-    # 같아서 나누면 부르는 쪽이 먼저 판정해야 한다.
+    # 비밀번호가 없어 "변경" 이 아니라 "설정" 이지만, 저장 경로가 같아서
+    # 나누면 부르는 쪽이 먼저 판정해야 한다.
     path("password/", PasswordChangeView.as_view(), name="password"),
     path("photo/", AvatarPhotoView.as_view(), name="photo"),
     # 그림을 그대로 내려주는 자리. 위의 photo/ 와 달리 로그인이 필요 없다

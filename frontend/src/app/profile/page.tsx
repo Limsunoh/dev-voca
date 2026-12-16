@@ -169,19 +169,22 @@ export default async function ProfilePage() {
 
         {/* 이메일 변경은 표 아래 접어둔다. 표는 "지금 무엇인가" 를 보는
             자리라, 바꾸는 칸을 그 안에 섞으면 읽는 것과 고치는 것이
-            한 덩어리가 된다. */}
-        <div className="mt-3 grid gap-3">
-          <EmailCard
-            action={requestEmailChangeAction}
-            currentEmail={user.email}
-            hasPassword={user.has_password}
-          />
-          <PasswordCard
-            action={changePasswordAction}
-            hasPassword={user.has_password}
-            email={user.email}
-          />
-        </div>
+            한 덩어리가 된다.
+
+            구글로만 가입한 계정에는 둘 다 그리지 않는다. 구글로 로그인하는
+            사람에게 비밀번호를 만들라고 하면 왜 필요한지 알 수 없고, 이메일
+            바꾸기는 현재 비밀번호를 물어 무엇을 넣어도 실패한다. 구글 사진이
+            있는지로 가늠하지 않는다. 이메일로 가입한 뒤 구글을 붙인 사람이
+            잘못 걸린다. */}
+        {user.has_password && (
+          <div className="mt-3 grid gap-3">
+            <EmailCard
+              action={requestEmailChangeAction}
+              currentEmail={user.email}
+            />
+            <PasswordCard action={changePasswordAction} email={user.email} />
+          </div>
+        )}
 
         {/* 로그아웃은 흰 버튼이다. 갈색은 이 화면에서 저장 버튼이 가진다 -
             둘 다 갈색이면 되돌릴 수 없는 쪽(로그아웃)이 주된 동작으로 보인다. */}

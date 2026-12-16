@@ -440,11 +440,11 @@ class EmailChangeRequestSerializer(serializers.Serializer):
 
         # 구글로만 가입한 계정은 비밀번호가 없다(make_password(None) 로
         # 만들어져 check_password 가 무엇을 넣어도 False 다). 그대로 두면
-        # "비밀번호가 올바르지 않습니다" 만 반복해서 뜨고, 사용자는 자기가
-        # 비밀번호를 만든 적이 없다는 것을 화면 어디서도 알 수 없다.
+        # "비밀번호가 올바르지 않습니다" 만 반복해서 뜬다. 웹과 앱은 이런 계정에
+        # 이메일 바꾸기를 그리지 않아, 화면을 거치지 않은 요청만 여기 온다.
         if not user.has_usable_password():
             raise serializers.ValidationError(
-                "구글로 가입한 계정입니다. 비밀번호를 먼저 설정해주세요."
+                "구글로 로그인하는 계정은 이메일을 바꿀 수 없습니다."
             )
 
         if not user.check_password(value):
@@ -456,9 +456,12 @@ class EmailChangeRequestSerializer(serializers.Serializer):
 class PasswordChangeSerializer(serializers.Serializer):
     """비밀번호 변경. 처음 설정하는 경우도 같이 받는다.
 
-    두 흐름을 한 클래스로 두는 이유: 화면도 하나이고 저장도 같은
-    set_password 다. 나누면 뷰가 어느 쪽인지 먼저 판정해 시리얼라이저를
-    골라야 하는데, 그 판정이 뷰와 시리얼라이저 두 곳에 생긴다.
+    지금 웹과 앱은 비밀번호가 없는 계정에 이 화면을 그리지 않아, 처음 설정은
+    API 로만 된다.
+
+    두 흐름을 한 클래스로 두는 이유: 저장이 같은 set_password 다. 나누면
+    뷰가 어느 쪽인지 먼저 판정해 시리얼라이저를 골라야 하는데, 그 판정이
+    뷰와 시리얼라이저 두 곳에 생긴다.
 
     구글로만 가입한 사람은 비밀번호가 없다. 계정을 만들 때
     make_password(None) 로 못 쓰는 값이 들어가서 has_usable_password() 가

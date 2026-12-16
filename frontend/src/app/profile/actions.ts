@@ -163,21 +163,15 @@ export type PasswordState = {
   field?: PasswordField;
   /** 저장에 성공했나. 화면이 안내를 띄우고 입력칸을 비운다. */
   saved?: boolean;
-  /** 처음 설정한 것인가. 안내 문구가 갈린다. */
-  created?: boolean;
 };
 
 /**
- * 비밀번호 변경. 구글로만 가입한 사람의 최초 설정도 여기서 받는다.
+ * 비밀번호 변경.
  *
  * 응답의 새 토큰으로 쿠키를 덮어쓴다. 서버가 이 계정의 토큰을 전부
  * 지우고 새로 발급하기 때문이다. 다른 기기를 끊는 것이 목적이고, 그
  * 과정에서 지금 기기가 들고 있던 토큰도 무효가 된다. 쿠키를 갱신하지
  * 않으면 바꾸기는 성공했는데 다음 클릭에서 로그인 화면으로 튕긴다.
- *
- * hasPassword 를 화면에서 받는 이유: 서버가 이미 알고 있는 값이지만,
- * 안 받으면 비밀번호가 없는 계정에도 현재 비밀번호 칸을 그려야 할지
- * 화면이 판단할 수 없다. 값은 서버 컴포넌트가 내려준다.
  */
 export async function changePasswordAction(
   _prev: PasswordState,
@@ -192,7 +186,7 @@ export async function changePasswordAction(
   // 사용자가 정한 것과 다른 값이 저장되고, 다음 로그인에서 안 맞는다.
   const newPassword = String(formData.get("new_password") ?? "");
   const confirm = String(formData.get("new_password_confirm") ?? "");
-  const currentRaw = formData.get("current_password");
+  const currentPassword = String(formData.get("current_password") ?? "");
 
   if (!newPassword) {
     return { error: "새 비밀번호를 입력해주세요.", field: "new_password" };
@@ -207,9 +201,7 @@ export async function changePasswordAction(
   let result;
   try {
     result = await changePassword(token, {
-      // 칸이 없었으면(비밀번호 없는 계정) 키를 빼고 보낸다. 빈
-      // 문자열을 보내면 서버가 "확인할 수 없습니다" 로 막는다.
-      ...(currentRaw === null ? {} : { current_password: String(currentRaw) }),
+      current_password: currentPassword,
       new_password: newPassword,
     });
   } catch (error) {
@@ -229,19 +221,10 @@ export async function changePasswordAction(
   // 새 토큰으로 쿠키를 갱신한다. 이것을 빠뜨리면 다음 요청이 401 이다.
   await setToken(result.token);
 
-  // has_password 가 바뀌었으므로 화면을 다시 그린다.
-  //
-  // 이 값은 서버 컴포넌트가 내려주고 같은 화면의 카드 둘이 함께 본다.
-  // 비밀번호 카드는 "설정" 인지 "변경" 인지를, 이메일 카드는 폼을 그릴지
-  // "비밀번호를 먼저 설정하세요" 를 그릴지를 여기서 가른다.
-  //
-  // 안 부르면 구글로 가입한 사람이 비밀번호를 만든 직후에도 화면은 없던
-  // 때 그대로다. 이메일 변경 폼이 계속 안 나오고, 비밀번호 카드는 현재
-  // 비밀번호 칸을 안 그린 채로 남아 한 번 더 누르면 "현재 비밀번호를
-  // 입력해주세요" 가 뜬다. 화면에 없는 칸을 채우라는 말이 된다.
+  // 옛 토큰으로 그려 둔 화면을 남기지 않는다.
   revalidatePath("/", "layout");
 
-  return { saved: true, created: result.created };
+  return { saved: true };
 }
 
 export type DeleteAccountState = {

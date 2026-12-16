@@ -40,8 +40,8 @@ type Case = {
 };
 
 const CASES: Case[] = [
-  { state: "prompt", title: "소리내어 읽어봅니다", action: "마이크 켜기", privacy: true },
-  { state: "granted", title: "소리내어 읽어봅니다", action: "시작하기", privacy: true },
+  { state: "prompt", title: "소리내어 읽기", action: "마이크 켜기", privacy: true },
+  { state: "granted", title: "소리내어 읽기", action: "시작하기", privacy: true },
   { state: "denied", title: "마이크가 막혀 있습니다", action: "새로고침", privacy: false },
   { state: "no-device", title: "마이크를 찾지 못했습니다", action: "새로고침", privacy: false },
   { state: "insecure", title: "안전한 연결에서만 됩니다", action: null, privacy: false },

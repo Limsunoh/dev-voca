@@ -212,7 +212,6 @@ describe("PasswordCard: 결과가 오면 틀린 칸만 비운다", () => {
     mount(
       createElement(PasswordCard, {
         action: async () => ({}),
-        hasPassword: true,
         email: "a@b.c",
       }),
     );
@@ -266,7 +265,7 @@ describe("PasswordCard: 결과가 오면 틀린 칸만 비운다", () => {
 
   it("성공 -> 셋 다 비운다", () => {
     fill();
-    arrive(0, { saved: true, created: false });
+    arrive(0, { saved: true });
     for (const name of ["current_password", "new_password", "new_password_confirm"]) {
       assert.equal(valueOf(name), "", name);
     }
@@ -295,38 +294,15 @@ describe("PasswordCard: 결과가 오면 틀린 칸만 비운다", () => {
   });
 
   it("성공은 aria-live 자리 안의 상자, 오류 상자는 없다", () => {
-    arrive(0, { saved: true, created: false });
+    arrive(0, { saved: true });
     assert.match(html, /<div aria-live="polite"[^>]*><p[^>]*>비밀번호를 바꿨습니다\./);
     assert.doesNotMatch(html, /role="alert"/);
-  });
-
-  it("처음 설정 성공은 설정 문구", () => {
-    arrive(0, { saved: true, created: true });
-    assert.match(html, /<div aria-live="polite"[^>]*><p[^>]*>비밀번호를 설정했습니다\./);
   });
 
   it("결과가 없어도 알림 자리(aria-live)는 미리 있다", () => {
     // 리전이 내용과 함께 새로 생기면 낭독기가 대부분 안 읽는다.
     assert.doesNotMatch(html, /role="(alert|status)"/);
     assert.match(html, /<div aria-live="polite"[^>]*><\/div>/);
-  });
-});
-
-describe("PasswordCard: 비밀번호가 없는 계정", () => {
-  it("현재 비밀번호 칸이 없고, 새 비밀번호 오류는 두 칸을 비운다", () => {
-    mount(
-      createElement(PasswordCard, {
-        action: async () => ({}),
-        hasPassword: false,
-        email: "a@b.c",
-      }),
-    );
-    assert.equal(hosts.filter((h) => h.props.name === "current_password").length, 0);
-    typeInto("new_password", "n");
-    typeInto("new_password_confirm", "n");
-    arrive(0, { error: "짧다", field: "new_password" });
-    assert.equal(valueOf("new_password"), "");
-    assert.equal(valueOf("new_password_confirm"), "");
   });
 });
 
@@ -340,7 +316,6 @@ describe("EmailCard: 새 이메일은 성공할 때만 비운다", () => {
       createElement(EmailCard, {
         action: async () => ({}),
         currentEmail: "old@devvoca.local",
-        hasPassword: true,
       } as never),
     );
     typeInto("new_email", "new@devvoca.local");
