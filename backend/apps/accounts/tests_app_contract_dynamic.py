@@ -1,7 +1,7 @@
 """앱이 읽는 응답의 모양 - tests_app_contract.py 의 테스트 데이터가 지나지 않는 갈래.
 
 모양(상수)은 tests_app_contract.py 의 것을 그대로 가져다 쓴다. 여기서는 그 모양이 다른
-갈래에서도 맞는지만 본다: 구글 사진이 있는 계정, 비밀번호가 없는 계정의 첫 비밀번호,
+갈래에서도 맞는지만 본다: 구글 사진이 있는 계정, 비밀번호가 없는 계정의 비밀번호 바꾸기 거절,
 고른 그림에 따른 avatar_display, 관리자 계정, 하루 지난 토큰의 이어 가기, 그리고 거절 응답의
 본문(칸 이름 아래 문구 목록이거나 detail 하나).
 """
@@ -29,9 +29,6 @@ ME = "/api/accounts/me/"
 PHOTO = "/api/accounts/photo/"
 PICTURE = "https://lh3.googleusercontent.com/a/picture"
 
-# 비밀번호를 바꾸거나 처음 정한 응답. 로그인 응답에 created 하나가 더 있다.
-PASSWORD_RESULT = {**AUTH_RESULT, "created": bool}
-
 
 class GoogleAccountTest(ContractCase):
     def google(self, email: str = "g@example.com", *, picture: str = PICTURE) -> dict:
@@ -50,21 +47,14 @@ class GoogleAccountTest(ContractCase):
         self.assertFalse(user["has_password"])
         self.assertEqual(user["avatar"], "")
 
-    def test_first_password_of_a_google_account_says_created(self):
-        """비밀번호가 없는 계정은 지금 비밀번호 없이 정한다. created 가 true 로 온다."""
+    def test_google_account_cannot_make_a_password(self):
+        """비밀번호가 없는 계정은 거절된다. 로그인은 그대로 이어진다."""
         token = self.google()["token"]
-        body = {"new_password": PASSWORD}
-        first = self.call("post", "/api/accounts/password/", body, token=token).json()
-        self.assert_shape(first, PASSWORD_RESULT)
-        self.assertTrue(first["created"])
-        self.assertTrue(first["user"]["has_password"])
-        # 옛 토큰은 끊기고 새 토큰으로 이어진다.
-        self.call("get", ME, token=token, expect=401)
-
-        body = {"current_password": PASSWORD, "new_password": PASSWORD + "-next"}
-        again = self.call("post", "/api/accounts/password/", body, token=first["token"]).json()
-        self.assert_shape(again, PASSWORD_RESULT)
-        self.assertFalse(again["created"])
+        res = self.call(
+            "post", "/api/accounts/password/", {"new_password": PASSWORD}, token=token, expect=400
+        )
+        self.assert_shape(res.json(), field_errors_of("current_password"))
+        self.assertFalse(self.call("get", ME, token=token).json()["has_password"])
 
     def test_avatar_display_follows_the_chosen_picture(self):
         """고른 그림마다 avatar_display 가 달라진다. 사진은 url, 기본 그림은 key 다."""

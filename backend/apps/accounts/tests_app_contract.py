@@ -33,7 +33,7 @@
 
 모양을 견주는 함수(problems)와 바탕 클래스는 이 파일에 있고, vocab·learning 의
 tests_app_contract.py 가 가져다 쓴다. 같은 폴더의 tests_app_contract_dynamic.py 는 여기서
-지나지 않는 갈래(구글 사진, 비밀번호 첫 설정 등)를 같은 모양으로 본다.
+지나지 않는 갈래(구글 사진, 비밀번호 없는 계정의 거절 등)를 같은 모양으로 본다.
 """
 
 from __future__ import annotations
@@ -244,7 +244,7 @@ AUTH_RESULT = {"token": str, "user": USER}
 TOKEN_RENEWED = {"token": str, "issued_at": int}
 
 # POST password/. 비밀번호를 바꾸면 다른 기기의 로그인이 끊기고 새 토큰이 온다.
-# created 는 비밀번호가 없던 계정(구글 가입)이 처음 정했을 때 true.
+# created 는 첫 비밀번호를 정할 수 있던 때의 칸이다. 이제 늘 false 다.
 PASSWORD_CHANGED = {"token": str, "user": USER, "created": bool}
 
 # POST email-change/(202). 확인 메일을 보낸 주소.
