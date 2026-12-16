@@ -230,32 +230,17 @@ export function confirmEmailChange(
   });
 }
 
-/** 비밀번호 변경 응답. 새 토큰이 함께 온다. */
-export type PasswordChangeResult = AuthResult & {
-  /**
-   * 처음 설정한 것인가. 바꾼 것이면 false.
-   *
-   * 서버가 정해서 내려준다. 화면이 다시 판정할 수 없다 - 저장이 끝난
-   * 뒤에는 양쪽 다 비밀번호가 있는 상태라 구분이 사라진다.
-   */
-  created: boolean;
-};
-
 /**
- * 비밀번호 변경. 처음 설정하는 것도 같은 경로다.
+ * 비밀번호 변경. 비밀번호가 있는 계정만 부른다.
  *
  * 응답의 토큰으로 쿠키를 갱신해야 한다. 서버가 이 계정의 토큰을 전부
  * 지우고 새로 발급하기 때문이다(다른 기기를 끊는 것이 목적이다). 옛 토큰이
  * 담긴 쿠키를 그대로 두면 지금 기기도 다음 요청에서 401 을 받는다.
- *
- * current_password 를 안 보내는 경우가 있다. 구글로만 가입한 사람은
- * 비밀번호가 없어서 확인할 값이 없다 - 그때 빈 값이라도 보내면 서버가
- * 400 으로 막는다.
  */
 export function changePassword(
   token: string,
-  body: { current_password?: string; new_password: string },
-): Promise<PasswordChangeResult> {
+  body: { current_password: string; new_password: string },
+): Promise<AuthResult> {
   return request("/api/accounts/password/", {
     method: "POST",
     body,

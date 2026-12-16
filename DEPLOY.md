@@ -564,6 +564,10 @@ railway ssh --service web "python backend/manage.py shell -c \"from django.core.
 | Vercel (프론트) | `GOOGLE_CLIENT_ID` | 구글 동의 화면 주소를 만들 때 |
 | Vercel (프론트) | `APP_ORIGIN` | 아래 참고 |
 
+`GOOGLE_CLIENT_ID` 는 **Android 앱 파일 안에도 들어 있다.** 이 값을 바꾸면 이미
+깔린 앱의 구글 로그인이 모두 실패하고, 새 값을 넣은 앱을 다시 올려 사람들이
+업데이트할 때까지 안 돌아온다.
+
 `APP_ORIGIN` 은 `https://dev-voca.vercel.app` 처럼 스킴을 포함한 주소다.
 없으면 요청에서 주소를 유추하는데, 프록시 뒤에서는 https 로 들어온 요청이
 앱에는 http 로 보일 수 있다. 그러면 구글이 등록된 주소와 다르다며 거절하고,

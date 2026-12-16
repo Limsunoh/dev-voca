@@ -584,7 +584,7 @@ function IdleCard({
         {saved
           ? `풀던 판이 있습니다. ${saved.question.total}개 중 ${saved.question.answered}개를 풀었습니다.`
           : capped
-            ? `이번 판에서 ${capped}개를 봅니다. 점수는 붙지 않고 시간도 재지 않습니다.`
+            ? `이번 판은 ${capped}개입니다. 점수는 붙지 않고 시간도 재지 않습니다.`
             : "점수는 붙지 않고 시간도 재지 않습니다."}
       </p>
 

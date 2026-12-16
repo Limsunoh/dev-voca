@@ -257,7 +257,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         PHRASE, FRONT, N,
         "의존성을 추가하려 할 때",
         "번들이 커지면 첫 화면이 늦게 뜬다. 특히 모바일에서 차이가 크다. 몇 줄이면 "
-        "되는 기능에 라이브러리를 넣지 않는지 먼저 본다.",
+        "되는 기능에 라이브러리를 넣지 않는지 먼저 확인한다.",
     ),
     (
         "front-debounce-input",
@@ -360,7 +360,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         ERROR, REVIEW, N,
         "머지 버튼이 안 눌릴 때",
         "브랜치 보호 규칙이 특정 검사를 요구하는데 그 검사가 아직 안 돌았거나 "
-        "이름이 바뀐 경우다. 워크플로 이름과 규칙에 적힌 이름이 같은지 본다.",
+        "이름이 바뀐 경우다. 워크플로 이름과 규칙에 적힌 이름이 같은지 확인한다.",
     ),
     (
         "review-merge-conflict-block",

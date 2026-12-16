@@ -274,7 +274,7 @@ class PasswordFirstTimeTest(TestCase):
         )
 
         self.assertEqual(res.status_code, 200)
-        # 처음 설정한 것이라고 알려준다. 화면 문구가 이 값으로 갈린다.
+        # 처음 설정한 것이라고 알려준다.
         self.assertIs(res.json()["created"], True)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(FIRST_PASSWORD))

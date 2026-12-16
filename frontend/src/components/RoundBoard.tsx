@@ -715,7 +715,7 @@ function StartCard({
           color: "var(--foreground)",
         }}
       >
-        한 판 풀어봅니다
+        한 판 풀기
       </h1>
       <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
         문제마다 정해진 시간 안에 맞히면 +1, 틀리면 -1, 시간이 지나서 맞히면

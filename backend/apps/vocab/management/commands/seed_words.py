@@ -663,7 +663,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "blocking comment", "/ˈblɑkɪŋ ˌkɑment/", "고치기 전엔 못 합친다는 의견", REVIEW, N,
         "해결되기 전에는 병합하면 안 된다고 못박는 리뷰 의견. nit 과 정반대라서 "
-        "어느 쪽인지 리뷰어가 분명히 표시해주지 않으면 작성자가 눈치만 보게 된다. "
+        "어느 쪽인지 리뷰어가 분명히 표시해주지 않으면 작성자가 눈치만 살피게 된다. "
         "그래서 팀들이 blocking 인지 아닌지 말머리로 붙이는 관례를 만든다.",
         "This is a blocking comment; the query will time out under load.",
         "이건 반드시 고쳐야 합니다. 부하가 걸리면 쿼리가 타임아웃납니다.",
@@ -766,7 +766,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "blameless", "/ˈbleɪmləs/", "사람을 탓하지 않는", REVIEW, N,
         "장애 분석에서 누가 실수했는지가 아니라 어떤 구조가 그 실수를 가능하게 했는지를 "
-        "본다는 원칙. 탓하기 시작하면 사람들이 사실을 숨겨서 원인 파악 자체가 "
+        "따진다는 원칙. 탓하기 시작하면 사람들이 사실을 숨겨서 원인 파악 자체가 "
         "불가능해지기 때문에 나온 실용적인 규칙이다.",
         "We run blameless postmortems, so focus on the system, not the person.",
         "우리는 blameless 로 회고하니 사람이 아니라 시스템에 집중해주세요.",
@@ -971,7 +971,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "maintainability", "/meɪnˌteɪnəˈbɪləti/", "나중에 고치기 쉬운 정도", REVIEW, N,
         "시간이 지나 다른 사람이 이 코드를 바꾸기 얼마나 쉬운지. 지금 동작하는지가 "
-        "아니라 6개월 뒤 바꿀 수 있는지를 본다. 지금 당장은 아무 차이가 없어서 "
+        "아니라 6개월 뒤 바꿀 수 있는지를 따진다. 지금 당장은 아무 차이가 없어서 "
         "우선순위에서 계속 밀리는 것이 특징이다.",
         "The clever one-liner hurts maintainability.",
         "그 기발한 한 줄짜리 코드는 유지보수를 어렵게 만듭니다.",
@@ -1294,7 +1294,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "redirect", "/ˌridəˈrekt/", "다른 주소로 보내기", API, E,
         "요청한 주소 대신 다른 주소로 가라고 응답하는 것. 3으로 시작하는 상태 코드로 "
         "알린다. 301 은 영구라 브라우저가 캐시해버려서 잘못 설정하면 되돌리기 어렵고, "
-        "302 는 임시라 매번 다시 물어본다.",
+        "302 는 임시라 매번 다시 요청한다.",
         "The API returns a 301 redirect, and the client is not following it.",
         "API 가 301 리다이렉트를 주는데 클라이언트가 따라가지 않고 있습니다.",
     ),
@@ -1926,7 +1926,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "metric", "/ˈmetrɪk/", "숫자로 재는 상태 지표", OPS, E,
         "응답 시간이나 에러 비율처럼 시간에 따라 재는 숫자. 로그가 개별 사건이라면 "
         "이건 전체 추세다. 평균만 보면 일부 사용자가 겪는 심한 지연이 묻히므로 "
-        "상위 백분위를 함께 본다.",
+        "상위 백분위도 함께 확인한다.",
         "Watch the error rate metric during the rollout.",
         "배포 중에 에러율 지표를 지켜보세요.",
     ),
@@ -2304,7 +2304,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "static analysis", "/ˈstætɪk əˌnæləsɪs/", "실행하지 않고 코드를 분석", DEBUG, H,
         "프로그램을 돌리지 않은 채 코드만 보고 문제를 찾아내는 것. 테스트가 실행해본 "
-        "경로만 확인하는 것과 달리 실행되지 않는 경로까지 본다. 대신 실제로는 "
+        "경로만 확인하는 것과 달리 실행되지 않는 경로까지 검사한다. 대신 실제로는 "
         "일어나지 않는 상황까지 경고하는 오탐이 섞인다.",
         "Static analysis flagged a possible null dereference in that branch.",
         "정적 분석이 그 분기에서 널 참조 가능성을 지적했습니다.",
@@ -2384,7 +2384,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "load test", "/ˈloʊd ˌtest/", "예상 부하를 걸어보는 시험", DEBUG, N,
         "실제로 예상되는 만큼의 요청을 보내 견디는지 확인하는 시험. 기능이 맞는지가 "
-        "아니라 그 규모에서도 되는지를 본다. 운영과 다른 사양에서 재면 숫자를 "
+        "아니라 그 규모에서도 되는지를 확인한다. 운영과 다른 사양에서 재면 숫자를 "
         "그대로 믿을 수 없다.",
         "The load test showed the connection pool is too small.",
         "부하 테스트 결과 커넥션 풀이 너무 작다는 게 드러났습니다.",
@@ -2392,7 +2392,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "stress test", "/ˈstres ˌtest/", "한계를 넘겨 무너지는 지점 보기", DEBUG, H,
         "감당 가능한 수준을 넘겨 밀어붙여 어디서 어떻게 무너지는지 보는 시험. "
-        "부하 테스트가 견디는지를 본다면 이건 무너지는 방식을 본다. 무너지더라도 "
+        "부하 테스트가 견디는지를 확인한다면 이건 어떻게 무너지는지를 확인한다. 무너지더라도 "
         "복구가 되는지가 실제로 중요한 부분이다.",
         "Under stress testing, the service stopped recovering after the spike.",
         "스트레스 테스트에서 급증 이후 서비스가 회복되지 않았습니다.",
@@ -2400,7 +2400,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "verbose", "/vərˈboʊs/", "자세히 다 출력하는", DEBUG, E,
         "실행 과정을 최대한 자세히 출력하게 하는 설정. 문제가 있을 때 명령에 붙여 "
-        "무엇이 진행되고 있는지 본다. 발음이 '버보스' 가 아니라 뒤에 강세가 오는 "
+        "무엇이 진행되고 있는지 확인한다. 발음이 '버보스' 가 아니라 뒤에 강세가 오는 "
         "'버보우스' 에 가깝다.",
         "Run it with the verbose flag to see what it is actually doing.",
         "실제로 뭘 하고 있는지 보려면 verbose 옵션을 붙여 실행하세요.",
@@ -2896,7 +2896,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "time complexity", "/ˈtaɪm kəmˌpleksəti/", "입력이 커질 때 시간이 느는 정도", CS, H,
         "데이터 양이 늘어날 때 걸리는 시간이 어떤 비율로 늘어나는지. 실제 초 단위 시간이 "
-        "아니라 증가하는 추세를 본다. 그래서 데이터가 적으면 복잡도가 나쁜 쪽이 "
+        "아니라 증가하는 추세를 나타낸다. 그래서 데이터가 적으면 복잡도가 나쁜 쪽이 "
         "더 빠를 수도 있다. 정처기에서도 다룬다.",
         "The nested loop makes the time complexity quadratic.",
         "중첩 반복문 때문에 시간 복잡도가 제곱이 됩니다.",
@@ -3920,7 +3920,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "정처기 같은 시험은 전통적인 Repair 를 쓰고, 요즘 현업에서는 Recovery 를 "
         "많이 쓴다. 장애가 시작돼 복구될 때까지 걸린 시간의 평균이다. 고장이 아예 "
         "안 나게 하는 것보다 빨리 복구하는 쪽에 투자하는 것이 대개 더 현실적이라, "
-        "요즘은 이 지표를 더 중요하게 본다.",
+        "요즘은 이 지표를 더 중요하게 여긴다.",
         "Improving MTTR matters more than chasing zero incidents.",
         "무장애를 좇는 것보다 MTTR 을 줄이는 게 더 중요합니다.",
     ),
@@ -4001,7 +4001,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "UAT", "/ˌju eɪ ˈti/", "실제 사용자가 확인하는 최종 검수", DEBUG, N,
         "User Acceptance Testing 의 줄임말. 개발자가 아니라 실제로 그 기능을 쓸 사람이 "
         "요구한 대로 되는지 확인하는 단계다. 동작이 맞는지가 아니라 원하던 것이 맞는지를 "
-        "본다는 점이 다른 테스트와 구별된다.",
+        "확인한다는 점이 다른 테스트와 구별된다.",
         "UAT starts Monday; the business team will run through the scenarios.",
         "월요일부터 UAT 를 시작해 현업 팀이 시나리오를 확인합니다.",
     ),
@@ -4131,7 +4131,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "INP", "/ˌaɪ en ˈpi/", "눌렀을 때 반응하기까지의 지연", FRONT, H,
         "Interaction to Next Paint 의 줄임말. 사용자가 누른 뒤 화면이 실제로 반응해 "
         "다시 그려지기까지 걸린 시간이다. 2024년에 첫 입력 지연을 재던 FID 를 대신해 "
-        "핵심 지표가 됐고, 첫 입력만이 아니라 전체 상호작용을 본다는 점이 다르다.",
+        "핵심 지표가 됐고, 첫 입력만이 아니라 전체 상호작용을 잰다는 점이 다르다.",
         "Long tasks on the main thread are what push our INP up.",
         "메인 스레드의 긴 작업 때문에 INP 가 올라갑니다.",
     ),
@@ -4204,9 +4204,9 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "ISR", "/ˌaɪ es ˈɑr/", "미리 만들어두되 주기적으로 갱신", FRONT, H,
         "Incremental Static Regeneration 의 줄임말. 미리 만들어둔 페이지를 쓰되 정해진 "
         "시간이 지나면 뒤에서 새로 만들어 교체하는 방식이다. 정적인 속도와 어느 정도의 "
-        "최신성을 함께 가져가려는 절충안이고, 만료 직후 첫 방문자는 아직 옛 내용을 본다.",
+        "최신성을 함께 가져가려는 절충안이고, 만료 직후 첫 방문자는 아직 옛 내용을 받는다.",
         "With ISR the first visitor after expiry still sees the stale page.",
-        "ISR 에서는 만료 직후 첫 방문자가 아직 옛 페이지를 봅니다.",
+        "ISR 에서는 만료 직후 첫 방문자가 아직 옛 페이지를 받습니다.",
     ),
     (
         "UI", "/ˌju ˈaɪ/", "사용자가 마주하는 화면과 조작 요소", FRONT, E,
@@ -4482,7 +4482,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "DFS", "/ˌdi ef ˈes/", "한 갈래를 끝까지 파고들기", CS, N,
         "Depth-First Search 의 줄임말. 한 방향으로 끝까지 들어갔다가 막히면 되돌아 나와 "
-        "다음 갈래를 본다. 재귀나 스택으로 구현하고, 깊이가 아주 깊으면 스택이 넘칠 수 "
+        "다음 갈래로 간다. 재귀나 스택으로 구현하고, 깊이가 아주 깊으면 스택이 넘칠 수 "
         "있다. 먼저 찾은 경로가 최단이라는 보장은 없다.",
         "DFS found a path, but not the shortest one.",
         "DFS 가 경로를 찾긴 했지만 최단 경로는 아닙니다.",

@@ -141,7 +141,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "bump", "/bʌmp/", "버전 숫자를 하나 올리다",
         GIT, N,
         "버전 번호를 올리는 것을 가볍게 이르는 말. 내 프로젝트 버전을 올릴 때도, 가져다 쓰는 라이브러리 버전을 올릴 때도 쓴다. 커밋 "
-        "메시지나 봇이 연 PR 제목에서 자주 보이고, 메이저 버전을 올리는 경우는 호환이 깨질 수 있으니 체인지로그를 같이 본다.",
+        "메시지나 봇이 연 PR 제목에서 자주 보이고, 메이저 버전을 올리는 경우는 호환이 깨질 수 있으니 체인지로그도 같이 확인한다.",
         "Bump the version to 1.4.0 before tagging.",
         "태그를 달기 전에 버전을 1.4.0 으로 올려 주세요.",
     ),
@@ -189,8 +189,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "Conventional Commits", "/kənˈvenʃənəl ˌkɑmɪts/", "커밋 메시지 앞에 feat·fix 같은 종류를 붙이는 규칙",
         GIT, N,
         "커밋 메시지를 feat, fix, docs 같은 종류로 시작하게 정한 공개 규칙. 형식이 정해져 있어서 도구가 메시지를 읽고 "
-        "체인지로그를 만들거나 버전을 몇 번째 자리까지 올릴지 정할 수 있다. 팀마다 쓰는 종류 이름이 조금씩 다르니 저장소 안내를 먼저 "
-        "본다.",
+        "체인지로그를 만들거나 버전을 몇 번째 자리까지 올릴지 정할 수 있다. 팀마다 쓰는 종류 이름이 조금씩 다르니 저장소 안내부터 확인한다.",
         "We follow Conventional Commits, so start the message with fix: or feat:.",
         "저희는 Conventional Commits 를 따르니 메시지를 fix: 나 feat: 로 시작해 주세요.",
     ),
@@ -255,7 +254,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "force-with-lease", "/ˈfɔrs wɪð ˌlis/", "그사이 남이 올린 게 없을 때만 덮어쓰는 강제 푸시",
         GIT, H,
         "강제 푸시를 하되, 마지막으로 fetch 한 뒤 원격에 다른 커밋이 올라왔으면 거부하는 옵션. 그냥 강제 푸시는 그 커밋을 경고 "
-        "없이 지운다. 에디터가 뒤에서 자동으로 fetch 하면 기준이 새로 잡혀 이 보호가 사라지니, 푸시 전에 원격을 한 번 본다.",
+        "없이 지운다. 에디터가 뒤에서 자동으로 fetch 하면 기준이 새로 잡혀 이 보호가 사라지니, 푸시 전에 원격을 한 번 확인한다.",
         "After rebasing, push with --force-with-lease instead of a plain --force.",
         "리베이스한 뒤에는 그냥 강제로 밀지 말고 --force-with-lease 로 푸시하세요.",
     ),
@@ -516,7 +515,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "acceptance criteria", "/əkˈseptəns kraɪˌtɪriə/", "티켓마다 따로 정해 둔 완료 확인 조건",
         REVIEW, N,
         "이 작업이 끝났다고 볼 수 있는 구체적인 조건 목록. 티켓을 시작하기 전에 적어 두면 만드는 사람과 확인하는 사람이 같은 기준으로 "
-        "본다. 팀 전체의 공통 기준인 definition of done 과 달리 티켓마다 따로 정한다.",
+        "판단한다. 팀 전체의 공통 기준인 definition of done 과 달리 티켓마다 따로 정한다.",
         "The acceptance criteria say the export must include deleted users.",
         "완료 조건에 따르면 내보내기에 탈퇴한 사용자도 포함돼야 합니다.",
     ),
@@ -524,7 +523,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "agile", "/ˈædʒəl/", "짧게 만들고 자주 고쳐 가는 개발 방식",
         REVIEW, E,
         "긴 계획을 한 번에 세우는 대신 짧은 주기로 만들고 보여 주고 고치기를 되풀이하는 개발 방식을 통틀어 부르는 말. 스크럼과 XP "
-        "가 대표적이다. 문서와 계획을 안 한다는 뜻이 아니라 변화에 대응하는 것을 더 중요하게 본다는 뜻이다.",
+        "가 대표적이다. 문서와 계획을 안 한다는 뜻이 아니라 변화에 대응하는 것을 더 중요하게 여긴다는 뜻이다.",
         "We follow an agile process with two-week sprints.",
         "우리는 2주 단위 스프린트로 애자일하게 진행합니다.",
     ),
@@ -612,7 +611,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "epic", "/ˈepɪk/", "여러 작업을 묶은 큰 단위의 일",
         REVIEW, N,
         "스프린트 하나로 끝나지 않는 큰 일을 묶어 부르는 단위. 이슈 관리 도구에서 에픽 아래에 스토리나 티켓을 달아 전체 진행률을 "
-        "본다. 에픽 하나가 끝나는 데 몇 달씩 걸리기도 한다. 일상 영어에서는 서사시나 대단하다는 뜻이라 처음 보면 헷갈린다.",
+        "파악한다. 에픽 하나가 끝나는 데 몇 달씩 걸리기도 한다. 일상 영어에서는 서사시나 대단하다는 뜻이라 처음 보면 헷갈린다.",
         "Link this ticket to the payments epic so we can track progress.",
         "진행 상황을 볼 수 있게 이 티켓을 결제 에픽에 연결하세요.",
     ),
@@ -966,7 +965,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "400", "/ˌfɔr ˈhʌndrəd/", "요청 형식이 잘못됐다는 응답",
         API, E,
         "서버가 요청을 이해할 수 없거나 값이 규칙에 맞지 않을 때 돌려주는 상태 코드. 필수 값이 빠졌거나 JSON 이 깨졌을 때 자주 "
-        "본다. 서버가 아니라 보낸 쪽이 고칠 문제라는 뜻이라, 어느 필드가 틀렸는지 응답 본문에 적어 주는 것이 좋다.",
+        "나온다. 서버가 아니라 보낸 쪽이 고칠 문제라는 뜻이라, 어느 필드가 틀렸는지 응답 본문에 적어 주는 것이 좋다.",
         "The API returns 400 because the email field is missing.",
         "email 필드가 빠져서 API 가 400 을 돌려줍니다.",
     ),
@@ -1039,7 +1038,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         API, N,
         "아이디와 비밀번호를 콜론으로 이어 Base64 로 바꾼 뒤 Authorization 헤더에 담아 보내는 가장 단순한 인증 방식. "
         "Base64 는 누구나 되돌릴 수 있어 암호화가 아니므로 반드시 HTTPS 위에서만 쓴다. 내부 도구나 테스트 서버를 잠깐 막을 "
-        "때 흔히 본다.",
+        "때 흔히 쓴다.",
         "The staging server is protected with basic auth.",
         "스테이징 서버는 basic auth 로 막혀 있습니다.",
     ),
@@ -1089,7 +1088,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "DELETE", "/dɪˈlit/", "자원을 지울 때 쓰는 요청 방식",
         API, E,
         "지정한 주소의 자원을 지우는 HTTP 메서드. 성공하면 보통 본문 없이 204 를 돌려준다. 이미 지워진 것을 다시 지우면 404 "
-        "가 올 수 있지만 서버에 남는 상태는 같으므로 멱등하다고 본다. 실제로는 행을 지우지 않고 삭제 표시만 하는 경우도 많다.",
+        "가 올 수 있지만 서버에 남는 상태는 같으므로 멱등하다고 한다. 실제로는 행을 지우지 않고 삭제 표시만 하는 경우도 많다.",
         "A DELETE on this endpoint removes the user and their posts.",
         "이 엔드포인트에 DELETE 를 보내면 사용자와 그 글이 함께 지워집니다.",
     ),
@@ -1279,7 +1278,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "request", "/rɪˈkwest/", "클라이언트가 서버에 보내는 부탁",
         API, E,
         "클라이언트가 서버에 무언가를 해 달라고 보내는 메시지. 메서드와 주소, 헤더, 본문으로 이루어진다. 요청 하나에 응답 하나가 "
-        "돌아오는 것이 HTTP 의 기본 구조이고, 로그에서 문제를 좁힐 때도 요청 하나하나를 단위로 나눠 본다.",
+        "돌아오는 것이 HTTP 의 기본 구조이고, 로그에서 문제를 좁힐 때도 요청 하나하나를 단위로 나눠 확인한다.",
         "Each request takes about two seconds on staging.",
         "스테이징에서는 요청마다 2초 정도 걸립니다.",
     ),
@@ -1288,7 +1287,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         API, N,
         "REST 에서 주소 하나가 가리키는 대상. 사용자, 주문, 댓글처럼 명사로 이름 짓고, 목록은 /users, 하나는 "
         "/users/3 처럼 가리킨다. 무엇을 할지는 주소가 아니라 메서드로 나타내므로, /getUser 처럼 주소에 동사를 넣으면 이 "
-        "원칙에서 벗어난 설계로 본다.",
+        "원칙에서 벗어난 설계라고 한다.",
         "Name each resource with a plural noun, like /users.",
         "리소스 이름은 /users 처럼 복수 명사로 지으세요.",
     ),
@@ -1606,7 +1605,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "inner join", "/ˈɪnər ˌdʒɔɪn/", "양쪽에 짝이 있는 행만 이어 붙이기",
         DB, E,
         "두 표에서 조건이 맞는 짝이 양쪽에 다 있는 행만 남기는 조인. 그냥 JOIN 이라고만 써도 이것으로 동작한다. 짝이 없는 행은 "
-        "소리 없이 빠지므로, 건수가 예상보다 적으면 left join 이 필요했던 것은 아닌지 본다.",
+        "소리 없이 빠지므로, 건수가 예상보다 적으면 left join 이 필요했던 것은 아닌지 확인한다.",
         "An inner join drops users who have no orders yet.",
         "inner join 이라 아직 주문이 없는 사용자는 빠집니다.",
     ),
@@ -1706,7 +1705,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         DB, N,
         "관계형 모델에서 행과 열로 이뤄진 표 하나를 부르는 이름. 개체 사이의 연결을 뜻하는 relationship 과는 다르다. "
         "PostgreSQL 이 relation does not exist 라고 하면 그런 표가 없다는 뜻이라, 마이그레이션을 안 "
-        "돌렸는지부터 본다.",
+        "돌렸는지부터 확인한다.",
         "If Postgres says relation \"users\" does not exist, migrate never ran.",
         "Postgres 가 relation \"users\" does not exist 라고 하면 migrate 를 안 돌린 겁니다.",
     ),
@@ -1738,7 +1737,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "row", "/roʊ/", "데이터 한 건인 가로 한 줄을 SQL 에서 부르는 말",
         DB, E,
         "표에 들어 있는 데이터 한 건으로, 사용자 표라면 사용자 한 명이 한 줄이고 레코드라고도 부른다. 수정이나 삭제 쿼리를 돌리면 몇 "
-        "줄이 바뀌었는지가 찍히므로 이 숫자가 예상과 맞는지 꼭 본다. WHERE 를 빠뜨리면 이 숫자가 표 전체 행 수로 나온다.",
+        "줄이 바뀌었는지가 찍히므로 이 숫자가 예상과 맞는지 꼭 확인한다. WHERE 를 빠뜨리면 이 숫자가 표 전체 행 수로 나온다.",
         "This update should touch exactly one row.",
         "이 수정은 정확히 한 행만 바꿔야 합니다.",
     ),
@@ -1753,7 +1752,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "selectivity", "/sɪˌlekˈtɪvəti/", "조건이 행을 얼마나 많이 걸러 내는지",
         DB, H,
-        "조건에 맞는 행이 전체에서 차지하는 비율. 맞는 행이 적게 남는 조건일수록 선택도가 좋다고 하고, 그럴수록 인덱스가 효과를 본다. "
+        "조건에 맞는 행이 전체에서 차지하는 비율. 맞는 행이 적게 남는 조건일수록 선택도가 좋다고 하고, 그럴수록 인덱스의 효과가 커진다. "
         "걸리는 행이 많은 조건이면 데이터베이스가 일부러 인덱스를 버리고 전체를 읽기도 한다.",
         "That filter has poor selectivity, so the index is ignored.",
         "그 조건은 걸러지는 게 거의 없어서 인덱스가 무시됩니다.",
@@ -1787,7 +1786,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "table", "/ˈteɪbl/", "행과 열로 데이터를 담는 표를 SQL 에서 부르는 말",
         DB, E,
         "관계형 데이터베이스에서 데이터를 담는 기본 단위로, 행은 한 건이고 열은 항목 하나다. 모델 클래스 하나가 보통 표 하나가 된다. "
-        "이름을 단수로 할지 복수로 할지는 팀마다 달라서, 새로 만들 때는 기존 이름부터 본다.",
+        "이름을 단수로 할지 복수로 할지는 팀마다 달라서, 새로 만들 때는 기존 이름부터 확인한다.",
         "Which table stores the user's quiz history?",
         "사용자의 퀴즈 기록은 어느 테이블에 저장되나요?",
     ),
@@ -1912,8 +1911,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "crash loop", "/ˈkræʃ ˌlup/", "켜지자마자 죽고 다시 켜지기를 반복하는 상태",
         OPS, N,
         "프로그램이 시작하자마자 죽고, 재시작 설정 때문에 다시 켜졌다 또 죽기를 되풀이하는 상태. 쿠버네티스에서는 "
-        "CrashLoopBackOff 로 보인다. 겉으로는 서버가 떠 있는 것처럼 보여 며칠씩 모르고 지나가기도 하니 재시작 횟수를 함께 "
-        "본다.",
+        "CrashLoopBackOff 로 보인다. 겉으로는 서버가 떠 있는 것처럼 보여 며칠씩 모르고 지나가기도 하니 재시작 횟수도 함께 확인한다.",
         "The container is in a crash loop because DATABASE_URL is missing.",
         "DATABASE_URL 이 없어서 컨테이너가 죽었다 살아나기를 반복하고 있습니다.",
     ),
@@ -1995,7 +1993,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "failover", "/ˈfeɪlˌoʊvər/", "주 서버가 죽으면 예비 서버로 넘기기",
         OPS, N,
         "주 서버나 DB 가 고장 나면 미리 대기시켜 둔 예비 쪽이 일을 넘겨받는 것. 자동이면 몇 초에서 몇 분 안에 끝난다. 넘어가는 "
-        "순간 연결이 끊기고 막 쓴 데이터가 빠질 수 있어서, 앱이 다시 접속할 수 있는지 미리 시험해 본다.",
+        "순간 연결이 끊기고 막 쓴 데이터가 빠질 수 있어서, 앱이 다시 접속할 수 있는지 미리 시험해 둔다.",
         "The primary went down, and failover to the standby took 40 seconds.",
         "주 DB 가 죽었고, 대기 서버로 넘어가는 데 40초가 걸렸습니다.",
     ),
@@ -2111,7 +2109,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "message queue", "/ˈmesɪdʒ ˌkju/", "할 일을 쌓아 두고 차례로 꺼내 처리하게 하는 시스템",
         OPS, N,
         "보내는 쪽이 할 일을 넣어 두면 받는 쪽이 자기 속도로 꺼내 처리하게 해 주는 시스템. 메일 발송처럼 오래 걸리는 일을 요청 "
-        "처리에서 떼어 낼 때 쓴다. 받는 쪽이 느리면 에러 없이 조용히 쌓이기만 하니 쌓인 개수를 지켜본다.",
+        "처리에서 떼어 낼 때 쓴다. 받는 쪽이 느리면 에러 없이 조용히 쌓이기만 하니 쌓인 개수를 계속 확인해야 한다.",
         "Push the email job to the message queue instead of sending it inline.",
         "메일은 요청 안에서 바로 보내지 말고 메시지 큐에 넣으세요.",
     ),
@@ -2224,7 +2222,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "single point of failure", "/ˌsɪŋɡəl ˌpɔɪnt əv ˈfeɪljər/", "그것 하나만 고장 나도 전체가 멈추는 지점",
         OPS, N,
         "예비가 없어서 고장 나면 서비스 전체가 멈추는 부품이나 서버. 줄여서 SPOF 라고 쓴다. 앱 서버를 여러 대 둬도 DB 나 로드 "
-        "밸런서가 한 대뿐이면 거기가 이 지점이 되므로, 요청이 지나는 길 전체를 처음부터 끝까지 살펴본다.",
+        "밸런서가 한 대뿐이면 거기가 이 지점이 되므로, 요청이 지나는 길 전체를 처음부터 끝까지 살펴야 한다.",
         "That one cache server is a single point of failure for the whole site.",
         "그 캐시 서버 한 대가 사이트 전체의 단일 장애점입니다.",
     ),
@@ -2291,7 +2289,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "benchmark", "/ˈbentʃˌmɑrk/", "같은 조건에서 성능을 재어 비교하기",
         DEBUG, N,
         "정해진 조건에서 코드나 시스템의 속도를 재서 비교하는 것, 또는 그 측정용 테스트. 바꾸기 전과 후를 같은 기계와 같은 데이터로 "
-        "재야 의미가 있다. 한 번만 재면 우연이 섞이므로 여러 번 돌려 평균이나 중앙값을 본다.",
+        "재야 의미가 있다. 한 번만 재면 우연이 섞이므로 여러 번 돌려 평균이나 중앙값을 쓴다.",
         "Run the benchmark again on the same machine before comparing.",
         "비교하기 전에 같은 기계에서 벤치마크를 다시 돌려 보세요.",
     ),
@@ -2356,7 +2354,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "connection refused", "/kəˌnekʃən rɪˈfjuzd/", "상대 쪽에서 연결을 받지 않음",
         DEBUG, N,
         "주소까지는 찾아갔지만 그 포트에서 연결을 받아 주는 프로그램이 없다는 에러. 대개 서버나 데이터베이스가 아직 안 떴거나 포트 "
-        "번호가 틀렸을 때다. 한참 기다리다 끊기는 timeout 과는 원인이 달라서, 먼저 상대 서버가 떠 있는지부터 본다.",
+        "번호가 틀렸을 때다. 한참 기다리다 끊기는 timeout 과는 원인이 달라서, 먼저 상대 서버가 떠 있는지부터 확인한다.",
         "Django shows connection refused because Postgres is not running yet.",
         "Postgres 가 아직 안 떠서 Django 가 연결 거부 에러를 띄웁니다.",
     ),
@@ -2365,7 +2363,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         DEBUG, E,
         "처리하지 못한 오류 때문에 프로그램이 실행 도중 갑자기 종료되는 것. 서버라면 프로세스가 죽고, 앱이라면 화면이 꺼지며 홈으로 "
         "튕긴다. 꺼지지 않고 멈춘 채 반응만 없는 것은 크래시가 아니라 행이라고 따로 부른다. 크래시가 나면 마지막 로그와 종료 코드부터 "
-        "본다.",
+        "확인한다.",
         "The app started to crash after we upgraded the image library.",
         "이미지 라이브러리를 올린 뒤로 앱이 죽기 시작했습니다.",
     ),
@@ -2413,7 +2411,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "error", "/ˈerər/", "하려던 일이 잘못돼 실패한 것, 또는 그 메시지",
         DEBUG, E,
         "프로그램이 하려던 일을 끝내지 못했을 때 내는 신호나 그 메시지. 경고와 달리 그대로 두면 기능이 동작하지 않는다. 에러 "
-        "메시지에는 무엇이 왜 안 됐는지가 대개 한 줄로 적혀 있으니, 번역기에 넣기 전에 먼저 그 한 줄을 끝까지 읽어 본다.",
+        "메시지에는 무엇이 왜 안 됐는지가 대개 한 줄로 적혀 있으니, 번역기에 넣기 전에 먼저 그 한 줄을 끝까지 읽자.",
         "The page loads, but the console shows an error on every click.",
         "페이지는 뜨는데 클릭할 때마다 콘솔에 에러가 찍힙니다.",
     ),
@@ -2505,7 +2503,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
     (
         "infinite loop", "/ˈɪnfənət ˌlup/", "끝나지 않고 계속 도는 반복문",
         DEBUG, E,
-        "종료 조건이 끝내 참이 되지 않아 영원히 반복되는 루프. CPU 사용률이 100% 에 붙어 있거나 화면이 굳으면 의심해 본다. "
+        "종료 조건이 끝내 참이 되지 않아 영원히 반복되는 루프. CPU 사용률이 100% 에 붙어 있거나 화면이 굳으면 의심할 만하다. "
         "반복 변수를 늘리는 줄을 빠뜨리거나 조건의 부등호를 반대로 쓰는 실수에서 자주 생기고, while 문에서 특히 흔하다.",
         "The worker is stuck in an infinite loop and pinning the CPU.",
         "워커가 무한 루프에 빠져서 CPU 를 꽉 잡고 있습니다.",
@@ -2596,7 +2594,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "permission denied", "/pərˌmɪʃən dɪˈnaɪd/", "권한이 없어서 거절됨",
         DEBUG, E,
         "파일을 읽거나 쓰거나 실행할 권한이 없어서 운영체제가 막았다는 에러. 스크립트에 실행 권한이 없거나, 다른 사용자가 만든 폴더에 "
-        "쓰려 할 때 자주 본다. 무작정 sudo 를 붙이면 일단 넘어가도 나중에 파일 주인이 꼬이므로 왜 막혔는지부터 확인한다.",
+        "쓰려 할 때 자주 나온다. 무작정 sudo 를 붙이면 일단 넘어가도 나중에 파일 주인이 꼬이므로 왜 막혔는지부터 확인한다.",
         "Running the deploy script gives permission denied on the logs folder.",
         "배포 스크립트를 실행하면 logs 폴더에서 권한 거부 에러가 납니다.",
     ),
@@ -2612,7 +2610,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "propagate", "/ˈprɑpəˌɡeɪt/", "예외나 변경이 다른 곳으로 퍼져 전해지다",
         DEBUG, H,
         "처리되지 않은 예외가 호출한 함수를 따라 위로 계속 올라가는 것을 말한다. 설정이나 데이터 변경이 다른 곳까지 퍼지는 것에도 같은 "
-        "말을 쓴다. 에러가 엉뚱한 곳에서 보인다면 아래에서 올라온 예외일 수 있으니 처음 던져진 곳을 찾아본다.",
+        "말을 쓴다. 에러가 엉뚱한 곳에서 보인다면 아래에서 올라온 예외일 수 있으니 처음 던져진 곳을 찾아야 한다.",
         "Let the error propagate to the view so it returns a 400.",
         "에러가 뷰까지 올라가게 둬서 400 을 돌려주게 하세요.",
     ),
@@ -2661,7 +2659,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "system test", "/ˈsɪstəm ˌtest/", "완성된 시스템 전체를 요구사항대로 검사",
         DEBUG, N,
         "모든 부분을 합친 완성된 시스템이 요구사항대로 동작하는지 확인하는 테스트. 단위, 통합 테스트 다음이고 사용자가 확인하는 인수 "
-        "테스트 전에 한다. 기능뿐 아니라 성능, 보안처럼 기능이 아닌 요구사항도 이 단계에서 본다.",
+        "테스트 전에 한다. 기능뿐 아니라 성능, 보안처럼 기능이 아닌 요구사항도 이 단계에서 확인한다.",
         "We start the system test once all modules are deployed to staging.",
         "모든 모듈이 스테이징에 배포되면 시스템 테스트를 시작합니다.",
     ),
@@ -2669,8 +2667,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "tail", "/teɪl/", "로그 끝부분을 실시간으로 따라 보다",
         DEBUG, N,
         "파일의 마지막 몇 줄을 보여 주는 명령에서 온 말로, 로그에 새 줄이 쌓이는 것을 실시간으로 지켜본다는 뜻으로 쓴다. tail "
-        "-f 를 켜 둔 채 문제를 재현하면 그 순간 찍히는 로그를 바로 볼 수 있다. 너무 빨리 올라가면 grep 으로 원하는 줄만 걸러 "
-        "함께 본다.",
+        "-f 를 켜 둔 채 문제를 재현하면 그 순간 찍히는 로그를 바로 볼 수 있다. 너무 빨리 올라가면 grep 을 붙여 원하는 줄만 걸러낸다.",
         "Tail the app logs while you click the button.",
         "버튼을 누르는 동안 앱 로그를 실시간으로 보세요.",
     ),
@@ -2737,7 +2734,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "timestamp", "/ˈtaɪmˌstæmp/", "언제 일어났는지 찍어 둔 시각",
         DEBUG, E,
         "어떤 일이 일어난 날짜와 시각을 기록한 값. 로그 한 줄마다 붙어 있어서 장애 시각 앞뒤를 좁혀 볼 때 기준이 된다. 서버마다 "
-        "시간대가 다르면 같은 사건도 몇 시간씩 어긋나 보이므로 보통 UTC 로 남기고 읽을 때 바꿔 본다.",
+        "시간대가 다르면 같은 사건도 몇 시간씩 어긋나 보이므로 보통 UTC 로 남기고 읽을 때 현지 시간으로 바꾼다.",
         "The timestamp is in UTC, so add nine hours for Seoul time.",
         "타임스탬프가 UTC 라서 서울 시간으로 보려면 아홉 시간을 더하세요.",
     ),
@@ -2753,7 +2750,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "troubleshoot", "/ˈtrʌbəlˌʃut/", "설치·설정·네트워크까지 문제 원인을 좁혀 해결하다",
         DEBUG, N,
         "문제가 생겼을 때 원인 후보를 하나씩 확인해 좁혀 가며 해결하는 것. 코드 버그뿐 아니라 설치, 네트워크, 설정 문제까지 넓게 "
-        "쓴다. 문서의 Troubleshooting 절에는 자주 겪는 증상과 해결법이 모여 있으니 검색하기 전에 먼저 본다.",
+        "쓴다. 문서의 Troubleshooting 절에는 자주 겪는 증상과 해결법이 모여 있으니 검색하기 전에 먼저 읽는 것이 좋다.",
         "Can you help me troubleshoot why the build is so slow?",
         "빌드가 왜 이렇게 느린지 원인 찾는 것 좀 도와줄 수 있어요?",
     ),
@@ -2878,7 +2875,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "dev server", "/ˈdev ˌsɜrvər/", "개발하면서 띄워 보는 로컬 서버",
         FRONT, E,
         "npm run dev 처럼 내 컴퓨터에서 띄워 코드를 고치면 바로 화면에 반영되게 해 주는 서버. 빨리 보여주려고 최적화를 "
-        "건너뛰기 때문에 속도나 동작이 운영 빌드와 다를 수 있다. 성능을 재거나 최종 확인을 할 때는 빌드한 결과로 본다.",
+        "건너뛰기 때문에 속도나 동작이 운영 빌드와 다를 수 있다. 성능을 재거나 최종 확인을 할 때는 빌드한 결과로 한다.",
         "Restart the dev server after changing the env file.",
         "env 파일을 바꿨으면 개발 서버를 다시 띄우세요.",
     ),
@@ -3293,7 +3290,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "함수 안에서 만든 함수가 바깥 함수의 변수를 계속 붙잡고 있는 것. 바깥 함수가 끝난 뒤에도 그 변수를 쓸 수 있다. 반복문 "
         "안에서 만든 클로저들이 모두 마지막 값만 보는 버그가 흔해서, 리뷰에서 자주 짚는 자리다.",
         "The closure captures the loop variable, so every handler sees the last value.",
-        "클로저가 반복문 변수를 붙잡아서 모든 핸들러가 마지막 값을 봅니다.",
+        "클로저가 반복문 변수를 붙잡아서 모든 핸들러가 마지막 값을 갖게 됩니다.",
     ),
     (
         "critical section", "/ˌkrɪtɪkəl ˈsekʃən/", "여러 스레드가 함께 쓰는 데이터를 건드리는 코드 부분",
@@ -3427,7 +3424,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "packet", "/ˈpækɪt/", "네트워크로 보내려고 잘게 나눈 데이터 조각",
         CS, E,
         "보낼 데이터를 일정한 크기로 쪼개고 주소 같은 정보를 붙인 단위. 조각마다 다른 길로 가서 도착 순서가 뒤섞이기도 해서 받는 쪽이 "
-        "다시 맞춘다. 일부가 중간에 사라지는 것을 패킷 손실이라 하며, 네트워크가 불안정할 때 자주 본다.",
+        "다시 맞춘다. 일부가 중간에 사라지는 것을 패킷 손실이라 하며, 네트워크가 불안정할 때 자주 생긴다.",
         "We saw packet loss between the app server and the database.",
         "앱 서버와 데이터베이스 사이에서 패킷 손실이 보였습니다.",
     ),

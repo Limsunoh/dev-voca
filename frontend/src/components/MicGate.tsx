@@ -128,13 +128,13 @@ const COPY: Record<
   }
 > = {
   prompt: {
-    title: "소리내어 읽어봅니다",
+    title: "소리내어 읽기",
     body: "화면에 뜨는 말을 소리내어 읽으면 맞게 읽었는지 알려줍니다. 마이크를 한 번 켜야 합니다.",
     action: "마이크 켜기",
     showPrivacy: true,
   },
   granted: {
-    title: "소리내어 읽어봅니다",
+    title: "소리내어 읽기",
     body: "화면에 뜨는 말을 소리내어 읽으면 맞게 읽었는지 알려줍니다.",
     action: "시작하기",
     showPrivacy: true,

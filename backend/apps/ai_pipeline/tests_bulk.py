@@ -103,6 +103,14 @@ class ValidateTest(TestCase):
         bad = dict(WORD, meaning="가" * 201)
         self.assertTrue(any("200자" in p for p in bulk.validate("word", bad)))
 
+    def test_description_must_not_end_with_look(self):
+        for text in ("코드 리뷰에서 자주 봅니다.", "로그에서 보게 됩니다.", "로그부터 본다. 그다음 고친다.", "로그에서 자주 본다"):
+            with self.subTest(text):
+                problems = bulk.validate("word", dict(WORD, description=text))
+                self.assertTrue(any("말투" in p for p in problems))
+        fine = dict(WORD, description="코드 리뷰에 자주 나옵니다. 문서에서도 볼 수 있습니다.")
+        self.assertEqual(bulk.validate("word", fine), [])
+
 
 class PipelineTest(TestCase):
     """후보 -> 채우기 -> 1차 -> 2차 -> 재확인 -> 내보내기 -> 넣기를 가짜 응답으로 한 바퀴."""

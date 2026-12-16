@@ -74,7 +74,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         "heap dump", "/ˈhip ˌdʌmp/", "그 순간 메모리에 뭐가 있었는지 통째로 뜬 것",
         DEBUG, H,
         "프로그램이 쓰던 메모리 내용을 파일로 떠낸 것. 메모리가 새는 원인을 찾을 때 "
-        "무엇이 안 지워지고 쌓였는지 본다. 파일이 수 기가가 되기도 하고 그 안에 "
+        "무엇이 안 지워지고 쌓였는지 확인한다. 파일이 수 기가가 되기도 하고 그 안에 "
         "실제 사용자 데이터가 들어 있으므로 다루는 데 주의한다.",
         "Take a heap dump before the process gets killed.",
         "프로세스가 종료되기 전에 힙 덤프를 뜨세요.",
@@ -131,7 +131,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         OPS, H,
         "평균은 멀쩡한데 일부 요청만 아주 느린 경우를 가리킨다. 평균 200ms 여도 "
         "상위 1% 가 5초면 그 사람들은 서비스가 고장 난 것으로 느낀다. 그래서 평균 "
-        "대신 p99 같은 값을 본다.",
+        "대신 p99 같은 값을 쓴다.",
         "The average looks fine but the tail latency is terrible.",
         "평균은 괜찮아 보이는데 꼬리 지연이 형편없습니다.",
     ),
@@ -140,7 +140,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         OPS, N,
         "요청을 빠른 순서로 늘어놓았을 때 99% 지점의 값. '100명 중 99명은 이 시간 "
         "안에 받았다' 는 뜻이다. 평균은 아주 느린 몇 건에 가려지지만 이 값은 안 "
-        "가려져서, 실제 체감을 보려면 이쪽을 본다.",
+        "가려져서, 실제 체감을 알려면 이쪽을 확인해야 한다.",
         "Our p99 latency jumped from 300ms to 2s after the deploy.",
         "배포 후 p99 지연이 300ms 에서 2초로 뛰었습니다.",
     ),
@@ -279,7 +279,7 @@ WORDS: list[tuple[str, str, str, str, int, str, str, str]] = [
         FRONT, N,
         "화면이 얼마나 빨리 뜨고(LCP), 얼마나 빨리 반응하고(INP), 얼마나 덜 흔들리는지"
         "(CLS)를 재는 지표. 검색 순위에도 반영돼서 성능 이야기의 공통 언어가 됐다. "
-        "실험실 측정과 실제 사용자 측정이 다를 수 있어 둘 다 본다.",
+        "실험실 측정과 실제 사용자 측정이 다를 수 있어 둘 다 확인한다.",
         "Our web vitals dropped after adding the chat widget.",
         "채팅 위젯을 넣고 나서 웹 바이탈이 떨어졌습니다.",
     ),

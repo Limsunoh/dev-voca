@@ -52,6 +52,9 @@ PRICES = {
 BATCH_DISCOUNT = 0.5
 
 _HANGUL = re.compile(r"[가-힣]")
+# 설명에 쓰지 않는 말투(prompts/bulk.py 의 _NO_LOOK). "살펴봅니다" 도 막는다.
+# "지켜본다는 뜻" 같은 뜻풀이는 지나가게 "본다" 는 문장 끝만 잡는다.
+_LOOK_ENDING = re.compile(r"봅니다|보게 됩니다|(?:본다|보게 된다)(?:\.|\s*$)")
 # 낱자모(ㄱ·ㅔ). 시범에서 "깨진 자모가 섞인" 한글발음이 재확인까지 갔다.
 _JAMO = re.compile(r"[\u1100-\u11ff\u3131-\u318e]")
 # 그림 기호. 범위를 손으로 적으면 U+23F0(알람 시계) 같은 것이 빠진다. 유니코드
@@ -226,6 +229,9 @@ def validate(kind: str, item: dict) -> list[str]:
 
     if item.get("difficulty") not in (1, 2, 3):
         problems.append("난이도가 1~3 이 아님")
+
+    if _LOOK_ENDING.search(item.get("description") or ""):
+        problems.append('설명에 "~봅니다" 말투')
 
     reading = item.get("reading", "")
     if reading:

@@ -649,7 +649,7 @@ describe("마이크 확인(MicCheck)", () => {
     const items = find(c.tree, (el) => el.type === "li").map((el) => textOf(el.props.children));
     assert.equal(items.length, 2);
     assert.match(items[0], /이어폰/);
-    assert.equal(items[1], "2. '그만 보기'를 누르고 '마이크 소리 확인'을 다시 눌러 봅니다.");
+    assert.equal(items[1], "2. '그만 보기'를 누르고 '마이크 소리 확인'을 다시 눌러주세요.");
     // 안내가 가리키는 두 버튼이 실제 이름과 같다.
     const button = () => find(c.tree, (el) => el.type === "button")[0];
     assert.equal(textOf(button().props.children), "그만 보기");

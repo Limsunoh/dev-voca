@@ -1455,7 +1455,7 @@ class EmailChangeTest(TestCase):
         self.assertEqual(res.status_code, 400)
         sent.assert_not_called()
 
-    def test_구글_전용_계정은_비밀번호를_먼저_설정하라고_안내한다(self):
+    def test_구글_전용_계정은_바꿀_수_없다고_안내한다(self):
         """비밀번호가 없는 계정에 "비밀번호가 틀렸다" 고만 하면 안 된다.
 
         사용자는 만든 적 없는 비밀번호를 계속 찾게 된다.
@@ -1473,7 +1473,7 @@ class EmailChangeTest(TestCase):
         )
 
         self.assertEqual(res.status_code, 400)
-        self.assertIn("비밀번호", str(res.json()))
+        self.assertIn("구글로 로그인하는 계정", str(res.json()))
 
     def test_메일이_안_나가면_실패로_알린다(self):
         """성공으로 넘기면 사용자는 오지 않을 메일을 기다린다."""

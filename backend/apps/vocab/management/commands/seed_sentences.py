@@ -238,7 +238,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         "DB 동작 오류: 서버에 연결할 수 없습니다",
         ERROR, DB, N, "DB 가 안 떠 있거나 주소가 틀렸을 때",
         "코드 문제가 아니라 연결 문제다. DB 가 실행 중인지, 포트와 "
-        "호스트가 맞는지, 방화벽에 막히지 않았는지 순서대로 본다.",
+        "호스트가 맞는지, 방화벽에 막히지 않았는지 순서대로 확인한다.",
     ),
     # ---------- 에러 메시지: 웹 / API ----------
     # CORS 는 아래 확장분의 api-cors-blocked-policy / api-cors-preflight-failed /
@@ -266,7 +266,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         ERROR, OPS, N, "앞단 서버가 뒷단 응답을 못 받았을 때",
         "nginx 같은 앞단은 살아 있는데 실제 앱이 죽었거나 아직 안 떴다는 "
         "신호다. 앱은 살아 있는데 응답이 너무 늦어 앞단이 끊는 경우도 있다. "
-        "배포 직후에 잠깐 뜨는 건 흔하지만, 계속되면 앱 로그부터 본다.",
+        "배포 직후에 잠깐 뜨는 건 흔하지만, 계속되면 앱 로그부터 확인한다.",
     ),
     (
         "ops-port-in-use",
@@ -1974,7 +1974,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         "언바운드 로컬 오류: 값이 할당되지 않은 지역 변수 'count' 에 접근할 수 없습니다",
         ERROR, DEBUG, H, "파이썬 실행 중",
         "함수 안에서 그 이름에 값을 넣는 코드가 있으면, 파이썬은 그 이름을 통째로 "
-        "지역 변수로 본다. 그래서 바깥에 같은 이름이 있어도 할당 전에 읽으면 이 에러가 난다. "
+        "지역 변수로 여긴다. 그래서 바깥에 같은 이름이 있어도 할당 전에 읽으면 이 에러가 난다. "
         "3.10 이하는 local variable 'count' referenced before assignment 로 찍혔다.",
     ),
     (
@@ -2438,7 +2438,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         "출처 'http://localhost:5173' 에서 'https://api.example.com/upload' 로의 XMLHttpRequest 가 CORS 정책에 의해 차단되었습니다",
         ERROR, FRONT, H, "브라우저 콘솔",
         "요청 종류에 따라 앞부분 단어가 fetch 가 아니라 XMLHttpRequest 로 나온다. "
-        "axios 처럼 내부적으로 XHR 을 쓰는 라이브러리에서 이 형태를 본다. "
+        "axios 처럼 내부적으로 XHR 을 쓰는 라이브러리에서 이 형태가 나온다. "
         "원인과 해법은 fetch 쪽과 같다.",
     ),
     (
@@ -2500,7 +2500,7 @@ SENTENCES: list[tuple[str, str, str, str, str, int, str, str]] = [
         "npm 오류 ERESOLVE 의존성 트리를 해결할 수 없습니다",
         ERROR, FRONT, H, "npm install 실행 시",
         "peer 의존성이 서로 부딪혀 설치할 조합을 못 찾았다는 뜻이다. "
-        "리액트처럼 버전을 크게 올린 직후에 자주 본다. 이 줄 아래에 무엇과 무엇이 "
+        "리액트처럼 버전을 크게 올린 직후에 자주 나온다. 이 줄 아래에 무엇과 무엇이 "
         "부딪히는지 나오므로 그 부분부터 읽는다.",
     ),
 

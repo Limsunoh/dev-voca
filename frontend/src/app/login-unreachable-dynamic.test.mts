@@ -101,6 +101,7 @@ const member = {
   daily_length: "10m",
   avatar: "",
   avatar_display: { type: "preset", key: "a1" },
+  has_password: true,
 };
 
 function fail(mode: Exclude<Backend, "ok">): Response {
@@ -125,6 +126,8 @@ globalThis.fetch = (async (input: string | URL | Request) => {
     return json(200, { lengths: [], today: null, daily_length: "10m", today_words: [] });
   }
   if (path.startsWith("/api/learning/review")) return json(200, { due: 0, round_size: 10, streak_to_clear: 2 });
+  if (path === "/api/learning/history/") return json(200, { days: [], rounds: [] });
+  if (path.startsWith("/api/learning/leaderboards/")) return json(200, { kind: "daily", rows: [], me: null });
   if (path === "/api/vocab/words/") return json(200, { count: 0, next: null, previous: null, results: [] });
   return json(200, {});
 }) as typeof fetch;
@@ -312,6 +315,23 @@ describe("내정보 - 백엔드가 답하지 않으면 다시 시도 화면", ()
       backend = mode;
       assertRetryScreen(await open(ProfilePage), "/profile");
       assert.deepEqual(starts, [ME]);
+    });
+  }
+});
+
+describe("내정보 - 비밀번호 없는(구글로만 가입한) 계정", () => {
+  const labels = ["이메일 바꾸기", "비밀번호 바꾸기"];
+
+  for (const hasPassword of [true, false]) {
+    it(`has_password=${hasPassword}: 이메일·비밀번호 칸을 ${hasPassword ? "그린다" : "안 그린다"}`, async () => {
+      signIn();
+      member.has_password = hasPassword;
+      const outcome = await open(ProfilePage);
+      member.has_password = true;
+      assert.ok("html" in outcome, JSON.stringify(outcome));
+      for (const label of labels) assert.equal(outcome.html.includes(label), hasPassword, label);
+      assert.ok(!outcome.html.includes("비밀번호 설정"));
+      assert.ok(outcome.html.includes("계정 삭제"), "나머지 화면까지 사라졌다");
     });
   }
 });

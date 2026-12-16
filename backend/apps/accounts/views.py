@@ -488,10 +488,8 @@ class PasswordChangeView(APIView):
             {
                 "token": token.key,
                 "user": UserSerializer(request.user).data,
-                # 처음 설정한 것인지 바꾼 것인지. 화면 문구가 갈린다
-                # ("비밀번호를 설정했습니다" / "비밀번호를 바꿨습니다").
-                # 저장 뒤에는 양쪽 다 비밀번호가 있어 화면이 다시 판정할
-                # 수 없다.
+                # 처음 설정한 것인지 바꾼 것인지. 저장 뒤에는 양쪽 다 비밀번호가
+                # 있어 부른 쪽이 다시 판정할 수 없다. 지금 화면은 쓰지 않는다.
                 "created": was_unusable,
             },
             status=status.HTTP_200_OK,
