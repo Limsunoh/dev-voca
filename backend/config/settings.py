@@ -210,6 +210,8 @@ INSTALLED_APPS = [
     # 로컬 앱
     "apps.accounts",
     "apps.vocab",
+    # 개념 주제(TCP와 UDP 같은 것). 그림이 있는 카드 묶음이라 단어·문장과 모양이 다르다.
+    "apps.concepts",
     # 학습 기록·점수. 단어에도 문장에도 붙지 않는 도메인이라 따로 둔다.
     "apps.learning",
     # AI 콘텐츠 생성. 관리자 배치 전용 - 사용자 요청 경로에서 호출하지 않는다.

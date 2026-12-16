@@ -421,6 +421,14 @@ railway ssh --service web
 뜬다. 화면이 안 깨지므로 배포 확인에서 그냥 지나치기 쉽고, 처음 들어온
 사람은 탭 이름이 "일상영어" 인데 일상 표현이 없으니 고장으로 읽는다.
 
+개념 글(`backend/apps/concepts/content/*.json`)은 배포에 같이 실리지만 DB 에는 저절로
+들어가지 않는다. 배포가 끝난 뒤 공개할 번호를 적어 돌린다. 내용이 바뀐 글을 `--publish` 없이
+넣으면 검수 대기로 내려가 화면에서 빠진다. 단어를 찾아 잇기 때문에 단어 시드보다 뒤에 돌린다.
+
+```
+railway ssh --service web "python backend/manage.py load_topics A09 --publish"
+```
+
 운영 중인 DB 에 새 단어 묶음(`seed_words_launch` 같은 것)을 더할 때도 단어 시드,
 `seed_word_aliases`, `mark_exam_scope` 순서로 한 번씩 돌린다. 표기와 정처기
 표시는 이미 있는 단어에만 붙어서, 순서가 바뀌면 새 단어에는 빠진 채 화면에 나온다.

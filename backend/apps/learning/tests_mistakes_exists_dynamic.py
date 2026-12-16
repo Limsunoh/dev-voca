@@ -137,12 +137,13 @@ class VisibleTargetsEquivalenceTest(TestCase):
     def test_unknown_target_type_never_matches(self):
         """종류 칸에 word/sentence 가 아닌 값이 있으면 어느 표가 검수했든 빠진다."""
         user = make_user("이상한종류")
-        w = make_word()
-        s = make_sentence()
+        # 번호를 일부러 같게 준다. 따로 만들면 우연히 같아진 날에만 (사용자, 종류, 번호)
+        # 유일 제약에 걸려 깨진다.
+        pk = make_word().pk
+        make_sentence(pk=pk)
         for kind in ["Word", "SENTENCE", "", "words", "error", "word ", " sentence"]:
-            mark(user, kind, w.pk)
-            mark(user, kind, s.pk)
-        ok = mark(user, TARGET_WORD, w.pk)
+            mark(user, kind, pk)
+        ok = mark(user, TARGET_WORD, pk)
 
         got = self.assertSame(user=user, is_wrong=True)
 

@@ -25,6 +25,7 @@ urlpatterns = [
     path("admin/login/", admin_login),
     path("admin/", admin.site.urls),
     path("api/vocab/", include("apps.vocab.urls")),
+    path("api/concepts/", include("apps.concepts.urls")),
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/learning/", include("apps.learning.urls")),
     # Android 앱이 켤 때 부른다. 어느 도메인 앱에도 속하지 않아 여기 둔다.

@@ -37,7 +37,7 @@ devvoca 는 단어장에서 시작해 문장과 문제풀기까지 넓혔고, �
 - 타입별 고유 필드는 도메인별 모델 또는 JSONField로
 
 **도메인 분리**
-- 단어·문장·일상 표현 = `apps/vocab/`, 회원 = `apps/accounts/`. 새 도메인은 `apps/articles/` 처럼 앱을 나눈다
+- 단어·문장·일상 표현 = `apps/vocab/`, 개념 주제 = `apps/concepts/`, 회원 = `apps/accounts/`. 새 도메인은 `apps/articles/` 처럼 앱을 나눈다
 - 학습 기록·점수·순위 같은 **공통 기능은 `apps/learning/`** 에 둔다
 
 **AI 파이프라인 (`apps/ai_pipeline/`)**
@@ -95,6 +95,7 @@ devvoca/
 │   ├── config/           # settings, urls
 │   ├── apps/
 │   │   ├── vocab/        # 단어·문장·일상 표현, 문제 출제와 채점
+│   │   ├── concepts/     # 개념 주제(그림이 있는 카드 묶음). 글은 content/*.json
 │   │   ├── learning/     # 학습 기록, 일일공부, 복습, 순위
 │   │   ├── accounts/     # 회원, 로그인, 계정 삭제
 │   │   └── ai_pipeline/  # Claude API 호출 (관리자 전용)

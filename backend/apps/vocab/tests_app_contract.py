@@ -47,8 +47,8 @@ WORD_ROW = {
     "exam_subject_label": str,
 }
 
-# GET words/<id>/. 목록의 aliases 는 없다.
-# 끝의 넷(source, is_reviewed, created_at, updated_at)은 관리 화면이 쓰는 칸이다. 응답에는
+# GET words/<id>/. 목록의 aliases 는 없다. topics 는 이 단어가 나오는 개념 주제다(대개 비어 있다).
+# 넷(source, is_reviewed, created_at, updated_at)은 관리 화면이 쓰는 칸이다. 응답에는
 # 오지만 앱은 읽지 않는다. 앱의 응답 클래스에 넣지 않는다.
 WORD_DETAIL = {
     "id": int,
@@ -71,6 +71,7 @@ WORD_DETAIL = {
     "is_reviewed": bool,
     "created_at": str,
     "updated_at": str,
+    "topics": ListOf({"id": int, "title": str}, allow_empty=True),
 }
 
 # GET sentences/ 의 항목(쪽으로 나뉨).

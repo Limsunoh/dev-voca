@@ -31,7 +31,7 @@
 - 버전 확인 주소 `/api/app/version/` 의 모양은 backend/config/tests_app_version.py 가 고정한다.
 - `email-change/confirm/` 은 앱이 부르지 않는다. 메일의 확인 링크는 웹 화면에서 열린다.
 
-모양을 견주는 함수(problems)와 바탕 클래스는 이 파일에 있고, vocab·learning 의
+모양을 견주는 함수(problems)와 바탕 클래스는 이 파일에 있고, vocab·learning·concepts 의
 tests_app_contract.py 가 가져다 쓴다. 같은 폴더의 tests_app_contract_dynamic.py 는 여기서
 지나지 않는 갈래(구글 사진, 비밀번호 없는 계정의 거절 등)를 같은 모양으로 본다.
 """
