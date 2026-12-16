@@ -454,27 +454,19 @@ class EmailChangeRequestSerializer(serializers.Serializer):
 
 
 class PasswordChangeSerializer(serializers.Serializer):
-    """비밀번호 변경. 처음 설정하는 경우도 같이 받는다.
+    """비밀번호 변경. 비밀번호가 있는 계정만 받는다.
 
-    지금 웹과 앱은 비밀번호가 없는 계정에 이 화면을 그리지 않아, 처음 설정은
-    API 로만 된다.
+    구글로만 가입한 계정은 비밀번호가 없어 현재 비밀번호를 물을 수 없다. 첫
+    비밀번호를 받아 주면 로그인 토큰만 훔친 사람이 비밀번호를 만들 수 있고,
+    운영자가 로그인을 끊어도 그 비밀번호로 다시 들어온다. 그래서 거절한다.
+    웹과 앱은 이런 계정에 이 칸을 그리지 않는다.
 
-    두 흐름을 한 클래스로 두는 이유: 저장이 같은 set_password 다. 나누면
-    뷰가 어느 쪽인지 먼저 판정해 시리얼라이저를 골라야 하는데, 그 판정이
-    뷰와 시리얼라이저 두 곳에 생긴다.
-
-    구글로만 가입한 사람은 비밀번호가 없다. 계정을 만들 때
-    make_password(None) 로 못 쓰는 값이 들어가서 has_usable_password() 가
-    False 다. 그 사람에게 현재 비밀번호를 물으면 댈 수 있는 값이 없어
-    비밀번호를 만들 수 없다. 그래서 현재 비밀번호는 이미 가진
-    사람에게만 요구한다.
-
-    반대로 비밀번호가 있는 사람에게 현재 비밀번호를 안 물으면, 로그인된
+    비밀번호가 있는 사람에게 현재 비밀번호를 안 물으면, 로그인된
     화면을 잠깐 빌린 사람이 그대로 갈아치우고 주인을 밀어낼 수 있다.
     """
 
-    # required=False 로 두고 아래 validate 에서 직접 본다. 필드 단위로
-    # required 를 켜면 구글 전용 계정에도 "이 필드는 필수입니다" 가 나간다.
+    # required=False 로 두고 아래 validate 에서 직접 본다. 필드 단위로 required 를
+    # 켜면 구글 전용 계정이 거절 이유 대신 "이 필드는 필수입니다" 를 받는다.
     current_password = serializers.CharField(
         write_only=True,
         required=False,
@@ -487,32 +479,22 @@ class PasswordChangeSerializer(serializers.Serializer):
 
     def validate(self, attrs: dict) -> dict:
         user = self.context["user"]
-        # 비밀번호를 이미 가진 사람인가. 이 값으로 두 흐름이 갈린다.
-        has_password = user.has_usable_password()
-
-        if has_password:
-            current = attrs.get("current_password") or ""
-            if not current:
-                raise serializers.ValidationError(
-                    {"current_password": ["현재 비밀번호를 입력해주세요."]}
-                )
-            # check_password 를 쓴다. authenticate 를 쓰면 이메일까지
-            # 넘겨야 하고, 비활성 계정이면 None 이 와서 "비밀번호가 틀렸다"
-            # 로 보인다. 이 경로는 이미 인증을 통과해 들어온 자리다.
-            if not user.check_password(current):
-                raise serializers.ValidationError(
-                    {"current_password": ["현재 비밀번호가 올바르지 않습니다."]}
-                )
-        elif attrs.get("current_password"):
-            # 비밀번호가 없는 계정인데 현재 비밀번호가 왔다. 대조할 값이
-            # 없으므로 통과시키면 안 되고, 무시하면 화면이 잘못된
-            # 칸을 계속 보여준다.
+        if not user.has_usable_password():
             raise serializers.ValidationError(
-                {
-                    "current_password": [
-                        "이 계정은 비밀번호가 없어 현재 비밀번호를 확인할 수 없습니다."
-                    ]
-                }
+                {"current_password": ["구글로 로그인하는 계정은 비밀번호를 만들 수 없습니다."]}
+            )
+
+        current = attrs.get("current_password") or ""
+        if not current:
+            raise serializers.ValidationError(
+                {"current_password": ["현재 비밀번호를 입력해주세요."]}
+            )
+        # check_password 를 쓴다. authenticate 를 쓰면 이메일까지
+        # 넘겨야 하고, 비활성 계정이면 None 이 와서 "비밀번호가 틀렸다"
+        # 로 보인다. 이 경로는 이미 인증을 통과해 들어온 자리다.
+        if not user.check_password(current):
+            raise serializers.ValidationError(
+                {"current_password": ["현재 비밀번호가 올바르지 않습니다."]}
             )
 
         new_password = attrs["new_password"]
@@ -521,10 +503,7 @@ class PasswordChangeSerializer(serializers.Serializer):
         # "누가 알아낸 것 같다" 이고, 그때 같은 값으로 저장되면 아래에서
         # 다른 기기 토큰만 끊고 비밀번호는 그대로다. 성공했다고 보이는데
         # 실제로는 아무것도 안 바뀐다.
-        #
-        # 비밀번호가 없던 계정은 건너뛴다. check_password 가 항상 False 라
-        # 비교할 대상이 없다.
-        if has_password and user.check_password(new_password):
+        if user.check_password(new_password):
             raise serializers.ValidationError(
                 {"new_password": ["지금 쓰는 비밀번호와 다른 값으로 정해주세요."]}
             )
@@ -540,9 +519,6 @@ class PasswordChangeSerializer(serializers.Serializer):
                 {"new_password": list(exc.messages)}
             ) from exc
 
-        # 뷰가 다시 판정하지 않게 결과를 실어 보낸다. 뷰에서 또
-        # has_usable_password() 를 부르면 이미 저장한 뒤라 항상 True 다.
-        attrs["was_unusable"] = not has_password
         return attrs
 
     def save(self) -> None:

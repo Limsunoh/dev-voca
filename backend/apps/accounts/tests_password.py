@@ -1,16 +1,16 @@
-"""비밀번호 변경과 최초 설정 테스트.
+"""비밀번호 변경 테스트.
 
 tests.py 가 아니라 별 파일로 둔다. 그 파일이 이미 1180줄이고, 지금 세
 세션이 accounts 앱을 나눠 고치는 중이라 같은 파일 끝에 덧붙이면 합칠 때
 서로의 블록이 겹친다.
 
-핵심은 넷이다. 현재 비밀번호 없이 바꿀 수 없는가, 구글로만 가입한 사람이
-처음 설정할 수 있는가, 다른 기기가 끊기는가, 지금 기기가 살아남는가.
+핵심은 넷이다. 현재 비밀번호 없이 바꿀 수 없는가, 비밀번호가 없는 계정(구글로만
+가입)을 거절하는가, 다른 기기가 끊기는가, 지금 기기가 살아남는가.
 """
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from apps.accounts.models import LoginToken, token_digest
 
@@ -68,7 +68,7 @@ class PasswordChangeTest(TestCase):
         self.assertTrue(self.user.check_password(NEW_PASSWORD))
         # 평문이 그대로 들어가지 않았는가.
         self.assertNotEqual(self.user.password, NEW_PASSWORD)
-        # 바꾼 것이지 처음 설정한 것이 아니다.
+        # 늘 False 인 칸이지만 폰에 깔린 앱이 읽는 응답이라 남아 있어야 한다.
         self.assertIs(res.json()["created"], False)
 
     def test_wrong_current_password_is_refused(self):
@@ -236,11 +236,11 @@ class PasswordChangeTest(TestCase):
         self.assertNotIn("password", res.json()["user"])
 
 
-class PasswordFirstTimeTest(TestCase):
-    """구글로만 가입한 사람이 비밀번호를 처음 설정한다.
+class PasswordlessAccountTest(TestCase):
+    """구글로만 가입한 계정은 비밀번호를 만들 수 없다.
 
-    이 분기가 없으면 구글 사용자는 비밀번호를 만들 수 없다. 현재
-    비밀번호를 요구받는데 댈 수 있는 값이 없기 때문이다.
+    현재 비밀번호를 물을 수 없는 계정이라, 받아 주면 로그인 토큰만 훔친 사람이
+    비밀번호를 만든다. 운영자가 로그인을 끊어도 그 비밀번호로 다시 들어온다.
     """
 
     def setUp(self):
@@ -265,67 +265,89 @@ class PasswordFirstTimeTest(TestCase):
         """
         self.assertFalse(self.user.has_usable_password())
 
-    def test_sets_password_without_current(self):
-        res = self.client.post(
-            PASSWORD_URL,
+    def test_first_password_is_refused(self):
+        bodies = [
             {"new_password": FIRST_PASSWORD},
-            content_type="application/json",
-            **self._auth(),
-        )
+            {"current_password": "", "new_password": FIRST_PASSWORD},
+            {"current_password": "anything", "new_password": FIRST_PASSWORD},
+        ]
+        for body in bodies:
+            with self.subTest(body=body):
+                res = self.client.post(
+                    PASSWORD_URL, body, content_type="application/json", **self._auth()
+                )
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(
+                    res.json(),
+                    {
+                        "current_password": [
+                            "구글로 로그인하는 계정은 비밀번호를 만들 수 없습니다."
+                        ]
+                    },
+                )
 
-        self.assertEqual(res.status_code, 200)
-        # 처음 설정한 것이라고 알려준다.
-        self.assertIs(res.json()["created"], True)
         self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password(FIRST_PASSWORD))
-        self.assertTrue(self.user.has_usable_password())
-
-    def test_can_log_in_with_email_after_setting(self):
-        """설정한 뒤 이메일 로그인이 열리는가.
-
-        구글로만 들어오던 사람이 이제 비밀번호로도 들어올 수 있어야
-        설정한 의미가 있다.
-        """
-        self.client.post(
-            PASSWORD_URL,
-            {"new_password": FIRST_PASSWORD},
-            content_type="application/json",
-            **self._auth(),
-        )
+        self.assertFalse(self.user.has_usable_password())
+        # 거절한 요청이 지금 로그인을 끊지도 않는다.
+        self.assertEqual(self.client.get(ME_URL, **self._auth()).status_code, 200)
 
         res = self.client.post(
             LOGIN_URL,
             {"email": "google@example.com", "password": FIRST_PASSWORD},
             content_type="application/json",
         )
-        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.status_code, 400)
 
-    def test_sending_a_current_password_is_refused(self):
-        """없는 비밀번호를 확인해달라고 오면 막는다.
+    def test_refusal_keeps_other_devices_and_form_body_is_refused_too(self):
+        """거절된 요청은 다른 기기의 로그인도 끊지 않는다. 폼으로 보내도 같다."""
+        other = LoginToken.objects.create(user=self.user)
+        before = self.user.password
 
-        무시하면 화면이 잘못된 칸을 계속 보여주고, 통과시키면
-        아무 값이나 적어도 되는 칸이 된다.
-        """
-        res = self.client.post(
-            PASSWORD_URL,
-            {"current_password": "anything", "new_password": FIRST_PASSWORD},
+        res = self.client.post(PASSWORD_URL, {"new_password": FIRST_PASSWORD}, **self._auth())
+        self.assertEqual(res.status_code, 400)
+        # 프로필 저장은 이름과 그림만 받는다. 비밀번호를 끼워 넣어도 무시한다.
+        self.client.patch(
+            ME_URL,
+            {"password": FIRST_PASSWORD, "new_password": FIRST_PASSWORD},
             content_type="application/json",
             **self._auth(),
         )
 
-        self.assertEqual(res.status_code, 400)
-        self.assertIn("current_password", res.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, before)
+        for key in (self.token.key, other.key):
+            res = self.client.get(ME_URL, HTTP_AUTHORIZATION=f"Token {key}")
+            self.assertEqual(res.status_code, 200)
 
-    def test_weak_password_is_refused_here_too(self):
-        res = self.client.post(
-            PASSWORD_URL,
-            {"new_password": "1234"},
-            content_type="application/json",
-            **self._auth(),
-        )
+    def test_password_given_by_admin_can_be_changed_until_it_is_turned_off(self):
+        """관리자가 비밀번호를 정해 주면 바꿀 수 있고, 다시 끄면 거절한다."""
+        admin = User.objects.create_superuser(email="admin@example.com", password=OTHER_A)
+        admin_url = f"/admin/accounts/user/{self.user.pk}/password/"
+        browser = Client()
+        browser.force_login(admin)
 
-        self.assertEqual(res.status_code, 400)
-        self.assertIn("new_password", res.json())
+        def change(current: str, new: str):
+            # 관리자가 바꾸면 로그인이 끊기므로 매번 새로 로그인한 기기에서 보낸다.
+            token = LoginToken.objects.create(user=self.user)
+            return self.client.post(
+                PASSWORD_URL,
+                {"current_password": current, "new_password": new},
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Token {token.key}",
+            )
+
+        given = {"usable_password": "true", "password1": OLD_PASSWORD, "password2": OLD_PASSWORD}
+        self.assertEqual(browser.post(admin_url, given).status_code, 302)
+        # 정해 준 비밀번호가 생겼으니 그것을 물어본다.
+        self.assertEqual(change("", NEW_PASSWORD).status_code, 400)
+        self.assertEqual(change(OLD_PASSWORD, NEW_PASSWORD).status_code, 200)
+
+        off = {"usable_password": "false", "unset-password": "1"}
+        self.assertEqual(browser.post(admin_url, off).status_code, 302)
+        for current in ("", NEW_PASSWORD):
+            self.assertEqual(change(current, FIRST_PASSWORD).status_code, 400)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.has_usable_password())
 
 
 class PasswordChangeThrottleTest(TestCase):

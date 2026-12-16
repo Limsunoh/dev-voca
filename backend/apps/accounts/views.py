@@ -444,14 +444,14 @@ class TokenRenewView(APIView):
 
 
 class PasswordChangeView(APIView):
-    """비밀번호 변경. 처음 설정하는 것도 여기서 받는다.
+    """비밀번호 변경. 비밀번호가 없는 계정(구글로만 가입)은 거절한다.
 
     다른 기기의 토큰을 끊고 지금 기기만 새 토큰을 받는다.
 
     끊는 이유: 비밀번호를 바꾸는 이유가 보통 "누가 내 계정에 들어와
     있다" 다. 비밀번호만 바꾸고 토큰을 남기면 그 사람이 이미 받아둔
-    토큰으로 계속 들어오므로 바꾼 이유가 해결되지 않는다. 토큰에 만료가
-    없어서(로그아웃할 때만 지워진다) 저절로 풀리지도 않는다.
+    토큰으로 계속 들어오므로 바꾼 이유가 해결되지 않는다. 쓰는 동안은
+    토큰이 계속 이어져서(TokenRenewView) 저절로 풀리지도 않는다.
 
     지금 기기를 남기는 이유: 바꾸자마자 401 이 되면 화면이 로그인으로
     튕긴다. 사용자는 비밀번호가 바뀐 건지 실패한 건지 알 수 없고, 새
@@ -460,8 +460,7 @@ class PasswordChangeView(APIView):
     그래서 이 계정의 토큰을 모두 지우고 새로 하나 만든다.
 
     새 토큰은 Next 서버가 받아 쿠키를 덮어쓴다. 응답 모양을 로그인과
-    같게 두어 그쪽이 같은 코드로 처리하게 한다. _auth_response 를 쓰지
-    않는 것은 "created" 칸 하나 때문이다.
+    같게 두어 그쪽이 같은 코드로 처리하게 한다("created" 칸만 하나 더 있다).
     """
 
     permission_classes = [IsAuthenticated]
@@ -474,7 +473,6 @@ class PasswordChangeView(APIView):
         serializer.is_valid(raise_exception=True)
         # 비밀번호를 먼저 저장한다. 토큰을 먼저 끊으면, 저장이 실패했을 때
         # 비밀번호는 그대로인데 모든 기기가 로그아웃된 상태로 남는다.
-        was_unusable = serializer.validated_data["was_unusable"]
         serializer.save()
 
         # 이 계정의 토큰을 지금 요청이 들고 온 것까지 전부 지운다.
@@ -482,18 +480,11 @@ class PasswordChangeView(APIView):
         # 지금 기기는 바로 아래에서 새 토큰을 받는다. User.save 도 이미 끊었다 - 새 토큰은
         # 반드시 save 뒤에 낸다(먼저 내면 save 가 함께 지운다).
         LoginToken.end_all(request.user.pk)
-        token = LoginToken.objects.create(user=request.user)
-
-        return Response(
-            {
-                "token": token.key,
-                "user": UserSerializer(request.user).data,
-                # 처음 설정한 것인지 바꾼 것인지. 저장 뒤에는 양쪽 다 비밀번호가
-                # 있어 부른 쪽이 다시 판정할 수 없다. 지금 화면은 쓰지 않는다.
-                "created": was_unusable,
-            },
-            status=status.HTTP_200_OK,
-        )
+        response = _auth_response(request.user)
+        # 첫 비밀번호를 정할 수 있던 때의 칸이다. 이제 늘 False 지만 폰에 깔린 앱이 읽는
+        # 응답이라 빼지 않는다(CLAUDE.md 의 Kotlin 앱 절).
+        response.data["created"] = False
+        return response
 
 
 class MeView(APIView):
