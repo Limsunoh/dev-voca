@@ -16,6 +16,7 @@ from apps.accounts.tests_app_contract import AVATAR, ContractCase, ListOf, Nulla
 from apps.vocab.tests_app_contract import CHOICE
 
 from .tests_daily_study import seed_words
+from .tests_daily_topics import make_topic
 from .tests_leaderboards import daily, finish_round
 from .tests_mistakes import make_sentence, make_word, mark
 
@@ -129,7 +130,11 @@ STUDY_CARD = {
     "category_label": str,
 }
 
-# GET daily/. 로그인이 필요하다(아래 복습·오답·기록도 같다).
+# 일일공부 문제를 다 푼 뒤 볼 개념 주제. card 는 이어서 볼 카드(0 부터)다.
+DAILY_TOPIC = {"id": int, "title": str, "card_count": int, "card": int}
+
+# GET daily/?topics=1. 로그인이 필요하다(아래 복습·오답·기록도 같다). topics=1 을 안 붙이면
+# 남은 주제가 있어도 그 자리에서 공부를 끝낸다. 개념을 모르는 웹과 옛 앱을 위한 것이다.
 DAILY_STATE = {
     "lengths": ListOf(
         {
@@ -150,6 +155,8 @@ DAILY_STATE = {
     "question": Nullable(DAILY_QUESTION),
     "learning": ListOf(STUDY_CARD, allow_empty=True),
     "today_words": ListOf(STUDY_CARD, allow_empty=True),
+    # 비어 있지 않으면 문제는 다 풀었고 개념만 남은 것이다. token 과 question 은 null 이다.
+    "topics": ListOf(DAILY_TOPIC, allow_empty=True),
 }
 
 # POST daily/(201). 보내는 것은 {length}. 하루에 한 번만 된다(두 번째는 400).
@@ -160,7 +167,8 @@ DAILY_START = {
     "learning": ListOf(STUDY_CARD),
 }
 
-# POST daily/answer/. 보내는 것은 {token, choice_id}. 다 풀면 token 과 question 이 null 이다.
+# POST daily/answer/. 보내는 것은 {token, choice_id, topics: true}. 다 풀면 token 과 question 이
+# null 이다. 이때 topics 가 오면 finished 는 false 이고, 그 주제들을 다 봐야 끝난다.
 DAILY_ANSWER = {
     "result": {**_ANSWER, "score": int},
     "token": Nullable(str),
@@ -169,7 +177,18 @@ DAILY_ANSWER = {
     "study": STUDY,
     # 다음 묶음으로 넘어가는 답에만 카드가 온다.
     "learning": ListOf(STUDY_CARD, allow_empty=True),
+    "topics": ListOf(DAILY_TOPIC, allow_empty=True),
 }
+
+# POST daily/topic/. 보내는 것은 {topic}. 주제 하나를 끝까지 봤다. topics 는 남은 주제다.
+DAILY_TOPIC_DONE = {
+    "finished": bool,
+    "study": STUDY,
+    "topics": ListOf(DAILY_TOPIC, allow_empty=True),
+}
+
+# GET topics/ 는 이것의 목록, PUT topics/<id>/ 는 이것 하나. 보내는 것은 {card, done}.
+TOPIC_PLACE = {"topic": int, "card": int, "done": bool}
 
 # GET review/. due 는 복습할 것의 수.
 REVIEW_STATE = {"due": int, "round_size": int, "graduate_streak": int}
@@ -323,6 +342,31 @@ class DailyContractTest(ContractCase):
         after = self.call("get", DAILY, token=self.token).json()
         self.assert_shape(after, DAILY_STATE)
         self.assertTrue(after["today_words"])
+
+    def test_topics_after_the_questions(self):
+        topic = make_topic(1)
+        token = self.call("post", DAILY, {"length": "5m"}, token=self.token, expect=201).json()["token"]
+        while token:
+            # 틀려도 된다. 문제를 다 풀기만 하면 개념이 나온다.
+            body = {"token": token, "choice_id": -1, "topics": True}
+            last = self.call("post", f"{DAILY}answer/", body, token=self.token).json()
+            token = last["token"]
+        self.assert_shape(last, DAILY_ANSWER)
+        self.assertEqual((last["finished"], len(last["topics"])), (False, 1))
+
+        place = f"/api/learning/topics/{topic.pk}/"
+        saved = self.call("put", place, {"card": 1, "done": False}, token=self.token).json()
+        self.assert_shape(saved, TOPIC_PLACE)
+        places = self.call("get", "/api/learning/topics/", token=self.token).json()
+        self.assert_shape(places, ListOf(TOPIC_PLACE))
+
+        state = self.call("get", f"{DAILY}?topics=1", token=self.token).json()
+        self.assert_shape(state, DAILY_STATE)
+        self.assertEqual(state["topics"][0]["card"], 1)
+
+        done = self.call("post", f"{DAILY}topic/", {"topic": topic.pk}, token=self.token).json()
+        self.assert_shape(done, DAILY_TOPIC_DONE)
+        self.assertTrue(done["finished"])
 
 
 class ReviewContractTest(ContractCase):
