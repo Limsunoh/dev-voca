@@ -238,13 +238,18 @@ class DailyStudyStartView(APIView):
 
         study = daily_study.today_of(request.user)
 
+        # 문제를 다 푼 판이면 남은 개념. 화면이 개념을 그릴 줄 알면 ?topics=1 을 붙인다.
+        # 안 붙인 화면(웹, 옛 앱)에서는 여기서 판이 닫힌다.
+        shows_topics = request.query_params.get("topics") == "1"
+        left = daily_study.topics_or_finish(study, shows_topics=shows_topics) if study else []
+
         # 이어 풀 토큰을 함께 내려준다. 없으면 하다 만 사람이 오늘 판을
         # 끝낼 수 없다. 답하려면 토큰이 필요한데 시작은 하루 한 번
         # 제약에 막힌다. 제한 시간이 없는 기능이라 중간에 나가는
         # 것이 예외가 아니다.
         token, question = None, None
         learning: list[dict] = []
-        if study is not None and not study.is_done:
+        if study is not None and not study.is_done and not left:
             # 학습과 문제를 함께 내려준다. 이번 묶음의 카드와, 그
             # 묶음에서 낸 문제를 한 번에 준다. 화면은 카드를 다 넘긴 뒤
             # 문제로 넘어가므로 서버에 "봤다" 를 알릴 필요가 없다.
@@ -327,6 +332,9 @@ class DailyStudyStartView(APIView):
                 # 홈의 오늘의 단어. 위 learning 과 다르다 - 저기는 "지금 넘길
                 # 카드" 이고 이건 "오늘의 단어 목록" 이라 시작 전에도 찬다.
                 "today_words": words,
+                # 문제를 다 풀고 남은 개념 주제. 비어 있지 않으면 token 과 question 은
+                # 없고, 하나씩 마칠 때마다 POST daily/topic/ 을 부른다.
+                "topics": left,
             }
         )
         body["Cache-Control"] = "no-store"
@@ -380,12 +388,17 @@ class DailyStudyAnswerView(APIView):
                 {"detail": "보기를 골라주세요."}, status=status.HTTP_400_BAD_REQUEST
             )
 
+        # 화면이 개념 주제를 그릴 줄 아는지. 웹과 옛 앱은 안 보낸다.
+        shows_topics = body.get("topics") is True
         try:
             result, next_token, question, studied = daily_study.answer(
-                request.user, token, picked
+                request.user, token, picked, shows_topics=shows_topics
             )
         except session.SessionError as exc:
             return _fail(exc)
+
+        # 볼 개념이 없으면 여기서 판이 닫힌다. 그래서 아래 finished 와 study 보다 먼저다.
+        left = daily_study.topics_or_finish(studied, shows_topics=shows_topics)
 
         return Response(
             {
@@ -410,6 +423,8 @@ class DailyStudyAnswerView(APIView):
                     if not studied.is_done and daily_study.is_chunk_start(studied)
                     else []
                 ),
+                # 문제를 다 풀었고 이어서 볼 개념이 있으면 그 목록. 이때 finished 는 거짓이다.
+                "topics": left,
             }
         )
 

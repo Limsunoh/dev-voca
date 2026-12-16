@@ -4,7 +4,8 @@
 
     제한 시간   없다. 천천히 풀어도 손해가 없어야 매일 온다
     감점        없다. 맞히면 +1, 틀리면 0
-    끝나는 조건 시간이 아니라 문제 수. 길이를 고를 때 정해진다
+    끝나는 조건 시간이 아니라 문제 수. 길이를 고를 때 정해진다. 새 앱에서는 문제 뒤에
+                개념 주제가 이어지고, 그것까지 봐야 끝난다
     하루        한 번. 이미 했으면 결과만 본다
 
 ## 왜 DB 를 쓰나
@@ -48,11 +49,12 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, Exists, F, OuterRef, QuerySet, When
 from django.utils import timezone
 
+from apps.concepts.models import Topic
 from apps.vocab import quiz
 from apps.vocab.models import Sentence, Word
 from apps.vocab.sampling import pick_random
 
-from . import calendar_kst
+from . import calendar_kst, topics
 from .models import STUDY_PLANS, DailyPreview, DailyStudy, ReviewState, StudyPlan
 from .record import add_daily_study, bump_review_states
 from .session import RECENT_KEEP, SessionError, _describe, make_question
@@ -173,8 +175,8 @@ def settle_stale(user) -> None:
     그 전제가 깨져도(정산을 건너뛰는 경로가 생기면) 열린 판이 남지 않게
     조건을 직접 건다. "최근 하나" 를 집으면 나머지가 계속 열려 있다.
 
-    점수는 이미 _publish 로 그날 줄에 가 있으므로 여기서 잃는 것은
-    완주 보너스뿐이고, 완주했다면 애초에 _take_step 이 닫았을 것이다.
+    점수는 이미 _publish 로 그날 줄에 가 있으므로 여기서 잃는 것은 완주 보너스뿐이다.
+    문제를 다 풀고 개념만 남긴 판도 여기서 보너스 없이 닫힌다(_finish 의 조건).
     """
     # pk 순으로 고정한다. 이것이 교착을 막지는 않는다. 여기엔 행 잠금이
     # 없고 판마다 트랜잭션이 따로 돌아서, 한 트랜잭션이 여러 행을 쥐는
@@ -274,6 +276,9 @@ def resume(study: DailyStudy) -> tuple[str, dict] | None:
     제약에 막힌다. 제한 시간이 없어 천천히 푸는 것이 이 기능의 의도라
     중간에 나가는 것은 예외가 아니라 흔한 경로다.
 
+    문제를 다 푼 판에는 부르지 않는다. topics_or_finish 를 먼저 불러 개념이 남았는지, 닫을
+    판인지 가른다. 다 푼 판에 여기서 문제를 새로 내면 그 답은 모두 거절된다.
+
     되돌리기(옛 토큰 재사용)는 _take_step 이 막는다 - 순번을 DB 의 step
     에서 읽으므로 새 토큰이든 옛 토큰이든 조건이 같다.
 
@@ -353,13 +358,17 @@ def resume(study: DailyStudy) -> tuple[str, dict] | None:
 
 
 def answer(
-    user, token: str, picked_id: int | None
+    user, token: str, picked_id: int | None, *, shows_topics: bool = False
 ) -> tuple[Answered, str | None, dict | None, DailyStudy]:
     """답 하나를 채점하고 다음 문제를 낸다.
 
     돌려주는 것: (채점 결과, 다음 문제 토큰, 다음 문제, 그 판)
-    문제가 None 이면 공부가 끝난 것이다. 판을 함께 돌려주는 이유는
+    문제가 None 이면 문제를 다 푼 것이다. 공부까지 끝났는지는 판의 is_done 으로 안다
+    (개념이 남아 있을 수 있다). 판을 함께 돌려주는 이유는
     호출부가 다시 찾으면 자정을 넘긴 경우 엉뚱한 것을 집기 때문이다.
+
+    shows_topics 는 화면이 개념 주제를 그릴 줄 아는지다. 그러면 마지막 문제 뒤에 판을
+    닫지 않고 볼 주제를 남긴다(topics_or_finish).
 
     채점보다 저장이 먼저다. 순서를 바꾸면 저장이 실패했을 때 사용자는
     맞았다는 화면을 보는데 점수가 안 오른다.
@@ -448,6 +457,17 @@ def answer(
             token, question = _next_question(
                 study, state.get("r", []), state.get("rs", [])
             )
+        elif shows_topics and study.day == calendar_kst.today():
+            # 마지막 답과 함께 저장한다. 나누면 그 사이에 들어온 새로고침이 남은 주제가
+            # 없는 줄 알고 판을 닫는다.
+            #
+            # 자정을 넘겨 푼 어제 판에는 주제를 안 낸다. 다음 요청이 어제 판을 보너스 없이
+            # 닫으므로(settle_stale), 주제를 다 봐도 보너스를 받을 길이 없다.
+            plan = STUDY_PLANS.get(study.length)
+            study.topic_ids = topics.pick(study.user_id, plan.topic_count if plan else 0)
+            topics.rewind(study.user_id, study.topic_ids)
+            study.question = None
+            study.save(update_fields=["topic_ids", "question"])
 
     # 점수판은 커밋 뒤에 옮긴다. 저기는 (user, day) 유일 인덱스를
     # 잡아서, 트랜잭션 안에서 잡으면 답하기와 어제 판 정산이 서로를
@@ -457,6 +477,10 @@ def answer(
     # 옮긴다. 여기서 실패해도 점수가 계속 뒤처지지는 않는다.
     # add_daily_study 가 더 높은 점수로만 갱신하므로 다음 답이 따라잡고,
     # 다음 문제는 위에서 이미 심겨 커밋됐다.
+    if done and study.topic_ids:
+        _publish(study)
+        return result, None, None, study
+
     if done or question is None:
         # 남은 문제가 있는데 못 만드는 경우도 여기로 온다. 안 닫으면
         # 사용자가 끝낼 수 없어 오늘 줄이 열린 채로 남는다.
@@ -465,6 +489,54 @@ def answer(
 
     _publish(study)
     return result, token, question, study
+
+
+# ---- 개념 ----
+
+
+def topics_or_finish(study: DailyStudy, *, shows_topics: bool) -> list[dict]:
+    """문제를 다 푼 판에 남은 개념 주제를 준다. 볼 것이 없으면 판을 닫고 빈 목록을 준다.
+
+    화면에 판을 보여 주기 전에 부른다. 여기서 판이 닫히고 점수가 바뀔 수 있다.
+
+    개념을 모르는 화면(웹, 옛 앱)이 부르면 남은 주제가 있어도 닫고 보너스를 준다. 그
+    화면에는 이어 갈 방법이 없어서, 닫지 않으면 그날 공부가 끝나지 않는다. 남은 주제가
+    모두 비공개로 바뀐 경우도 같다.
+    """
+    if study.is_done or study.answered < study.total_questions:
+        return []
+
+    left = topics.rows(study.user_id, study.topic_ids) if shows_topics else []
+    if not left:
+        DailyStudy.objects.filter(pk=study.pk).update(topic_ids=[])
+        _finish(study)
+    return left
+
+
+def finish_topic(user, topic_id: int) -> tuple[DailyStudy, list[dict]]:
+    """개념 하나를 끝까지 봤다. (판, 남은 주제)
+
+    같은 요청이 두 번 와도 된다. 응답을 못 받은 앱이 다시 보내면 이미 뺀 주제라 점수는
+    안 바뀌고 지금 상태를 준다.
+
+    자정이 지났으면 판은 보너스 없이 닫힌다(settle_stale). 본 주제는 판과 상관없이 적는다.
+    """
+    settle_stale(user)
+
+    topic = Topic.objects.visible().filter(pk=topic_id).only("card_count").first()
+    if topic is not None:
+        topics.save_place(user.pk, topic, topic.card_count - 1, done=True)
+
+    with transaction.atomic():
+        # 주제 둘을 동시에 마치면 서로의 목록을 덮어쓴다. 줄을 잡고 고친다.
+        study = DailyStudy.objects.select_for_update().filter(user=user).order_by("-day").first()
+        if study is None or (not study.is_done and study.answered < study.total_questions):
+            raise SessionError("진행 중인 개념이 없습니다.")
+        if topic_id in study.topic_ids:
+            study.topic_ids.remove(topic_id)
+            study.save(update_fields=["topic_ids"])
+
+    return study, topics_or_finish(study, shows_topics=True)
 
 
 # ---- 학습 ----
@@ -979,8 +1051,8 @@ def _publish(study: DailyStudy) -> None:
 def _finish(study: DailyStudy) -> None:
     """오늘 공부를 닫고 점수를 하루 줄에 옮긴다.
 
-    완주 보너스는 다 풀었을 때만 준다. 중간에 못 끝내고 문제가 떨어져
-    닫히는 경우도 있어서 여기서 조건을 본다.
+    완주 보너스는 문제를 다 풀고 남은 개념도 없을 때만 준다. 중간에 못 끝내고 문제가
+    떨어져 닫히거나, 개념을 남긴 채 날이 바뀌어 닫히는 경우도 있어서 여기서 조건을 본다.
     """
     # 저장된 문제를 함께 비운다. 마지막 답은 다음 문제를 안 심으므로
     # study.question 이 한 순번 뒤처진 채 남는다. 그 상태에서 이 UPDATE 가
@@ -989,7 +1061,7 @@ def _finish(study: DailyStudy) -> None:
     # 답하면 _take_step 의 answered__lt 가 거절한다. 그러면 화면을 새로 열어도
     # "이미 처리한 답입니다" 만 나오고 하루 한 번 제약이라 재시작도 못 한다.
     #
-    # 닫는 자리에서 함께 비우면 세 호출자(answer, resume, settle_stale)가
+    # 닫는 자리에서 함께 비우면 네 호출자(answer, resume, settle_stale, topics_or_finish)가
     # 전부 여기를 지나므로 한 곳으로 막힌다.
     #
     # 최종 점수를 이 UPDATE 안에서 계산한다. 파이썬에서 읽어 둔 값으로
@@ -1000,13 +1072,14 @@ def _finish(study: DailyStudy) -> None:
     # 값으로 계산하면 먼저 커밋된 답이 반드시 들어간다. 이 UPDATE 가 끝난
     # 뒤 오는 답은 finished_at 조건에 막힌다.
     #
-    # 보너스는 다 풀었을 때만이다. 판정도 같은 이유로 여기서 한다.
+    # 보너스를 줄지도 같은 이유로 여기서 정한다.
     closed = DailyStudy.objects.filter(
         pk=study.pk, finished_at__isnull=True
     ).update(
         score=Case(
             When(
                 answered__gte=F("total_questions"),
+                topic_ids=[],
                 then=F("score") + F("bonus"),
             ),
             default=F("score"),

@@ -13,6 +13,7 @@ from .views import (
     WeeklyBestView,
 )
 from .views_history import HistoryView, MistakesView
+from .views_topics import DailyTopicView, TopicPlacesView, TopicPlaceView
 
 app_name = "learning"
 
@@ -28,10 +29,14 @@ urlpatterns = [
         name="leaderboard-all-time",
     ),
     path("leaderboards/streak/", StreakView.as_view(), name="leaderboard-streak"),
-    # 일일공부. 하루 한 번이라 시작·답하기 둘뿐이고 끝내기가 없다 -
-    # 마지막 문제를 풀면 서버가 닫는다.
+    # 일일공부. 하루 한 번이고 끝내기가 따로 없다. 마지막 문제를 풀거나, 이어진 개념을
+    # 다 보면 서버가 닫는다.
     path("daily/", DailyStudyStartView.as_view(), name="daily-study"),
     path("daily/answer/", DailyStudyAnswerView.as_view(), name="daily-study-answer"),
+    path("daily/topic/", DailyTopicView.as_view(), name="daily-study-topic"),
+    # 개념 주제를 어디까지 봤는지. 주제의 글은 /api/concepts/ 가 준다.
+    path("topics/", TopicPlacesView.as_view(), name="topic-places"),
+    path("topics/<int:pk>/", TopicPlaceView.as_view(), name="topic-place"),
     # 복습. 점수가 없어 끝내기도 없다 - 목록을 다 풀면 끝난다.
     path("review/", ReviewStartView.as_view(), name="review"),
     path("review/answer/", ReviewAnswerView.as_view(), name="review-answer"),
