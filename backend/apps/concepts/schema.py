@@ -1,7 +1,7 @@
 """개념 글(content/<slug>.json)의 모양과 검사.
 
-글을 넣는 명령(load_topics)과 CI 테스트가 같이 쓴다. 앱은 여기서 정한 모양만 믿고 그림을
-그리므로, 장면이 없는 칸을 가리키는 것 같은 실수를 여기서 막는다.
+글을 넣는 명령(load_topics), 초안을 뽑는 명령(draft_topics), CI 테스트가 같이 쓴다. 앱은 여기서 정한
+모양만 믿고 그림을 그리므로, 장면이 없는 칸을 가리키는 것 같은 실수를 여기서 막는다.
 
 파일 하나가 주제 하나다.
 
@@ -9,9 +9,11 @@
     code      A01~C99. 배우는 순서를 정한다(order_of).
     area      Topic.Area 의 값
     title, summary
-    words     카드에 안 나오지만 단어 상세에서 이 주제로 이어 줄 단어. 없으면 빈 목록
+    words     어느 카드의 terms 에도 없지만 단어 상세에서 이 주제로 이어 줄 영어 낱말. 본문이 우리말로라도
+              설명한 것만 적는다. 없으면 빈 목록
     sources   사실을 확인한 자리. 화면에 안 나온다.
-    cards     3~5장. 저마다 title, summary, figure, body(문단 목록), ask, answer, checks, terms
+    cards     3~5장. 저마다 title, summary, figure, body(문단 목록), ask, answer, checks(3개),
+              terms(1~5개): [{term, note}]
 
 그림(figure)은 kind, alt, scenes 와 종류마다 다른 처음 모습을 갖는다. 장면은 caption 이 꼭
 있어야 하고 mark(강조할 것)를 더할 수 있다. k 번째 장면의 모습은 처음부터 k 번째까지를 차례로
@@ -22,19 +24,23 @@
 본문의 `코드` 표시는 카드의 title, summary, body, ask, answer, checks, note 에서만 그려진다.
 그 밖의 글(자막, 그림 안 글자, 주제의 제목과 소개)에 쓰면 ` 가 그대로 보인다.
 
-    exchange  actors: [이름]. 장면 send: [{from, to, label, lost}]. from·to·mark 는 이름이다.
-    boxes     groups: [{title, cells: [{id, label}]}], tiles: [{id, label, at}].
-              장면 move: {타일: 칸}, set: {칸이나 타일: 글자}, arrows: [[출발, 도착]].
+    exchange  actors(2~4): [이름]. 장면 send: [{from, to, label, lost}]. from·to·mark 는 이름이다.
+    boxes     groups(1~4): [{title, cells(1~12): [{id, label}]}], tiles(0~12): [{id, label, at}].
+              한 칸에는 타일이 하나만 놓인다. 장면 move: {타일: 칸}, set: {칸이나 타일: 글자}, arrows: [[출발, 도착]].
               at 이 null 이면 아직 안 보이는 타일이고, move 에 null 을 주면 사라진다.
-    graph     nodes: [{id, label, x, y}](0~100), edges: [{id, from, to, label}], directed.
+              묶음은 위에서 아래로 놓이고, 칸이 하나뿐인 묶음이 이어지면 옆으로 나란히 놓인다.
+    graph     nodes(2~16): [{id, label, x, y}]. x 와 y 는 0~100, y 는 아래로 갈수록 크다.
+              edges: [{id, from, to, label}], directed.
               장면 set: {id: 글자}, show·hide: [id]. 처음에는 모두 보인다. 나중에 나올 것은
               첫 장면에서 hide 한다. 점을 숨기면 그 점에 닿은 선도 같이 안 보인다.
-    table     columns, rows. 장면 set: {"r0c1": 글자}, rows_shown(보이는 행 수).
+    table     columns(2~4), rows(1~8). 장면 set: {"r0c1": 글자}, rows_shown(보이는 행 수).
               mark 는 칸 "r0c1", 행 "r0", 열 "c1".
-    timeline  lanes: [이름], length, bars: [{id, lane, from, to, label}].
+    timeline  lanes(1~5): [이름], length(1~100), bars(1~20): [{id, lane, from, to, label}]. 같은 줄의 막대는
+              겹치지 않는다.
               장면 now(여기까지 그린다). mark 는 막대 id.
-    code      name, lines. 장면 mark: [줄 번호(1부터)], side: [{label, value}].
+    code      name, lines. 장면 mark: [줄 번호(1부터)], side(0~5): [{label, value}].
 """
+# 위 설명은 prompts/topic.py 가 초안을 쓰는 모델에 그대로 보낸다. 고치면 만들어지는 글도 달라진다.
 
 from __future__ import annotations
 
@@ -66,6 +72,8 @@ LIMITS = {
     "code_line": 60,
 }
 CODE_LINES = 16
+# 시간 막대 그림의 폭에 들어가는 한글 글자 수. 360dp 폰에서 그림 폭 276dp 를 글자 폭 12dp 로 나눈 값이다.
+BAR_ROOM = 23
 
 # 번호 앞글자가 맡는 분야. 배우는 순서를 앞글자 셋에서 번갈아 가져온다.
 AREAS = {
@@ -188,6 +196,8 @@ class _Check:
             return low
         if not low <= value <= high:
             self.say(where, f"가 {value}({low}~{high} 여야 함)")
+            # 아주 큰 정수를 그대로 돌려주면 뒤의 계산에서 OverflowError 가 난다.
+            return low if value < low else high
         return value
 
     def one_of(self, where: str, value: Any, known: set) -> bool:
@@ -318,10 +328,18 @@ def _exchange(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
 def _boxes(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
     groups = check.items(f"{where} groups", figure.get("groups"), 1, 4)
     cells: list[dict] = []
+    # 칸이 몇 번째 줄에 놓이나. 칸이 하나뿐인 묶음이 이어지면 앱이 한 줄에 나란히 놓는다.
+    line_of: dict[Any, int] = {}
+    line, before = -1, 0
     for group in _rows(check, f"{where} groups", groups, {"title", "cells"}):
         check.text(f"{where} groups title", group.get("title"))
         found = check.items(f"{where} cells", group.get("cells"), 1, 12)
-        cells += _rows(check, f"{where} cells", found, {"id", "label"})
+        rows = _rows(check, f"{where} cells", found, {"id", "label"})
+        if not before == len(rows) == 1:
+            line += 1
+        before = len(rows)
+        line_of |= {str(row.get("id")): line for row in rows}
+        cells += rows
     tiles = _rows(
         check, f"{where} tiles", check.items(f"{where} tiles", figure.get("tiles"), 0, 12),
         {"id", "label", "at"},
@@ -359,8 +377,14 @@ def _boxes(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
         crowded(at)
         _set(check, at, scene, cell_ids | tile_ids)
         for arrow in check.items(f"{at} arrows", scene.get("arrows", [])):
-            for end in check.items(f"{at} arrows", arrow, 2, 2):
-                check.one_of(f"{at} arrows", end, visible)
+            ends = check.items(f"{at} arrows", arrow, 2, 2)
+            known = [end for end in ends if check.one_of(f"{at} arrows", end, visible)]
+            if len(known) == 2:
+                first, last = (line_of[at_now.get(end) or end] for end in known)
+                if (at_now.get(known[0]) or known[0]) == (at_now.get(known[1]) or known[1]):
+                    check.say(f"{at} arrows", f"{arrow} 의 두 끝이 같은 자리")
+                elif abs(first - last) > 1:
+                    check.say(f"{at} arrows", f"{arrow} 가 사이에 있는 묶음 위를 지나감")
 
     return visible, look
 
@@ -378,11 +402,23 @@ def _graph(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
     edge_ids = check.ids(f"{where} edges", edges)
     for name in sorted(node_ids & edge_ids):
         check.say(where, f"의 점과 선이 id {name} 를 같이 씀")
+    spots: list[tuple[list[float], Any]] = []
     for node in nodes:
         check.text(f"{where} 점 {node.get('id')} label", node.get("label"))
-        check.number(f"{where} 점 {node.get('id')} x", node.get("x"), 0, 100)
-        check.number(f"{where} 점 {node.get('id')} y", node.get("y"), 0, 100)
+        spot = [
+            check.number(f"{where} 점 {node.get('id')} {axis}", node.get(axis), 0, 100)
+            for axis in ("x", "y")
+        ]
+        # 앱(GraphFigure.kt)은 세로로 거의 안 떨어졌거나, 조금 떨어졌어도 가로 차이가 더 크면 같은 줄에
+        # 놓는다. 같은 줄에서 가로로 15(360dp 폰에서 40dp 쯤)보다 가까우면 두 점이 겹친다.
+        for (x, y), other in spots:
+            across, down = abs(spot[0] - x), abs(spot[1] - y)
+            if across < 15 and (down < 1 or down < 10 and down <= across):
+                check.say(f"{where} 점 {node.get('id')}", f"가 점 {other} 와 너무 가까움")
+        spots.append((spot, node.get("id")))
     for edge in edges:
+        if edge.get("from") == edge.get("to"):
+            check.say(f"{where} 선 {edge.get('id')}", "의 from 과 to 가 같음")
         check.one_of(f"{where} 선 {edge.get('id')} from", edge.get("from"), node_ids)
         check.one_of(f"{where} 선 {edge.get('id')} to", edge.get("to"), node_ids)
         if "label" in edge:
@@ -423,9 +459,24 @@ def _table(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
     return marks, look
 
 
+def _wide(label: str) -> float:
+    """두 줄로 접었을 때 긴 줄의 폭을 한글 몇 글자인지로 어림한다. 띄어쓰기에서만 접힌다."""
+    words = [
+        sum(1 if "가" <= c <= "힣" else 0.75 if c.isupper() else 0.6 for c in word)
+        for word in label.split() or [""]
+    ]
+
+    def line(part: list[float]) -> float:
+        return sum(part) + 0.3 * (len(part) - 1)
+
+    return min(max(line(words[:i]), line(words[i:])) for i in range(1, len(words) + 1))
+
+
 def _timeline(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
     lanes = check.items(f"{where} lanes", figure.get("lanes"), 1, 5)
     names = {check.text(f"{where} lanes {i + 1}번째", name) for i, name in enumerate(lanes)}
+    if len(names) != len(lanes):
+        check.say(f"{where} lanes", "에 같은 이름이 있음")
     length = check.number(f"{where} length", figure.get("length"), 1, 100)
     bars = _rows(
         check, f"{where} bars", check.items(f"{where} bars", figure.get("bars"), 1, 20),
@@ -435,11 +486,14 @@ def _timeline(check: _Check, where: str, figure: dict) -> tuple[set, _Scene]:
     taken: dict[Any, list[tuple[float, float, str]]] = {}
     for bar in bars:
         here = f"{where} 막대 {bar.get('id')}"
-        check.text(f"{here} label", bar.get("label"))
+        label = check.text(f"{here} label", bar.get("label"))
         start = check.number(f"{here} from", bar.get("from"), 0, length)
         end = check.number(f"{here} to", bar.get("to"), 0, length)
         if start >= end:
             check.say(here, f"의 from 이 to 보다 앞이 아님({start}, {end})")
+        # 0.5 는 막대 양옆의 여백(6dp)이다.
+        elif (_wide(label) + 0.5) * length > (end - start) * BAR_ROOM:
+            check.say(here, "가 글자보다 짧음. 막대를 늘리거나 글자를 줄임")
         if check.one_of(f"{here} lane", bar.get("lane"), names):
             for s, e, other in taken.setdefault(bar["lane"], []):
                 if start < e and s < end:
