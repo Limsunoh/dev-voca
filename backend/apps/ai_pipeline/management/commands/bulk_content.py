@@ -50,6 +50,13 @@ _USAGE_FIELDS = (
 )
 
 
+def at_least_one(value: str) -> int:
+    """0 은 "제한 없음" 으로, 음수는 "뒤에서 몇 개 빼고" 로 읽혀 거의 다 보내게 된다."""
+    if int(value) < 1:
+        raise ValueError
+    return int(value)
+
+
 class Command(BaseCommand):
     help = "Message Batches 로 학습 콘텐츠를 대량 생성하고 두 번 검수합니다(작업 폴더에 저장)."
 
@@ -62,7 +69,7 @@ class Command(BaseCommand):
             # 기본값을 글자로 두면 argparse 가 type 으로 바꾸며 잘못된 값을 안내로 막는다.
             "--budget", type=float, default=os.getenv("BULK_BUDGET_USD", "95")
         )
-        parser.add_argument("--max-requests", type=int, default=None)
+        parser.add_argument("--max-requests", type=at_least_one, default=None)
         parser.add_argument("--per-topic", type=int, default=50, help="brainstorm 주제당 후보 수")
         parser.add_argument("--round", type=int, default=1, help="brainstorm 라운드(2부터 앞 후보를 뺀다)")
         parser.add_argument("--wait", action="store_true", help="collect: 모든 batch 가 끝날 때까지 기다린다")
@@ -73,13 +80,13 @@ class Command(BaseCommand):
 
     # 테스트가 가짜 클라이언트로 바꿔 끼운다. 실제 클라이언트로 테스트를 짜면
     # 그 자리에서 과금된다(client.py 머리 주석과 같은 이유).
-    def get_client(self):
+    def get_client(self, **options):
         key = os.getenv("ANTHROPIC_API_KEY", "")
         if not key:
             raise CommandError("ANTHROPIC_API_KEY 환경변수가 필요합니다. .env 를 확인하세요.")
         import anthropic
 
-        return anthropic.Anthropic(api_key=key)
+        return anthropic.Anthropic(api_key=key, **options)
 
     def handle(self, *args, **options) -> None:
         if not options["dir"]:
@@ -123,30 +130,54 @@ class Command(BaseCommand):
             self.stdout.write("보낼 것이 없습니다.")
             return
 
-        spent = self.ws.spent()
-        waiting = self.ws.inflight_estimate()
         # 후보 뽑기는 주제 하나에 후보 per_topic 개라, 항목을 후보 수로 센다.
         # 주제 수로 세면 --per-topic 을 늘렸을 때 예상이 그만큼 낮게 나온다.
         per_topic = options["per_topic"] if stage == "brainstorm" else None
         sizes = [per_topic or len(r.keys) for r in requests]
+        batch_id, estimate = self._send(
+            kind, stage, requests, sizes, options["budget"], effort=effort, per_topic=per_topic
+        )
+        items = sum(len(r.keys) for r in requests)
+        rough = avg is None or effort
+        guess = f", 예상 {estimate:.2f}달러" + (" (평균을 몰라 최악값으로 셈)" if rough else "")
+        self.stdout.write(
+            f"보냄: {kind}/{stage} 요청 {len(requests)}개, 항목 {items}개{guess}. batch {batch_id}"
+        )
+
+    def _send(
+        self, kind: str, stage: str, requests: list[bulk.Request], sizes: list[int], budget: float,
+        effort: str | None = None, per_topic: int | None = None,
+    ) -> tuple[str, float]:
+        """비용 상한 안이면 보내고 기록한다. (batch 번호, 예상 비용)을 돌려준다."""
+        import anthropic
+
+        spent = self.ws.spent()
+        waiting = self.ws.inflight_estimate()
         estimate = self.ws.estimate(kind, stage, sizes, effort)
-        budget = options["budget"]
         if spent + waiting + estimate > budget:
             raise CommandError(
                 f"비용 상한 {budget:.2f}달러를 넘습니다: 쓴 돈 {spent:.2f} + 기다리는 batch "
                 f"{waiting:.2f} + 이번 예상 {estimate:.2f}. --max-requests 로 줄이세요."
             )
-
-        batch = self.get_client().messages.batches.create(
-            requests=[{"custom_id": r.custom_id, "params": r.params} for r in requests]
-        )
+        # 서버가 묶음을 받은 뒤 응답만 끊기면 SDK 의 재시도가 같은 묶음을 또 만든다. 앞의 것은
+        # 번호를 몰라 결과도 못 받고 상한에도 안 잡히므로 재시도를 끈다.
+        client = self.get_client(max_retries=0)
+        try:
+            batch = client.messages.batches.create(
+                requests=[{"custom_id": r.custom_id, "params": r.params} for r in requests]
+            )
+        except anthropic.APIError as exc:
+            status = getattr(exc, "status_code", None)  # 연결이 끊긴 것에는 없다
+            if status in (429, 529):
+                raise CommandError(f"서버가 바빠 받지 않았습니다({status}). 잠시 뒤 다시 보내세요.") from exc
+            if status and status < 500:
+                raise
+            raise CommandError(
+                f"보냈는지 알 수 없습니다({type(exc).__name__}). Claude Console 의 Batches 에 새 묶음이 "
+                "없는지 확인한 뒤 다시 보내세요."
+            ) from exc
         self.ws.add_batch(batch.id, kind, stage, requests, effort=effort, per_topic=per_topic)
-        items = sum(len(r.keys) for r in requests)
-        rough = avg is None or effort
-        guess = f", 예상 {estimate:.2f}달러" + (" (평균을 몰라 최악값으로 셈)" if rough else "")
-        self.stdout.write(
-            f"보냄: {kind}/{stage} 요청 {len(requests)}개, 항목 {items}개{guess}. batch {batch.id}"
-        )
+        return batch.id, estimate
 
     # ----------------------------------------------------------------- collect
 
@@ -246,13 +277,7 @@ class Command(BaseCommand):
 
         # 실패한 요청의 항목은 handled 에 안 들어가므로 다음 submit 때 다시 나간다.
         # 후보 뽑기는 항목이 아니라 주제 단위라, 응답을 받은 주제를 따로 적는다.
-        batches = self.ws.batches()
-        for b in batches:
-            if b["id"] == record["id"]:
-                b["collected"] = True
-                if stage == "brainstorm":
-                    b["done"] = done_topics
-        self.ws.save_batches(batches)
+        self.ws.mark_collected(record["id"], **({"done": done_topics} if stage == "brainstorm" else {}))
         summary = ", ".join(f"{k} {v}" for k, v in tally.items() if v)
         self.stdout.write(f"반영: {kind}/{stage} {record['id']} - {summary or '없음'}")
 

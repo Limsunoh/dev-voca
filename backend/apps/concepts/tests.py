@@ -184,6 +184,8 @@ class SchemaTest(SimpleTestCase):
             ("boxes", ("figure", "scenes", 0, "arrows"), [["a", "b"]], "arrows 가 없는 것을"),
             ("boxes", ("figure", "scenes", 2, "mark"), ["a"], "mark 가 없는 것을"),
             ("graph", ("figure", "edges", 0, "to"), "없음", "to 가 없는 것을"),
+            ("graph", ("figure", "edges", 0, "to"), "n1", "from 과 to 가 같음"),
+            ("graph", ("figure", "nodes", 1), {"id": "n2", "label": "2", "x": 36, "y": 9}, "너무 가까움"),
             ("graph", ("figure", "edges", 0, "from"), "없음", "from 가 없는 것을"),
             ("graph", ("figure", "edges", 0, "label"), "", "label 가 비었거나"),
             ("graph", ("figure", "edges", 0, "id"), "n1", "id n1 를 같이 씀"),
@@ -202,6 +204,9 @@ class SchemaTest(SimpleTestCase):
             ("timeline", ("figure", "bars", 1, "from"), 3, "겹침"),
             ("timeline", ("figure", "bars", 0, "to"), 0, "앞이 아님"),
             ("timeline", ("figure", "bars", 0, "label"), "", "label 가 비었거나"),
+            ("timeline", ("figure", "bars", 0, "label"), "가나다라마바사아자차", "글자보다 짧음"),
+            ("timeline", ("figure", "bars", 0, "label"), "새 값을 메모리에 있는 로그에 먼저 적고 답하기", "글자보다 짧음"),
+            ("timeline", ("figure", "lanes"), ["CPU", "CPU"], "같은 이름"),
             ("timeline", ("figure", "bars", 0, "lane"), "GPU", "lane 가 없는 것을"),
             ("timeline", (*scene, "now"), 11, "0~10 여야"),
             ("code", ("figure", "lines", 0), "x" * 61, "60자를 넘음"),
@@ -249,6 +254,37 @@ class SchemaTest(SimpleTestCase):
         blank = card("table")
         blank["figure"]["scenes"][2]["set"] = {"r1c1": ""}
         self.assertEqual(schema.problems(topic(cards=[emptied, code, blank])), [])
+        near = card("graph")
+        near["figure"]["nodes"][1] |= {"x": 35, "y": 9}
+        # 세로로 촘촘히 쌓은 점은 앱이 줄마다 벌려 그린다.
+        near["figure"]["nodes"][0] |= {"x": 35, "y": 0}
+        bars = card("timeline")
+        # 막대 글자는 띄어쓰기에서 두 줄로 접힌다.
+        bars["figure"]["bars"][0]["label"] = "디스크에서 페이지를 읽기"
+        self.assertEqual(schema.problems(topic(cards=[near, bars, bars])), [])
+
+    def test_arrow_must_not_cross_a_group(self):
+        """화살표는 이웃한 묶음까지만. 칸이 하나뿐인 묶음끼리는 앱이 한 줄에 놓으므로 건너뛰어도 된다."""
+        def arrow(groups: list[int], ends: list[str]) -> list[str]:
+            data = card("boxes")
+            data["figure"]["groups"] = [
+                {"title": "묶음", "cells": [{"id": f"g{g}c{c}", "label": ""} for c in range(size)]}
+                for g, size in enumerate(groups)
+            ]
+            data["figure"]["tiles"] = [{"id": "t", "label": "T", "at": "g0c0"}]
+            data["figure"]["scenes"] = [
+                {"caption": "하나"}, {"caption": "둘", "move": {"t": "g1c0"}}, {"caption": "셋", "arrows": [ends]},
+            ]
+            return schema.problems(topic(cards=[card(), card(), data]))
+
+        self.assertEqual(arrow([2, 2, 2], ["g0c0", "g1c1"]), [])
+        self.assertIn("사이에 있는 묶음 위를", arrow([2, 2, 2], ["g0c0", "g2c0"])[0])
+        # 타일은 지금 놓인 칸(둘째 묶음)에서 잰다.
+        self.assertEqual(arrow([2, 2, 2], ["t", "g2c0"]), [])
+        self.assertIn("두 끝이 같은 자리", arrow([2, 2, 2], ["t", "g1c0"])[0])
+        self.assertEqual(arrow([1, 1, 1], ["g0c0", "g2c0"]), [])
+        self.assertEqual(arrow([1, 1, 1, 2], ["g0c0", "g3c0"]), [])
+        self.assertIn("사이에 있는 묶음 위를", arrow([1, 2, 1], ["g0c0", "g2c0"])[0])
 
     def test_two_tiles_in_one_cell(self):
         """앞 장면까지 옮긴 결과로 본다. 장면 하나만 보면 안 보이는 실수다."""
@@ -261,8 +297,8 @@ class SchemaTest(SimpleTestCase):
         for value in (None, [], "글", 3, {}, {"cards": "x"}):
             with self.subTest(value=value):
                 self.assertTrue(schema.problems(value))
-        good = topic(cards=[card(k) for k in ("exchange", "boxes", "graph")])
-        for junk in (None, 5, "x", [], {}, [None], [[]], {"x": None}):
+        good = topic(cards=[card(k) for k in FIGURES])
+        for junk in (None, 5, 0, "x", [], {}, [None], [[]], {"x": None}):
             for path in self._paths(good):
                 broken = copy.deepcopy(good)
                 here = broken
@@ -277,6 +313,38 @@ class SchemaTest(SimpleTestCase):
             yield (*so_far, key)
             if isinstance(inner, (dict, list)):
                 yield from self._paths(inner, (*so_far, key))
+
+    def test_huge_number_does_not_crash(self):
+        for kind, path in (
+            ("timeline", ("length",)), ("timeline", ("bars", 0, "to")), ("graph", ("nodes", 0, "x")),
+        ):
+            for value in (10**400, -(10**400)):
+                with self.subTest(kind=kind, path=path):
+                    bad = card(kind)
+                    here = bad["figure"]
+                    for step in path[:-1]:
+                        here = here[step]
+                    here[path[-1]] = value
+                    self.assert_found("여야 함", topic(cards=[card(), card(), bad]))
+
+    def test_bar_must_hold_its_label(self):
+        """앱은 글자를 띄어쓰기에서 두 줄까지 접고, 그래도 안 들어가면 줄인다."""
+        def fits(label: str, size: float) -> bool:
+            data = card("timeline")
+            data["figure"] |= {
+                "lanes": ["CPU"], "length": 100,
+                "bars": [{"id": "b", "lane": "CPU", "from": 0, "to": size, "label": label}],
+                "scenes": [{"caption": "하나"}, {"caption": "둘"}, {"caption": "셋"}],
+            }
+            return schema.problems(topic(cards=[card(), card(), data])) == []
+
+        for label, size in (
+            ("쓰기", 11), ("P1", 8.1), ("SYN", 12), ("SYN ACK", 12), ("COMMIT", 22),
+            ("가가가가가 가가가가가 가가가가가", 47), ("디스크에서 페이지를 읽기", 30),
+        ):
+            with self.subTest(label=label):
+                self.assertTrue(fits(label, size))
+                self.assertFalse(fits(label, size * 0.94))
 
     def test_order(self):
         codes = ["A01", "A02", "A03", "B01", "B02", "B03", "C01", "C02", "C03", "A04"]

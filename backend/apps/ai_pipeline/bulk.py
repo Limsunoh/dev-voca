@@ -403,10 +403,10 @@ def _read_json(path: Path, default):
         raise RuntimeError(f"{path} 가 깨졌습니다: {exc}") from exc
 
 
-def _write_json(path: Path, data) -> None:
+def _write_json(path: Path, data, indent: int = 1) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=indent), encoding="utf-8")
     # Windows 에서는 다른 프로세스(백신, 다른 명령이 읽는 중)가 잠깐 잡고 있으면
     # 바꿔치기가 PermissionError 로 실패한다. 1라운드 collect 가 이걸로 한 번 죽었다.
     for attempt in range(5):
@@ -488,6 +488,14 @@ class Workspace:
             # 후보 뽑기의 항목 수(주제당 후보 수). 비용 평균을 후보 하나 단위로 낸다.
             record["per_topic"] = per_topic
         batches.append(record)
+        self.save_batches(batches)
+
+    def mark_collected(self, batch_id: str, **more) -> None:
+        """결과를 다 반영했다고 적는다. more 는 그 batch 의 기록에 더할 칸이다."""
+        batches = self.batches()
+        for batch in batches:
+            if batch["id"] == batch_id:
+                batch.update(more, collected=True)
         self.save_batches(batches)
 
     def inflight_keys(self, kind: str, stage: str) -> set[str]:
@@ -740,16 +748,26 @@ class ResultError(RuntimeError):
     """응답 하나를 못 읽었다. 그 요청의 항목은 다음 submit 때 다시 나간다."""
 
 
-def parse_message(message: Any) -> dict:
-    """batch 결과의 message 에서 JSON 을 꺼낸다."""
+def parse_message(message: Any, loose: bool = False) -> dict:
+    """batch 결과의 message 에서 JSON 을 꺼낸다.
+
+    loose 는 structured outputs 를 안 건 요청의 답이다. ``` 나 한 줄 인사가 앞뒤에 붙을 수 있어
+    가장 바깥 중괄호 사이만 읽는다.
+    """
     if message.stop_reason == "refusal":
         raise ResultError("거부됨")
     if message.stop_reason == "max_tokens":
         raise ResultError("max_tokens 에서 잘림")
     text = next((b.text for b in message.content if b.type == "text"), "")
+    if loose:
+        text = text[text.find("{") : text.rfind("}") + 1]
     try:
         payload = json.loads(text)
-    except json.JSONDecodeError as exc:
+        # 반쪽짜리 이모지(\ud83d)는 읽히기는 해도 파일에 못 쓴다.
+        json.dumps(payload, ensure_ascii=False).encode()
+    except (ValueError, RecursionError) as exc:
+        # 자릿수가 너무 많은 수와 너무 깊은 중첩도 여기로 온다. 놓치면 collect 가 그 batch 에서
+        # 매번 죽어 같이 보낸 나머지까지 못 받는다.
         raise ResultError(f"JSON 이 아님: {exc}") from exc
     if not isinstance(payload, dict):
         # [] 나 null 이면 뒤의 .get 에서 AttributeError 가 나 collect 가 그 batch
