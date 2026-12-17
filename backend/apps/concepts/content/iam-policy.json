@@ -1,0 +1,608 @@
+{
+  "slug": "iam-policy",
+  "code": "C22",
+  "area": "cloud",
+  "title": "IAM 정책 읽기",
+  "summary": "누가 무엇을 어디에 해도 되는지 적은 문서를 읽는 법",
+  "words": [
+    "role",
+    "ARN",
+    "wildcard",
+    "permission"
+  ],
+  "sources": [
+    "AWS IAM 사용 설명서: IAM JSON policy element reference (Version, Statement, Effect, Principal, Action, Resource)",
+    "AWS IAM 사용 설명서: Policy evaluation logic, Cross-account policy evaluation logic",
+    "AWS IAM 사용 설명서: Identity-based policies and resource-based policies",
+    "AWS IAM 사용 설명서: Refining permissions in AWS using last accessed information",
+    "AWS IAM Access Analyzer 문서: IAM Access Analyzer policy generation",
+    "AWS 일반 참조: Amazon Resource Names (ARNs)",
+    "Service Authorization Reference: Actions, resources, and condition keys for Amazon S3",
+    "Amazon S3 사용 설명서: Blocking public access to your Amazon S3 storage",
+    "AWS Organizations 사용 설명서: Service control policies (SCPs)"
+  ],
+  "cards": [
+    {
+      "title": "IAM 정책은 어떻게 읽나요?",
+      "summary": "Effect, Action, Resource 세 칸으로 무엇을 어디에 해도 되는지 적습니다. 정책을 붙인 쪽이 그 권한의 주인입니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "S3 버킷 photo-app 의 uploads 아래 파일을 읽고 올리도록 허락하는 13줄짜리 정책. Version, Statement, Effect, Action, Resource 를 차례로 짚으며 옆에 허락, 파일 읽기와 올리기, uploads 아래 파일을 정리한다. 마지막에 누구에게 주는 권한인지는 적혀 있지 않고 정책을 붙인 쪽이 주인이라는 것을 더한다.",
+        "name": "upload-policy.json",
+        "lines": [
+          "{",
+          "  \"Version\": \"2012-10-17\",",
+          "  \"Statement\": [",
+          "    {",
+          "      \"Effect\": \"Allow\",",
+          "      \"Action\": [",
+          "        \"s3:GetObject\",",
+          "        \"s3:PutObject\"",
+          "      ],",
+          "      \"Resource\": \"arn:aws:s3:::photo-app/uploads/*\"",
+          "    }",
+          "  ]",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "Version 은 정책 문법의 날짜입니다. 새 정책에는 2012년 10월 17일을 적습니다.",
+            "mark": [
+              2
+            ]
+          },
+          {
+            "caption": "Statement 는 규칙의 목록입니다. 여기에는 규칙이 하나 있습니다.",
+            "mark": [
+              3
+            ]
+          },
+          {
+            "caption": "Effect 에는 허락이면 Allow, 거부면 Deny 를 적습니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "효과",
+                "value": "허락"
+              }
+            ]
+          },
+          {
+            "caption": "Action 은 할 수 있는 동작입니다. 파일 읽기와 올리기, 둘입니다.",
+            "mark": [
+              6,
+              7,
+              8,
+              9
+            ],
+            "side": [
+              {
+                "label": "효과",
+                "value": "허락"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기, 올리기"
+              }
+            ]
+          },
+          {
+            "caption": "Resource 는 대상입니다. photo-app 버킷의 uploads 아래 파일입니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "효과",
+                "value": "허락"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기, 올리기"
+              },
+              {
+                "label": "어디에",
+                "value": "uploads/ 아래 파일"
+              }
+            ]
+          },
+          {
+            "caption": "누구에게 주는지는 적혀 있지 않습니다. 이 정책을 붙인 사용자나 역할입니다.",
+            "side": [
+              {
+                "label": "효과",
+                "value": "허락"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기, 올리기"
+              },
+              {
+                "label": "어디에",
+                "value": "uploads/ 아래 파일"
+              },
+              {
+                "label": "누가",
+                "value": "정책을 붙인 쪽"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "IAM(Identity and Access Management)은 AWS에서 누가 무엇을 할 수 있는지 정하는 서비스입니다. 할 수 있는 일을 권한(permission)이라 하고, 권한을 JSON으로 적은 문서를 정책이라고 부릅니다. 정책은 사용자나 역할(role)에 붙입니다. 역할은 서버나 Lambda 함수 같은 프로그램이 빌려 쓰는 신분입니다.",
+        "`Statement` 안의 규칙 하나는 세 칸으로 읽습니다. `Effect` 는 허락인지 거부인지, `Action` 은 어떤 동작인지, `Resource` 는 어느 자원인지를 적는 칸입니다. 동작 이름은 `서비스:동작` 꼴이라서, `s3:GetObject` 는 S3에서 파일을 읽는 일이고 `s3:PutObject` 는 파일을 올리는 일입니다.",
+        "자원은 ARN(Amazon Resource Name)이라는 AWS 전용 주소로 적습니다. S3 버킷의 ARN에는 지역과 계정 번호 칸이 비어 있어서 `:::` 처럼 콜론이 셋 이어집니다. 끝의 `*` 는 아무 글자나 와도 된다는 표시로, 와일드카드라고 합니다. 그래서 그림의 정책은 photo-app 버킷의 uploads/ 아래 모든 파일에 해당합니다."
+      ],
+      "ask": "IAM 정책의 규칙 하나를 어떻게 읽는지 설명해 주세요.",
+      "answer": "규칙은 Effect, Action, Resource 세 칸으로 읽습니다. Effect 는 허락인지 거부인지, Action 은 s3:GetObject 처럼 서비스와 동작을 붙인 이름, Resource 는 ARN 으로 적은 대상입니다. 누구에게 주는 권한인지는 보통 적지 않고, 이 정책을 붙인 사용자나 역할이 그 주인이 됩니다.",
+      "checks": [
+        "Effect, Action, Resource 세 칸을 말했다",
+        "Action 은 서비스:동작 꼴이다",
+        "정책을 붙인 사용자나 역할이 권한의 주인이다"
+      ],
+      "terms": [
+        {
+          "term": "IAM",
+          "note": "AWS에서 누가 무엇을 할지 정하는 서비스"
+        },
+        {
+          "term": "policy",
+          "note": "권한을 적은 문서"
+        },
+        {
+          "term": "statement",
+          "note": "정책 안의 규칙 한 덩어리"
+        },
+        {
+          "term": "action",
+          "note": "허락하거나 막을 동작"
+        },
+        {
+          "term": "resource",
+          "note": "동작의 대상이 되는 자원"
+        }
+      ]
+    },
+    {
+      "title": "자원 쪽에 붙이는 정책은 무엇이 다른가요?",
+      "summary": "S3 버킷처럼 자원에 붙이는 정책은 Principal 칸에 허락할 상대를 직접 적습니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "photo-app 버킷에 붙이는 13줄짜리 버킷 정책. Principal 칸에 계정 111122223333 의 web 역할을 적고, 파일 읽기를 버킷의 모든 파일에 허락한다. 마지막에 Principal 을 별표로 바꾸면 누구나 읽게 된다는 것을 보인다.",
+        "name": "bucket-policy.json",
+        "lines": [
+          "{",
+          "  \"Version\": \"2012-10-17\",",
+          "  \"Statement\": [",
+          "    {",
+          "      \"Effect\": \"Allow\",",
+          "      \"Principal\": {",
+          "        \"AWS\": \"arn:aws:iam::111122223333:role/web\"",
+          "      },",
+          "      \"Action\": \"s3:GetObject\",",
+          "      \"Resource\": \"arn:aws:s3:::photo-app/*\"",
+          "    }",
+          "  ]",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "이 정책은 사용자나 역할에 붙이지 않고 photo-app 버킷에 붙입니다.",
+            "side": [
+              {
+                "label": "붙인 곳",
+                "value": "photo-app 버킷"
+              }
+            ]
+          },
+          {
+            "caption": "Principal 에 상대를 적습니다. 어느 계정의 web 역할인지 적었습니다.",
+            "mark": [
+              6,
+              7,
+              8
+            ],
+            "side": [
+              {
+                "label": "붙인 곳",
+                "value": "photo-app 버킷"
+              },
+              {
+                "label": "누가",
+                "value": "web 역할"
+              }
+            ]
+          },
+          {
+            "caption": "허락하는 동작은 파일 읽기 하나입니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "붙인 곳",
+                "value": "photo-app 버킷"
+              },
+              {
+                "label": "누가",
+                "value": "web 역할"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기"
+              }
+            ]
+          },
+          {
+            "caption": "대상은 photo-app 버킷의 모든 파일입니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "붙인 곳",
+                "value": "photo-app 버킷"
+              },
+              {
+                "label": "누가",
+                "value": "web 역할"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기"
+              },
+              {
+                "label": "어디에",
+                "value": "버킷의 모든 파일"
+              }
+            ]
+          },
+          {
+            "caption": "Principal 을 별표로 바꾸면 누구나 이 버킷의 파일을 읽게 됩니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "붙인 곳",
+                "value": "photo-app 버킷"
+              },
+              {
+                "label": "누가",
+                "value": "* (누구나)"
+              },
+              {
+                "label": "무엇을",
+                "value": "파일 읽기"
+              },
+              {
+                "label": "어디에",
+                "value": "버킷의 모든 파일"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "앞 카드처럼 사용자나 역할에 붙이는 정책을 자격 증명 기반 정책(identity-based policy)이라고 합니다. S3 버킷 같은 자원 쪽에 붙이는 정책도 있는데, 이것은 리소스 기반 정책(resource-based policy)입니다. S3 버킷에 붙인 것은 버킷 정책이라고 부릅니다. 자원에 붙이면 누구에게 허락하는지 알 수 없으니 `Principal` 칸에 상대를 적습니다.",
+        "`Principal` 에는 보통 ARN을 씁니다. `arn:aws:iam::111122223333:role/web` 은 계정 111122223333의 web 역할입니다. 버킷을 다른 계정에 열어 줄 때 버킷 정책을 많이 씁니다. 이때는 버킷 정책과, 상대 계정에서 그 역할에 붙인 정책이 모두 허락해야 통과합니다. 같은 계정 안이라면 보통 둘 중 하나만 허락해도 됩니다.",
+        "`\"Principal\": \"*\"` 는 누구나라는 뜻이고, 로그인하지 않은 사람까지 들어갑니다. 버킷 정책에서 이것을 `s3:GetObject` 와 함께 쓰면 파일이 인터넷에 공개됩니다. 새로 만든 버킷은 기본 설정에서 퍼블릭 액세스 차단이 켜져 있어 이런 정책을 막아 줍니다. 이 설정을 끄려 한다면 정말 공개할 파일인지 먼저 확인합니다."
+      ],
+      "ask": "자격 증명 기반 정책과 리소스 기반 정책의 차이를 설명해 주세요.",
+      "answer": "자격 증명 기반 정책은 사용자나 역할에 붙여서, 붙인 대상이 무엇을 할 수 있는지 정합니다. 리소스 기반 정책은 S3 버킷 같은 자원에 붙이고, Principal 칸에 누구에게 허락하는지 적습니다. 다른 계정에 자원을 열어 줄 때는 양쪽 정책이 모두 허락해야 합니다. Principal 을 별표로 적으면 누구나라는 뜻이라 조심해야 합니다.",
+      "checks": [
+        "붙이는 곳이 사용자·역할인지 자원인지 구분했다",
+        "리소스 기반 정책에는 Principal 칸이 있다",
+        "Principal 이 * 이면 누구나라는 뜻이다"
+      ],
+      "terms": [
+        {
+          "term": "principal",
+          "note": "권한을 받는 대상"
+        },
+        {
+          "term": "identity-based policy",
+          "note": "사용자나 역할에 붙이는 정책"
+        },
+        {
+          "term": "resource-based policy",
+          "note": "자원에 붙이는 정책"
+        },
+        {
+          "term": "bucket policy",
+          "note": "S3 버킷에 붙이는 정책"
+        }
+      ]
+    },
+    {
+      "title": "허락과 거부가 함께 맞으면 어떻게 되나요?",
+      "summary": "거부가 이깁니다. 맞는 규칙이 하나도 없을 때도 거부됩니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "S3 를 모두 허락하는 규칙과 파일 지우기를 거부하는 규칙이 든 12줄짜리 정책. 사진 읽기는 허락 규칙만 맞아 허락된다. 사진 지우기는 허락과 거부가 모두 맞아 거부된다. EC2 서버 켜기는 맞는 규칙이 없어 거부된다.",
+        "name": "dev-policy.json",
+        "lines": [
+          "{",
+          "  \"Version\": \"2012-10-17\",",
+          "  \"Statement\": [{",
+          "    \"Effect\": \"Allow\",",
+          "    \"Action\": \"s3:*\",",
+          "    \"Resource\": \"arn:aws:s3:::photo-app/*\"",
+          "  }, {",
+          "    \"Effect\": \"Deny\",",
+          "    \"Action\": \"s3:DeleteObject\",",
+          "    \"Resource\": \"arn:aws:s3:::photo-app/*\"",
+          "  }]",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "사진을 읽는 요청이 옵니다. S3 의 모든 동작을 허락한 규칙에 맞습니다.",
+            "mark": [
+              4,
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:GetObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              }
+            ]
+          },
+          {
+            "caption": "거부 규칙은 지우기에만 걸려 있어서 맞지 않습니다.",
+            "mark": [
+              8,
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:GetObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              },
+              {
+                "label": "거부 규칙",
+                "value": "안 맞음"
+              }
+            ]
+          },
+          {
+            "caption": "거부가 없고 허락이 있으니 읽기는 허락됩니다.",
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:GetObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              },
+              {
+                "label": "거부 규칙",
+                "value": "안 맞음"
+              },
+              {
+                "label": "결과",
+                "value": "허락"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 사진을 지우는 요청입니다. 이것도 S3 의 모든 동작에 들어갑니다.",
+            "mark": [
+              4,
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:DeleteObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              }
+            ]
+          },
+          {
+            "caption": "거부 규칙도 맞습니다.",
+            "mark": [
+              8,
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:DeleteObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              },
+              {
+                "label": "거부 규칙",
+                "value": "맞음"
+              }
+            ]
+          },
+          {
+            "caption": "허락도 맞았지만 거부가 이깁니다. 지우기는 거부됩니다.",
+            "side": [
+              {
+                "label": "요청",
+                "value": "s3:DeleteObject"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "맞음"
+              },
+              {
+                "label": "거부 규칙",
+                "value": "맞음"
+              },
+              {
+                "label": "결과",
+                "value": "거부"
+              }
+            ]
+          },
+          {
+            "caption": "EC2 서버를 켜는 요청은 맞는 규칙이 없습니다. 그래도 결과는 거부입니다.",
+            "side": [
+              {
+                "label": "요청",
+                "value": "ec2:StartInstances"
+              },
+              {
+                "label": "허락 규칙",
+                "value": "안 맞음"
+              },
+              {
+                "label": "거부 규칙",
+                "value": "안 맞음"
+              },
+              {
+                "label": "결과",
+                "value": "거부"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "AWS는 요청이 올 때마다 관련된 정책을 모두 모아 차례로 판단합니다. 거부 규칙이 하나라도 맞으면 그 자리에서 거부됩니다. 거부가 없고 허락 규칙이 맞으면 허락합니다. 둘 다 없으면 결과는 거부입니다. 정책이 몇 장이든, 규칙을 어느 순서로 적었든 결과는 같습니다.",
+        "아무 규칙도 맞지 않아 거부되는 것을 암묵적 거부(implicit deny)라고 합니다. 새로 만든 IAM 사용자와 역할이 아무것도 못 하는 이유입니다. `Effect` 를 `Deny` 로 적어 막는 것은 명시적 거부(explicit deny)입니다. 암묵적 거부는 어딘가에 허락을 더하면 풀리지만, 명시적 거부는 다른 정책에 무엇을 더해도 풀리지 않습니다.",
+        "그래서 `Deny` 는 누구에게도 허락하면 안 되는 일에 씁니다. 그림처럼 S3를 넓게 열어 주면서 지우기만 막는 식입니다. 회사에서 AWS Organizations로 여러 계정을 묶어 쓰면, 관리자가 계정 전체에 거는 SCP(Service Control Policy)가 있을 수 있습니다. 여기서 허락하지 않은 일은 내 정책에 `Allow` 가 있어도 막힙니다."
+      ],
+      "ask": "IAM에서 허락과 거부가 함께 걸리면 어떻게 판단하는지 설명해 주세요.",
+      "answer": "명시적 거부가 하나라도 맞으면 거부합니다. 거부가 없을 때 허락 규칙이 맞으면 허락하고, 아무 규칙도 맞지 않으면 기본으로 거부합니다. 그래서 Deny 로 막은 일은 다른 정책에 Allow 를 더해도 풀리지 않습니다. 규칙을 적은 순서는 결과와 상관이 없습니다.",
+      "checks": [
+        "명시적 거부가 허락보다 이긴다",
+        "맞는 규칙이 없으면 거부된다",
+        "규칙이 적힌 순서는 결과와 상관없다"
+      ],
+      "terms": [
+        {
+          "term": "explicit deny",
+          "note": "Deny 로 적어서 막는 것"
+        },
+        {
+          "term": "implicit deny",
+          "note": "허락한 규칙이 없어서 막히는 것"
+        },
+        {
+          "term": "SCP",
+          "note": "조직이 계정 전체에 거는 권한 한도"
+        }
+      ]
+    },
+    {
+      "title": "권한은 얼마나 줘야 하나요?",
+      "summary": "하는 일에 꼭 필요한 동작과 대상만 적습니다. 이것을 최소 권한 원칙이라고 합니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "넓게 준 정책과 좁힌 정책을 비교한 표. 넓은 쪽은 Action 이 s3:* 이고 Resource 가 별표라서 키가 새면 모든 버킷의 파일을 지울 수 있다. 좁힌 쪽은 s3:GetObject 와 photo-app/uploads/ 아래만 적어 사진 읽기만 된다. 새 일이 생기면 그때 하나씩 더한다.",
+        "columns": [
+          "칸",
+          "넓게 준 정책",
+          "좁힌 정책"
+        ],
+        "rows": [
+          [
+            "Action",
+            "s3:*",
+            "s3:GetObject"
+          ],
+          [
+            "Resource",
+            "*",
+            "photo-app/uploads/*"
+          ],
+          [
+            "키가 새면",
+            "모든 파일 삭제 가능",
+            "사진 읽기만 가능"
+          ],
+          [
+            "일이 늘면",
+            "고칠 것 없음",
+            "그때 하나씩 더함"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "넓게 준 쪽은 S3 의 모든 동작을 허락합니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0c1"
+            ]
+          },
+          {
+            "caption": "대상도 별표라서 모든 버킷과 파일에 해당합니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1c1"
+            ]
+          },
+          {
+            "caption": "접근 키가 새면 남이 모든 버킷의 파일을 지울 수 있습니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2c1"
+            ]
+          },
+          {
+            "caption": "사진을 읽기만 하는 서버라면 오른쪽처럼 동작과 대상을 좁힙니다.",
+            "mark": [
+              "c2"
+            ]
+          },
+          {
+            "caption": "좁힌 정책은 새 일이 생길 때 필요한 동작만 더합니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "최소 권한(least privilege)은 하는 일에 꼭 필요한 권한만 주는 원칙입니다. 사진을 보여 주기만 하는 서버라면 `s3:GetObject` 하나와 사진이 든 폴더면 충분합니다. `s3:*` 와 `\"Resource\": \"*\"` 를 주면 당장은 막히는 일이 없습니다. 대신 접근 키(access key)가 새거나 서버가 뚫리면 남이 모든 버킷의 파일을 지울 수 있게 됩니다.",
+        "좁히다 보면 동작마다 맞는 자원 꼴이 달라서 자주 막힙니다. 파일 목록을 보는 `s3:ListBucket` 은 버킷인 `arn:aws:s3:::photo-app` 에, 파일을 읽는 `s3:GetObject` 는 파일인 `arn:aws:s3:::photo-app/*` 에 적어야 합니다. 둘을 바꿔 적으면 AccessDenied 오류가 납니다. 동작별 자원 종류는 AWS 문서의 서비스별 표에 나옵니다.",
+        "이미 넓게 준 권한은 걷어 냅니다. IAM 콘솔은 서비스마다 마지막으로 쓴 때를 보여 주니, 오래 쓰지 않은 서비스부터 뺍니다. IAM Access Analyzer 는 AWS 호출 기록을 남기는 CloudTrail 의 기록으로 실제로 쓴 동작만 담은 정책 초안을 만들어 줍니다."
+      ],
+      "ask": "최소 권한 원칙을 설명하고, 실제로 어떻게 지키는지 말해 주세요.",
+      "answer": "하는 일에 꼭 필요한 동작과 대상만 허락하는 원칙입니다. 사진을 읽기만 하는 서버라면 s3:* 대신 s3:GetObject 와 그 폴더만 줍니다. 그러면 키가 새도 피해가 작습니다. 이미 준 권한은 마지막으로 쓴 때를 확인해 안 쓰는 것부터 빼고, 새 일이 생길 때 필요한 것만 더합니다.",
+      "checks": [
+        "꼭 필요한 동작과 대상만 준다",
+        "키가 샐 때 피해를 줄인다고 말했다",
+        "안 쓰는 권한을 걷어 내는 방법을 말했다"
+      ],
+      "terms": [
+        {
+          "term": "least privilege",
+          "note": "꼭 필요한 권한만 주는 원칙"
+        },
+        {
+          "term": "access key",
+          "note": "프로그램이 AWS에 로그인할 때 쓰는 키"
+        }
+      ]
+    }
+  ]
+}
