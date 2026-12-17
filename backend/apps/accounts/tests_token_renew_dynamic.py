@@ -370,69 +370,55 @@ class ReplacedGraceTest(RenewMixin, TestCase):
         self.assertIsNone(self.row(self.a.key).replaced_at)
 
 
-class LegacySharedTokenTest(RenewMixin, TestCase):
-    """이 배포 전에 받은 토큰(0013 이 device 를 토큰 값으로 채운 것).
+class DeviceIsOwnDigestTest(RenewMixin, TestCase):
+    """device 가 자기 지문인 토큰(이어 가기 배포 11-23 전 토큰, 0013·0016)과 이어 받은 토큰.
 
-    11-13 전에는 계정당 토큰 하나를 폰과 PC 가 나눠 가졌다. 한쪽이 이어 간 뒤 다른 쪽이
-    유예가 지나 그 값으로 와도 그 요청만 401 이고, 이어 받은 쪽은 끊지 않는다.
+    예전에는 이 토큰이 유예 뒤에 와도 그 요청만 401 이었다. 이제 다른 토큰처럼 그 로그인을
+    끊는다. 11-13 전에 폰과 PC 가 나눠 가진 토큰은 늦어도 12-13 에 발급 30일이 지났다. 매일
+    정리가 지운 뒤에는 "없는 토큰" 이라 아무것도 끊지 않는다. 정리가 아직 안 돌았으면 끊는다.
     """
 
     def setUp(self):
         super().setUp()
-        self.shared = self.token(age=DAY * 2)
-        LoginToken.objects.filter(pk=self.shared.pk).update(device=self.shared.digest)
-        self.shared.refresh_from_db()
-        # 폰이 먼저 이어 받고 새 토큰을 쓰기 시작했다.
-        self.phone = self.renewed(self.shared.key)
-        self.assertEqual(self.me(self.phone), 200)
+        self.legacy = self.token(age=DAY * 2)
+        LoginToken.objects.filter(pk=self.legacy.pk).update(device=self.legacy.digest)
+        self.legacy.refresh_from_db()
+        self.child = self.renewed(self.legacy.key)
+        self.assertEqual(self.me(self.child), 200)
         self.laptop = self.token()
+        self.theirs = self.token(self.other)
 
-    def test_이어_받은_토큰의_device_는_옛_토큰_지문이다(self):
-        self.assertEqual(self.row(self.phone).device, self.shared.digest)
+    def test_유예_안에는_옛_토큰과_이어_받은_토큰이_섞여_와도_모두_통한다(self):
+        for key in (self.legacy.key, self.child, self.legacy.key, self.child):
+            self.assertEqual(self.me(key), 200)
+        self.assertEqual(self.renewed(self.legacy.key), self.child)
+        self.assertEqual(self.digests_of(), digests(self.legacy.key, self.child, self.laptop.key))
 
-    def test_유예_안에는_PC_의_옛_토큰도_통한다(self):
-        self.push_replaced(self.shared.key, GRACE - timedelta(minutes=1))
+    def test_발급_30일이_지났는데_정리_전에_오면_그_로그인만_끊는다(self):
+        self.age(self.legacy, LIFETIME + DAY)
+        self.push_replaced(self.legacy.key, DAY * 3)
 
-        self.assertEqual(self.me(self.shared.key), 200)
+        self.assertEqual(self.me(self.legacy.key), 401)
 
-    def test_유예가_지나_PC_가_옛_토큰으로_오면_그_요청만_401_이고_폰은_산다(self):
-        self.push_replaced(self.shared.key, GRACE + timedelta(minutes=1))
-
-        self.assertEqual(self.me(self.shared.key), 401)
-        self.assertEqual(self.renew(self.shared.key).status_code, 401)
-
-        self.assertEqual(self.me(self.phone), 200)
-        self.assertEqual(self.me(self.laptop.key), 200)
-        self.assertEqual(self.digests_of(), digests(self.shared.key, self.phone, self.laptop.key))
-
-    def test_옛_토큰이_여러_번_와도_매번_401_이고_폰의_다음_이어_가기도_된다(self):
-        self.push_replaced(self.shared.key, GRACE + timedelta(minutes=1))
-        for _ in range(3):
-            self.assertEqual(self.me(self.shared.key), 401)
-
-        self.age(self.row(self.phone), DAY * 2)
-        nxt = self.renewed(self.phone)
-        self.assertNotEqual(nxt, self.phone)
-        self.assertEqual(self.me(nxt), 200)
-
-    def test_이어_받은_토큰이_다시_바뀐_뒤_유예가_지나_오면_그때는_로그인을_끊는다(self):
-        """옛 토큰 예외는 device 가 자기 값인 토큰에만 걸린다. 그 뒤 세대는 원래 규칙이다."""
-        self.age(self.row(self.phone), DAY * 2)
-        nxt = self.renewed(self.phone)
-        self.assertEqual(self.me(nxt), 200)
-        self.push_replaced(self.phone, GRACE + timedelta(minutes=1))
-
-        self.assertEqual(self.me(self.phone), 401)
-
-        self.assertFalse(LoginToken.objects.filter(device=self.shared.key).exists())
-        self.assertEqual(self.me(nxt), 401)
-        self.assertEqual(self.me(self.laptop.key), 200)
-
-    def test_옛_토큰으로_로그아웃하면_이어_받은_토큰도_지운다(self):
-        self.assertEqual(self.client.post(LOGOUT_URL, **auth(self.shared.key)).status_code, 204)
-
-        self.assertEqual(self.me(self.phone), 401)
+        self.assertEqual(self.me(self.child), 401)
         self.assertEqual(self.digests_of(), digests(self.laptop.key))
+        self.assertEqual(self.me(self.laptop.key), 200)
+        self.assertEqual(self.me(self.theirs.key), 200)
+
+    def test_매일_정리가_지운_뒤에_오면_그_요청만_401_이고_이어_받은_토큰은_계속_이어_간다(self):
+        self.age(self.legacy, LIFETIME + DAY)
+        self.push_replaced(self.legacy.key, DAY * 3)
+        LoginToken.expired().delete()  # 매일 정리
+
+        self.assertEqual(self.me(self.legacy.key), 401)
+        self.assertEqual(self.renew(self.legacy.key).status_code, 401)
+
+        self.assertEqual(self.digests_of(), digests(self.child, self.laptop.key))
+        self.age(self.row(self.child), DAY * 2)
+        nxt = self.renewed(self.child)
+        self.assertNotEqual(nxt, self.child)
+        self.assertEqual(self.me(nxt), 200)
+        self.assertEqual(self.row(nxt).device, self.legacy.digest)
 
 
 class ClockTest(RenewMixin, TestCase):
@@ -508,6 +494,15 @@ class EndLoginTest(RenewMixin, TestCase):
         self.assertTrue(LoginToken.objects.filter(pk=self.theirs.pk).exists())
 
     def test_옛_토큰으로_로그아웃하면_아직_안_쓴_새_토큰도_죽는다(self):
+        self.assertEqual(self.client.post(LOGOUT_URL, **auth(self.a.key)).status_code, 204)
+
+        self.assertEqual(self.me(self.b), 401)
+        self.assertEqual(self.digests_of(), digests(self.laptop.key))
+
+    def test_새_토큰을_쓴_뒤_유예_안의_옛_토큰으로_로그아웃해도_새_토큰까지_죽는다(self):
+        self.assertEqual(self.me(self.b), 200)
+        self.assertIsNotNone(self.row(self.a.key).replaced_at)
+
         self.assertEqual(self.client.post(LOGOUT_URL, **auth(self.a.key)).status_code, 204)
 
         self.assertEqual(self.me(self.b), 401)
@@ -730,6 +725,10 @@ def _renew(key):
     return lambda client: client.post(RENEW_URL, **auth(key))
 
 
+def _me(key):
+    return lambda client: client.get(ME_URL, **auth(key))
+
+
 @unittest.skipUnless(connection.vendor == "postgresql", "동시성은 Postgres 에서만 뜻이 있다")
 class RenewConcurrencyTest(RenewMixin, TransactionTestCase):
     """같은 로그인에 이어 가기와 지우는 요청이 동시에 몰려도 남는 토큰이 맞는가.
@@ -817,6 +816,31 @@ class RenewConcurrencyTest(RenewMixin, TransactionTestCase):
 
     def renewed_by_client(self, key: str) -> str:
         return Client().post(RENEW_URL, **auth(key)).json()["token"]
+
+    def test_유예가_지난_옛_토큰과_이어_가기가_겹쳐도_500_없이_그_로그인의_토큰은_0개(self):
+        """빼 간 쪽의 옛 토큰들과 주인의 이어 가기·화면 요청이 한꺼번에 온다. 누가 먼저 잠그든
+        옛 토큰은 모두 401 이고, 끊긴 로그인에 새 토큰이 살아남지 않는다."""
+        laptop = self.token()
+        for _ in range(self.ROUNDS):
+            a = self.token(age=DAY * 3)
+            b = self.renewed_by_client(a.key)
+            self.assertEqual(Client().get(ME_URL, **auth(b)).status_code, 200)
+            self.age(self.row(b), DAY * 2)
+            self.push_replaced(a.key, GRACE + timedelta(minutes=1))
+
+            results = _together(
+                _me(a.key),
+                _me(a.key),
+                _renew(b),
+                _renew(b),
+                _me(b),
+            )
+
+            self.assertEqual(len(results), 5)
+            self.assertTrue(all(status in (200, 401) for status, _ in results), results)
+            self.assertGreaterEqual([status for status, _ in results].count(401), 2, results)
+            self.assertFalse(LoginToken.objects.filter(device=a.device).exists(), results)
+        self.assertTrue(LoginToken.objects.filter(pk=laptop.pk).exists())
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "동시성은 Postgres 에서만 뜻이 있다")
@@ -1009,34 +1033,6 @@ class SabotageTest(TestCase):
                 self.run_case(AdminDeviceLeakTest, "test_주소_검색어로_device_를_거르면_400"), 8
             )
 
-    def test_옛_공유_토큰_예외를_빼면_옛_토큰_테스트가_잡는다(self):
-        """device 가 토큰 값인 옛 토큰도 유예 뒤에 오면 로그인을 끊게 만든다."""
-        from rest_framework import exceptions
-
-        from apps.accounts import authentication
-
-        real_auth = authentication.SlimTokenAuthentication.authenticate_credentials
-
-        def no_exception(self_auth, key):
-            try:
-                return real_auth(self_auth, key)
-            except exceptions.AuthenticationFailed:
-                token = LoginToken.objects.filter(digest=token_digest(key)).first()
-                if token and token.replaced_past_grace():
-                    LoginToken.end_login(token.user_id, token.device)
-                raise
-
-        with mock.patch.object(
-            authentication.SlimTokenAuthentication, "authenticate_credentials", no_exception
-        ):
-            self.assertEqual(
-                self.run_case(
-                    LegacySharedTokenTest,
-                    "test_유예가_지나_PC_가_옛_토큰으로_오면_그_요청만_401_이고_폰은_산다",
-                ),
-                1,
-            )
-
     def test_로그아웃이_들고_온_토큰만_지우면_옛_토큰_테스트가_잡는다(self):
         def only_this(self_view, request):
             from rest_framework.response import Response
@@ -1061,4 +1057,36 @@ class SabotageTest(TestCase):
         with mock.patch.object(LoginToken, "expired", classmethod(too_eager)):
             self.assertEqual(
                 self.run_case(ExpiredSelectionTest, "test_유예가_지난_옛_토큰은_30일_전에는_고르지_않는다"), 1
+            )
+
+    def test_device_가_자기_지문인_토큰을_다시_봐주면_그_토큰_테스트가_잡는다(self):
+        """지운 예외(device 가 자기 지문이면 그 요청만 401)를 인증 앞에 다시 끼운다."""
+        from apps.accounts import authentication
+
+        from .tests_token_renew import TokenRenewTest
+
+        real_auth = authentication.SlimTokenAuthentication.authenticate_credentials
+
+        def with_exception(self_auth, key):
+            row = LoginToken.objects.filter(digest=token_digest(key)).first()
+            if row is not None and row.device == row.digest:
+                with mock.patch.object(LoginToken, "end_login"):
+                    return real_auth(self_auth, key)
+            return real_auth(self_auth, key)
+
+        with mock.patch.object(
+            authentication.SlimTokenAuthentication, "authenticate_credentials", with_exception
+        ):
+            self.assertEqual(
+                self.run_case(
+                    DeviceIsOwnDigestTest, "test_발급_30일이_지났는데_정리_전에_오면_그_로그인만_끊는다"
+                ),
+                1,
+            )
+            self.assertEqual(
+                self.run_case(
+                    TokenRenewTest,
+                    "test_device_가_자기_지문인_토큰도_유예가_지나_다시_오면_로그인을_끊는다",
+                ),
+                1,
             )

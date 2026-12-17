@@ -83,13 +83,7 @@ class SlimTokenAuthentication(TokenAuthentication):
         # 쪽이 이어 받은 토큰까지 함께 죽는다.
         if token.is_expired():
             # 유예 안의 옛 토큰은 is_expired 가 아니라서 여기까지 오지 않는다.
-            #
-            # 11-13 배포 전에 받은 토큰은 끊지 않고 이 요청만 거절한다. 0013 이 그 토큰의
-            # device 를 토큰 값으로 채웠고, 0016 이 둘을 같은 지문으로 바꿔 device 와 digest 가
-            # 같다. 11-13 전에는 계정당 토큰이 하나라 폰과 PC 가 같은 값을 나눠
-            # 가졌다. 한쪽이 이어 간 뒤 다른 쪽이 그 값으로 오는 것은 새어 나간 것이 아니다.
-            # 그 토큰은 늦어도 발급 30일(12-13 무렵)이면 끝난다.
-            if token.replaced_past_grace() and token.device != token.digest:
+            if token.replaced_past_grace():
                 LoginToken.end_login(token.user_id, token.device)
             raise exceptions.AuthenticationFailed(_("Invalid token."))
 

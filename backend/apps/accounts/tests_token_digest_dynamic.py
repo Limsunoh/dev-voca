@@ -1,7 +1,7 @@
 """로그인 토큰을 지문(sha256)으로 저장한 것을 깨뜨려 보는 테스트.
 
 여기서 보는 것:
-- 0016 이 원문을 지문으로 바꿀 때 11-13 전 토큰, 그 토큰을 이어 받은 토큰, 부모가 지워진
+- 0016 이 원문을 지문으로 바꿀 때 이어 가기 배포(11-23) 전 토큰, 그 토큰을 이어 받은 토큰, 부모가 지워진
   토큰, 새 방식 토큰의 device 가 각각 맞게 되는가. 되돌리면 토큰이 모두 지워지는가
 - DB 가 샜을 때: 표의 값(지문, device)을 토큰으로 내밀어도 401 인가. 토큰을 내주는 길마다
   응답으로 받은 원문이 DB 어느 표에도 남지 않는가
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import importlib
 import io
-import sys
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -87,11 +86,11 @@ class DigestMigrationTest(TransactionTestCase):
     """0013 까지 되돌리고 원문 행을 넣은 뒤 끝까지 올린다.
 
     행 넷(owner):
-    - legacy: 11-13 전 토큰. device 가 자기 원문이다(0013).
+    - legacy: 이어 가기 배포 전 토큰. device 가 자기 원문이다(0013).
     - child: legacy 를 이어 받은 토큰. device 가 legacy 원문이다.
     - orphan: 부모가 지워진 토큰. device 가 표에 없는 원문이다.
     - fresh: 새 방식 토큰. device 가 무작위 값이다.
-    남의 계정(other)의 11-13 전 토큰도 하나 넣는다.
+    남의 계정(other)의 배포 전 토큰도 하나 넣는다.
     """
 
     LEGACY, CHILD, ORPHAN, FRESH, OTHER = ("a" * 40, "b" * 40, "c" * 40, "e" * 40, "7" * 40)
@@ -172,17 +171,6 @@ class DigestMigrationTest(TransactionTestCase):
             with self.subTest(raw=raw[0]):
                 self.assertEqual(self.me(raw), 200)
                 self.assertEqual(self.me(token_digest(raw)), 401)
-
-    def test_11_13_전_토큰은_유예가_지나_와도_그_요청만_401_이고_이어_받은_토큰은_산다(self):
-        self.seed_and_upgrade()
-        LoginToken.objects.filter(digest=token_digest(self.LEGACY)).update(
-            replaced_at=timezone.now() - GRACE - timedelta(minutes=1)
-        )
-
-        self.assertEqual(self.me(self.LEGACY), 401)
-
-        self.assertEqual(self.me(self.CHILD), 200)
-        self.assertEqual(LoginToken.objects.filter(user=self.owner).count(), 4)
 
     def test_이어_받은_토큰의_다음_토큰도_같은_로그인이고_로그아웃이_그_로그인만_지운다(self):
         self.seed_and_upgrade()
@@ -746,26 +734,3 @@ class MigrationSabotageTest(TransactionTestCase):
             )
         self.assertEqual(result.errors, [])
         self.assertEqual(len(result.failures), 1)
-
-    def test_0016_이_device_를_안_바꾸면_11_13_전_토큰_테스트가_잡는다(self):
-        """device 를 그대로 두면 11-13 전 토큰을 알아보지 못해 유예가 지난 그 토큰이 폰까지 끊는다."""
-        real = MIGRATION_0016._digest
-        seen: set = set()
-
-        def digest_key_only(value):
-            # hash_tokens 는 한 행에서 key 를 먼저, device 를 다음에 부른다. 행(pk)마다 두 번째
-            # 부름(device)은 그대로 돌려준다.
-            pk = sys._getframe(1).f_locals["pk"]
-            if pk in seen:
-                return value
-            seen.add(pk)
-            return real(value)
-
-        with mock.patch.object(MIGRATION_0016, "_digest", digest_key_only):
-            result = run_case(
-                DigestMigrationTest,
-                "test_11_13_전_토큰은_유예가_지나_와도_그_요청만_401_이고_이어_받은_토큰은_산다",
-            )
-        self.assertEqual(result.errors, [])
-        self.assertEqual(len(result.failures), 1)
-
