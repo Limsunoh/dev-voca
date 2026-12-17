@@ -26,7 +26,7 @@
         "lines": [
           "# 고치기 전: 값을 코드에 적었다",
           "DB_HOST = \"10.0.3.7\"",
-          "DB_PASSWORD = \"s3cret\"",
+          "DB_PASSWORD = \"secret\"",
           "",
           "# 고친 뒤: 실행할 때 밖에서 받는다",
           "import os",
