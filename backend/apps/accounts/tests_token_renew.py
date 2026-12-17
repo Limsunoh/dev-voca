@@ -128,10 +128,10 @@ class TokenRenewTest(TestCase):
             self.assertEqual(self.me(self.token.key), 401)
             self.assertFalse(LoginToken.objects.filter(digest=token_digest(new)).exists())
 
-    def test_배포_전_공유_토큰은_유예가_지나도_로그인을_끊지_않는다(self):
-        """11-13 전에는 폰과 PC 가 토큰 하나를 나눠 썼다(0013 이 device 를 토큰 값으로 채우고 0016 이
-        둘을 같은 지문으로 바꿈).
-        폰이 이어 간 뒤 PC 가 그 값으로 와도 폰은 그대로다. PC 만 다시 로그인한다."""
+    def test_device_가_자기_지문인_토큰도_유예가_지나_다시_오면_로그인을_끊는다(self):
+        """device 가 자기 지문인 토큰(0013·0016 이 11-23 전 토큰을 이렇게 채웠다)도 유예가 지나 다시
+        오면 로그인을 끊는다. 11-13 전에 받아 폰과 PC 가 나눠 쓴 토큰을 봐주던 예외는 그 토큰이
+        발급 30일(12-13 무렵)로 모두 끝나 지웠다."""
         LoginToken.objects.filter(pk=self.token.pk).update(device=self.token.digest)
         self.token.refresh_from_db()
         new = self.rotate()
@@ -139,7 +139,7 @@ class TokenRenewTest(TestCase):
 
         with after_grace():
             self.assertEqual(self.me(self.token.key), 401)
-            self.assertEqual(self.me(new), 200)
+            self.assertEqual(self.me(new), 401)
 
     def test_로그아웃은_바뀐_직전_토큰까지_지운다(self):
         new = self.rotate()
