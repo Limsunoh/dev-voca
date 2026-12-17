@@ -1,0 +1,784 @@
+{
+  "slug": "linux-commands",
+  "code": "C28",
+  "area": "tool",
+  "title": "리눅스 기본 명령어",
+  "summary": "터미널에서 돌아다니고, 파일을 다루고, 찾고, 잇는 명령",
+  "words": [
+    "working directory",
+    "hidden file",
+    "append"
+  ],
+  "sources": [
+    "GNU Coreutils 매뉴얼: ls, pwd, mkdir, touch, cp, mv, rm, cat, wc, head",
+    "GNU Findutils 매뉴얼: find",
+    "GNU grep 매뉴얼",
+    "GNU Bash 매뉴얼: Pipelines, Redirections, Shell Builtin Commands(cd, type, help)",
+    "man-db 의 man(1), apropos(1) 설명서",
+    "Filesystem Hierarchy Standard 3.0",
+    "출력 모양은 GNU coreutils, findutils, grep 과 bash 를 쓰는 리눅스 기준"
+  ],
+  "cards": [
+    {
+      "title": "터미널에서는 어떻게 돌아다니나요?",
+      "summary": "`pwd` 로 지금 위치를 확인하고, `ls` 로 둘러보고, `cd` 로 옮깁니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "맨 위 / 아래에 home, etc, var 가 있고, home 아래에 minsu, minsu 아래에 app 과 docs, var 아래에 log 가 있는 디렉터리 나무. 지금 위치가 minsu 에서 시작해 ls 로 app 과 docs 를 보고, app 으로 내려갔다가 minsu 로 올라오고, /var/log 로 갔다가 다시 홈인 minsu 로 돌아온다.",
+        "nodes": [
+          {
+            "id": "root",
+            "label": "/",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "home",
+            "label": "home",
+            "x": 20,
+            "y": 25
+          },
+          {
+            "id": "etc",
+            "label": "etc",
+            "x": 50,
+            "y": 25
+          },
+          {
+            "id": "var",
+            "label": "var",
+            "x": 80,
+            "y": 25
+          },
+          {
+            "id": "minsu",
+            "label": "minsu",
+            "x": 20,
+            "y": 50
+          },
+          {
+            "id": "log",
+            "label": "log",
+            "x": 80,
+            "y": 50
+          },
+          {
+            "id": "app",
+            "label": "app",
+            "x": 10,
+            "y": 75
+          },
+          {
+            "id": "docs",
+            "label": "docs",
+            "x": 35,
+            "y": 75
+          }
+        ],
+        "edges": [
+          {
+            "id": "root-home",
+            "from": "root",
+            "to": "home"
+          },
+          {
+            "id": "root-etc",
+            "from": "root",
+            "to": "etc"
+          },
+          {
+            "id": "root-var",
+            "from": "root",
+            "to": "var"
+          },
+          {
+            "id": "home-minsu",
+            "from": "home",
+            "to": "minsu"
+          },
+          {
+            "id": "var-log",
+            "from": "var",
+            "to": "log"
+          },
+          {
+            "id": "minsu-app",
+            "from": "minsu",
+            "to": "app"
+          },
+          {
+            "id": "minsu-docs",
+            "from": "minsu",
+            "to": "docs"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "터미널은 보통 홈 디렉터리에서 시작합니다. pwd 는 home 아래 minsu 라는 경로를 찍습니다.",
+            "mark": [
+              "minsu"
+            ]
+          },
+          {
+            "caption": "ls 는 지금 위치에 든 app 과 docs 를 보여 줍니다.",
+            "mark": [
+              "app",
+              "docs"
+            ]
+          },
+          {
+            "caption": "cd app 은 지금 위치에서 출발하는 상대 경로라 한 칸 아래로 갑니다.",
+            "mark": [
+              "app",
+              "minsu-app"
+            ]
+          },
+          {
+            "caption": "cd 뒤에 점 두 개를 쓰면 한 칸 위로 올라갑니다. 다시 minsu 입니다.",
+            "mark": [
+              "minsu",
+              "minsu-app"
+            ]
+          },
+          {
+            "caption": "맨 위 슬래시에서 출발해 var 아래 log 로 가는 경로는 절대 경로입니다.",
+            "mark": [
+              "root",
+              "var",
+              "log",
+              "root-var",
+              "var-log"
+            ]
+          },
+          {
+            "caption": "cd 뒤에 물결표를 쓰거나 cd 만 치면 어디서든 홈 디렉터리로 돌아옵니다.",
+            "mark": [
+              "minsu"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "리눅스의 파일은 맨 위 `/`(루트)에서 아래로 갈라지는 디렉터리 안에 있습니다. 디렉터리는 폴더와 같은 말입니다. 명령을 받아 실행해 주는 프로그램을 셸이라고 하고, 셸은 늘 디렉터리 한 곳에 서 있습니다. `pwd`(print working directory)는 지금 서 있는 작업 디렉터리를 알려 주고, `ls` 는 거기 든 것을 보여 주며, `cd` 는 위치를 옮깁니다.",
+        "`/` 로 시작하는 `/var/log` 는 절대 경로라서 어디서 치든 같은 곳을 가리킵니다. `app` 처럼 `/` 없이 쓰면 상대 경로라서 지금 위치에서 출발합니다. `..` 은 한 칸 위, `.` 은 지금 위치, `~` 는 내 홈 디렉터리를 뜻합니다.",
+        "명령 뒤에 붙여 동작을 바꾸는 `-l` 같은 것을 옵션이라고 합니다. `ls -l` 은 크기와 고친 날짜까지 한 줄에 하나씩 길게 보여 주고, `ls -a` 는 이름이 `.` 으로 시작하는 숨은 파일까지 보여 줍니다. `.bashrc` 같은 설정 파일이 대개 숨은 파일이고, 둘을 합쳐 `ls -la` 로 쓰기도 합니다. 긴 목록 맨 앞의 `drwxr-xr-x` 같은 글자는 권한을 적은 것입니다."
+      ],
+      "ask": "절대 경로와 상대 경로의 차이를 예를 들어 설명해 주세요.",
+      "answer": "절대 경로는 맨 위 `/` 에서 시작하는 경로라서, `/var/log` 처럼 쓰면 어디서 치든 같은 곳을 가리킵니다. 상대 경로는 지금 위치에서 출발하므로, 같은 `app` 이라도 어디에 서 있느냐에 따라 가리키는 곳이 달라집니다. `..` 은 한 칸 위, `~` 는 홈 디렉터리를 뜻합니다.",
+      "checks": [
+        "절대 경로는 `/` 에서 시작한다",
+        "상대 경로는 지금 위치에서 출발한다",
+        "`..` 이나 `~` 같은 줄임 표시를 말했다"
+      ],
+      "terms": [
+        {
+          "term": "directory",
+          "note": "파일을 담는 폴더"
+        },
+        {
+          "term": "shell",
+          "note": "명령을 받아 실행해 주는 프로그램"
+        },
+        {
+          "term": "absolute path",
+          "note": "맨 위 `/` 에서 시작하는 경로"
+        },
+        {
+          "term": "relative path",
+          "note": "지금 위치에서 출발하는 경로"
+        },
+        {
+          "term": "option",
+          "note": "명령 뒤에 붙여 동작을 바꾸는 값"
+        }
+      ]
+    },
+    {
+      "title": "파일은 어떻게 만들고 옮기고 지우나요?",
+      "summary": "`mkdir` 과 `touch` 로 만들고, `cp` 로 복사하고, `mv` 로 옮기거나 이름을 바꾸고, `rm` 으로 지웁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "빈 디렉터리에서 backup 디렉터리와 빈 파일 memo.txt 를 만든다. memo.txt 를 backup 안에 복사하고, 원래 파일의 이름을 note.txt 로 바꾼 뒤 지운다. 옆에는 지금 위치와 backup 안에 든 것이 바뀌며 적힌다. 마지막에 backup 안에는 복사해 둔 memo.txt 가 남아 있다.",
+        "name": "터미널",
+        "lines": [
+          "$ mkdir backup",
+          "$ touch memo.txt",
+          "$ cp memo.txt backup/",
+          "$ mv memo.txt note.txt",
+          "$ rm note.txt",
+          "$ ls backup",
+          "memo.txt"
+        ],
+        "scenes": [
+          {
+            "caption": "backup 이라는 디렉터리를 만듭니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/"
+              },
+              {
+                "label": "backup 안",
+                "value": "비었음"
+              }
+            ]
+          },
+          {
+            "caption": "touch 로 memo 라는 빈 텍스트 파일을 만듭니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/, memo.txt"
+              },
+              {
+                "label": "backup 안",
+                "value": "비었음"
+              }
+            ]
+          },
+          {
+            "caption": "memo 파일을 backup 안에 복사합니다. 원래 파일도 그대로 있습니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/, memo.txt"
+              },
+              {
+                "label": "backup 안",
+                "value": "memo.txt"
+              }
+            ]
+          },
+          {
+            "caption": "같은 자리로 옮기며 이름만 note 로 바꿉니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/, note.txt"
+              },
+              {
+                "label": "backup 안",
+                "value": "memo.txt"
+              }
+            ]
+          },
+          {
+            "caption": "note 파일을 지웁니다. 아무것도 묻지 않고 곧장 사라집니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/"
+              },
+              {
+                "label": "backup 안",
+                "value": "memo.txt"
+              }
+            ]
+          },
+          {
+            "caption": "backup 안에는 복사해 둔 memo 파일이 남아 있습니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "지금 폴더에 든 것",
+                "value": "backup/"
+              },
+              {
+                "label": "backup 안",
+                "value": "memo.txt"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "그림 맨 앞의 `$` 는 셸이 명령을 기다린다는 표시라서 치지 않습니다. `mkdir`(make directory)은 디렉터리를 만들고, `touch` 는 파일이 없으면 빈 파일을 만듭니다. `touch` 는 원래 파일의 고친 시각을 지금으로 바꾸는 명령이고, 빈 파일 만들기는 그 덤입니다. 파일 내용은 `cat memo.txt` 처럼 `cat` 으로 화면에 찍어 읽습니다.",
+        "`cp`(copy)는 복사하고 `mv`(move)는 옮깁니다. 이름만 바꾸는 기본 명령은 따로 없고, 같은 자리로 옮기면서 새 이름을 주는 `mv memo.txt note.txt` 가 이름 바꾸기입니다. 디렉터리를 통째로 복사하려면 안에 든 것까지 따라 들어가라는 `-r` 을 붙여 `cp -r backup backup2` 처럼 씁니다.",
+        "`rm`(remove)은 휴지통을 거치지 않고 곧장 지웁니다. `rm -r` 은 디렉터리를 안의 것까지 모두 지우고, 묻지 말고 지우라는 `-f`(force)를 더한 `rm -rf` 는 경로를 한 글자만 틀려도 엉뚱한 곳을 통째로 날립니다. 지우기 전에 같은 경로를 `ls` 로 먼저 확인하거나, 하나씩 물어보는 `-i` 를 붙이면 안전합니다."
+      ],
+      "ask": "`cp`, `mv`, `rm` 을 설명하고, 지울 때 조심할 점을 말해 주세요.",
+      "answer": "`cp` 는 파일을 복사하고, `mv` 는 옮기는데 같은 자리로 옮기면서 새 이름을 주면 이름 바꾸기가 됩니다. `rm` 은 휴지통 없이 곧장 지웁니다. 디렉터리는 `-r` 을 붙여야 다루는데, `rm -rf` 는 묻지 않고 통째로 지우므로 경로를 `ls` 로 먼저 확인하거나 `-i` 로 하나씩 묻게 합니다.",
+      "checks": [
+        "`mv` 로 이름도 바꾼다",
+        "`rm` 은 휴지통 없이 곧장 지운다",
+        "`-r` 과 `rm -rf` 의 위험을 말했다"
+      ],
+      "terms": [
+        {
+          "term": "recursive",
+          "note": "안에 든 것까지 차례로 따라 들어가는"
+        },
+        {
+          "term": "remove",
+          "note": "지우기. `rm` 이 이 말의 줄임"
+        },
+        {
+          "term": "rename",
+          "note": "이름 바꾸기"
+        },
+        {
+          "term": "force",
+          "note": "묻지 않고 밀어붙이기. `-f` 의 뜻"
+        }
+      ]
+    },
+    {
+      "title": "파일과 글자는 어떻게 찾나요?",
+      "summary": "이름으로 찾을 때는 `find`, 파일 안의 글자로 찾을 때는 `grep` 을 씁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "find 로 지금 위치 아래에서 이름이 .log 로 끝나는 파일 두 개를 찾는다. grep -n 으로 logs/app.log 안에서 ERROR 가 든 줄 두 개를 줄 번호 12와 40과 함께 찾는다. grep -rn 으로 지금 위치 아래 모든 파일에서 8080 을 찾아 config/app.conf 의 3번째 줄임을 알아낸다.",
+        "name": "터미널",
+        "lines": [
+          "$ find . -name \"*.log\"",
+          "./logs/app.log",
+          "./logs/old/app-0601.log",
+          "$ grep -n ERROR logs/app.log",
+          "12:ERROR db connection refused",
+          "40:ERROR timeout after 30s",
+          "$ grep -rn 8080 .",
+          "./config/app.conf:3:port 8080"
+        ],
+        "scenes": [
+          {
+            "caption": "find 는 이름으로 찾습니다. 지금 위치 아래에서 log 로 끝나는 파일을 찾습니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "이름이 .log 로 끝나는 파일"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "지금 위치(.) 아래 전부"
+              }
+            ]
+          },
+          {
+            "caption": "하위 디렉터리 안까지 뒤져 두 개를 찾았습니다.",
+            "mark": [
+              2,
+              3
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "이름이 .log 로 끝나는 파일"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "지금 위치(.) 아래 전부"
+              }
+            ]
+          },
+          {
+            "caption": "grep 은 파일 안의 글자를 찾습니다. n 옵션은 줄 번호를 붙이라는 뜻입니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "ERROR 가 든 줄"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "logs/app.log 한 파일"
+              }
+            ]
+          },
+          {
+            "caption": "ERROR 가 든 줄 두 개가 줄 번호와 함께 나옵니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "ERROR 가 든 줄"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "logs/app.log 한 파일"
+              }
+            ]
+          },
+          {
+            "caption": "r 옵션을 더하면 디렉터리 아래 모든 파일 속을 찾습니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "8080 이 든 줄"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "지금 위치 아래 모든 파일"
+              }
+            ]
+          },
+          {
+            "caption": "파일 이름, 줄 번호, 그 줄이 차례로 나옵니다. 포트를 정한 곳을 찾았습니다.",
+            "mark": [
+              8
+            ],
+            "side": [
+              {
+                "label": "찾는 것",
+                "value": "8080 이 든 줄"
+              },
+              {
+                "label": "찾는 곳",
+                "value": "지금 위치 아래 모든 파일"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "파일 이름을 알면 `find`, 파일 안에 든 글자를 알면 `grep` 을 씁니다. `find . -name \"*.log\"` 는 지금 위치 `.` 아래를 모두 뒤져 이름이 `.log` 로 끝나는 파일을 찾습니다. `*` 처럼 아무 글자나 몇 자든 대신하는 기호를 와일드카드라고 합니다. 따옴표로 감싸야 셸이 `*` 를 먼저 풀지 않고 `find` 에게 그대로 넘깁니다.",
+        "`grep` 은 글자가 든 줄을 통째로 보여 줍니다. `-n` 은 줄 번호를 붙이고, `-i` 는 대소문자를 가리지 않고 찾고, `-r` 은 디렉터리 아래 모든 파일 속을 찾습니다. 설정값이 어느 파일에 있는지 모를 때 `grep -rn 8080 .` 한 줄이면 파일과 줄 번호가 함께 나옵니다.",
+        "`find` 는 디렉터리를 하나하나 다 열기 때문에 `/` 처럼 넓은 곳에서 시작하면 오래 걸립니다. 읽을 권한이 없는 곳마다 `Permission denied` 도 찍힙니다. 그러니 `/etc` 나 내 프로젝트처럼 짐작 가는 곳부터 찾습니다. 실행 파일의 위치는 `which python3` 처럼 `which` 가 곧장 알려 줍니다."
+      ],
+      "ask": "`find` 와 `grep` 의 차이를 말하고, 각각 언제 쓰는지 예를 들어 주세요.",
+      "answer": "`find` 는 이름으로 파일을 찾습니다. 로그 파일이 어디 있는지 모를 때 `find . -name \"*.log\"` 처럼 씁니다. `grep` 은 파일 안의 글자로 찾아 그 줄을 보여 줍니다. 오류 메시지가 든 줄을 찾거나, `-r` 을 붙여 설정값이 어느 파일에 있는지 찾을 때 씁니다.",
+      "checks": [
+        "`find` 는 파일 이름으로 찾는다",
+        "`grep` 은 파일 안의 글자가 든 줄을 찾는다",
+        "`-r` 이나 `-n` 같은 옵션을 하나 이상 말했다"
+      ],
+      "terms": [
+        {
+          "term": "wildcard",
+          "note": "아무 글자나 대신하는 `*` 같은 기호"
+        },
+        {
+          "term": "case-insensitive",
+          "note": "대문자와 소문자를 가리지 않는"
+        },
+        {
+          "term": "permission",
+          "note": "파일을 읽거나 고칠 수 있는 권한"
+        }
+      ]
+    },
+    {
+      "title": "명령의 결과를 어떻게 이어 쓰나요?",
+      "summary": "`|` 로 결과를 다음 명령에 넘기고, `>` 와 `>>` 로 파일에 씁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "ERROR 가 든 두 줄을 파이프로 줄 세기 명령 wc -l 에 넘기자 2가 찍힌다. 같은 두 줄을 > 로 errors.txt 에 쓰고, >> 로 한 줄을 덧붙여 3줄이 된다. 없는 파일을 찾는 ls 의 오류 메시지는 2> 로 err.txt 에 따로 담긴다. 옆에는 화면과 두 파일에 무엇이 있는지 적힌다.",
+        "name": "터미널",
+        "lines": [
+          "$ grep ERROR logs/app.log | wc -l",
+          "2",
+          "$ grep ERROR logs/app.log > errors.txt",
+          "$ echo \"checked by minsu\" >> errors.txt",
+          "$ wc -l errors.txt",
+          "3 errors.txt",
+          "$ ls nothing.txt 2> err.txt",
+          "$ cat err.txt",
+          "ls: cannot access 'nothing.txt': No such file or directory"
+        ],
+        "scenes": [
+          {
+            "caption": "grep 이 찾은 두 줄이 화면 대신 줄 수를 세는 wc 로 가고, 줄 수 2만 찍힙니다.",
+            "mark": [
+              1,
+              2
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "2"
+              },
+              {
+                "label": "errors.txt",
+                "value": "없음"
+              },
+              {
+                "label": "err.txt",
+                "value": "없음"
+              }
+            ]
+          },
+          {
+            "caption": "꺾쇠 하나는 화면으로 갈 것을 파일에 씁니다. 화면에는 아무것도 안 나옵니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "아무것도 없음"
+              },
+              {
+                "label": "errors.txt",
+                "value": "ERROR 줄 2개"
+              },
+              {
+                "label": "err.txt",
+                "value": "없음"
+              }
+            ]
+          },
+          {
+            "caption": "꺾쇠 두 개는 파일 끝에 덧붙입니다. 하나였다면 앞의 두 줄이 지워집니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "아무것도 없음"
+              },
+              {
+                "label": "errors.txt",
+                "value": "ERROR 줄 2개, checked by minsu"
+              },
+              {
+                "label": "err.txt",
+                "value": "없음"
+              }
+            ]
+          },
+          {
+            "caption": "줄 수를 세면 errors 파일은 3줄입니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "3 errors.txt"
+              },
+              {
+                "label": "errors.txt",
+                "value": "ERROR 줄 2개, checked by minsu"
+              },
+              {
+                "label": "err.txt",
+                "value": "없음"
+              }
+            ]
+          },
+          {
+            "caption": "오류 메시지는 다른 길로 나와서 2와 꺾쇠로 따로 받습니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "아무것도 없음"
+              },
+              {
+                "label": "errors.txt",
+                "value": "ERROR 줄 2개, checked by minsu"
+              },
+              {
+                "label": "err.txt",
+                "value": "오류 메시지 1줄"
+              }
+            ]
+          },
+          {
+            "caption": "err 파일에는 화면에 나왔을 오류 메시지가 들어 있습니다.",
+            "mark": [
+              8,
+              9
+            ],
+            "side": [
+              {
+                "label": "화면",
+                "value": "err.txt 의 내용"
+              },
+              {
+                "label": "errors.txt",
+                "value": "ERROR 줄 2개, checked by minsu"
+              },
+              {
+                "label": "err.txt",
+                "value": "오류 메시지 1줄"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "명령은 결과를 표준 출력이라는 길로 내보냅니다. 따로 정하지 않으면 이 길은 화면에 닿습니다. `|`(파이프)는 이 길을 다음 명령의 입력에 잇습니다. `grep ERROR logs/app.log | wc -l` 은 찾은 두 줄을 화면 대신 줄 수를 세는 `wc -l` 에 넘겨 2를 얻습니다. 출력이 길 때 `| less` 를 이으면 한 화면씩 넘겨 읽습니다.",
+        "`>` 는 출력을 파일로 보냅니다. 이렇게 출력이 가는 곳을 바꾸는 것을 리다이렉션이라고 합니다. 파일이 이미 있으면 `>` 는 내용을 지우고 새로 씁니다. 끝에 덧붙이려면(append) `>>` 를 씁니다. 한 글자 차이로 모아 둔 기록이 사라질 수 있습니다. `echo` 는 준 글자를 그대로 출력하는 명령이라, `>>` 와 함께 쓰면 그 글자 한 줄이 파일 끝에 붙습니다.",
+        "오류 메시지는 표준 오류라는 다른 길로 나옵니다. 그래서 `>` 로 출력을 파일에 보내도 오류는 화면에 그대로 찍힙니다. 오류만 받으려면 `2>` 를 쓰고, 둘을 한 파일에 모으려면 `ls nothing.txt > all.txt 2>&1` 처럼 씁니다. 1은 표준 출력, 2는 표준 오류의 번호이고, `2>&1` 은 2번 길을 1번이 가는 곳으로 보내라는 뜻입니다."
+      ],
+      "ask": "파이프와 리다이렉션의 차이를 예를 들어 설명해 주세요.",
+      "answer": "파이프 `|` 는 앞 명령의 출력을 다음 명령의 입력으로 넘깁니다. `grep ERROR app.log | wc -l` 이면 ERROR 가 든 줄의 수가 나옵니다. 리다이렉션은 출력을 파일로 보내는 것으로, `>` 는 덮어쓰고 `>>` 는 끝에 덧붙입니다. 오류 메시지는 다른 길로 나오므로 `2>` 로 따로 받습니다.",
+      "checks": [
+        "`|` 는 출력을 다음 명령의 입력으로 넘긴다",
+        "`>` 는 덮어쓰고 `>>` 는 덧붙인다",
+        "오류는 다른 길이라 `2>` 로 받는다"
+      ],
+      "terms": [
+        {
+          "term": "pipe",
+          "note": "앞 명령의 출력을 다음 명령에 잇는 `|`"
+        },
+        {
+          "term": "redirection",
+          "note": "출력이 가는 곳을 파일 등으로 바꾸기"
+        },
+        {
+          "term": "standard output",
+          "note": "명령이 결과를 내보내는 기본 길"
+        },
+        {
+          "term": "standard error",
+          "note": "오류 메시지가 나가는 길"
+        }
+      ]
+    },
+    {
+      "title": "모르는 명령은 어디서 알아보나요?",
+      "summary": "`--help` 로 짧은 사용법을, `man` 으로 자세한 설명서를 읽습니다. 셸 안의 명령은 `help` 로 읽습니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "ls --help 의 첫 줄 Usage: ls [OPTION]... [FILE]... 을 읽고, 대괄호와 점 세 개의 뜻을 옆에 적는다. man ls 로 설명서를 열면 NAME, SYNOPSIS, DESCRIPTION 순서이고, / 로 찾고 q 로 닫는다. type cd 로 cd 가 셸 안의 명령임을 확인하고, help cd 로 사용법 첫 줄을 읽는다.",
+        "name": "터미널",
+        "lines": [
+          "$ ls --help | head -n 1",
+          "Usage: ls [OPTION]... [FILE]...",
+          "$ man ls",
+          "$ type cd",
+          "cd is a shell builtin",
+          "$ help cd | head -n 1",
+          "cd: cd [-L|[-P [-e]] [-@]] [dir]"
+        ],
+        "scenes": [
+          {
+            "caption": "help 옵션으로 사용법을 찍고, head 로 첫 줄만 남깁니다.",
+            "mark": [
+              1,
+              2
+            ]
+          },
+          {
+            "caption": "대괄호 안은 빼도 되고, 점 세 개는 여러 개 적어도 된다는 뜻입니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "[OPTION]...",
+                "value": "옵션은 없어도, 여러 개여도 됨"
+              },
+              {
+                "label": "[FILE]...",
+                "value": "파일도 없어도, 여러 개여도 됨"
+              }
+            ]
+          },
+          {
+            "caption": "man 은 자세한 설명서를 엽니다. 안에서 슬래시로 찾고 q 로 닫습니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "설명서 순서",
+                "value": "NAME, SYNOPSIS, DESCRIPTION"
+              },
+              {
+                "label": "안에서 쓰는 키",
+                "value": "/낱말 찾기, n 다음, q 닫기"
+              }
+            ]
+          },
+          {
+            "caption": "type 으로 확인하니 cd 는 셸 안에 들어 있는 명령입니다.",
+            "mark": [
+              4,
+              5
+            ],
+            "side": [
+              {
+                "label": "cd 의 정체",
+                "value": "셸 안에 든 명령"
+              }
+            ]
+          },
+          {
+            "caption": "셸 안의 명령은 bash 에서 help 로 사용법을 읽습니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "cd 의 정체",
+                "value": "셸 안에 든 명령"
+              },
+              {
+                "label": "읽는 법",
+                "value": "help cd"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "옵션이 기억나지 않으면 명령 뒤에 `--help` 를 붙입니다. 길게 나오니 `| head -n 1` 처럼 앞의 몇 줄만 잘라 읽어도 됩니다. 첫 줄 `Usage: ls [OPTION]... [FILE]...` 에서 대괄호 안은 빼도 되는 것이고, `...` 은 여러 개 적어도 된다는 표시입니다. 그래서 `ls`, `ls -l`, `ls -l app docs` 가 모두 맞는 꼴입니다.",
+        "자세한 설명은 `man ls` 처럼 `man`(manual)으로 엽니다. 이름(NAME), 쓰는 꼴(SYNOPSIS), 설명(DESCRIPTION) 순서로 나오고, 옵션은 대개 DESCRIPTION 이나 OPTIONS 아래에 하나씩 풀려 있습니다. 화면 안에서 `/` 뒤에 낱말을 치면 찾고, `n` 은 다음 찾은 곳, `q` 는 닫기입니다. 어떤 명령을 써야 할지 모르면 `man -k copy` 처럼 설명에 그 낱말이 든 명령을 찾습니다.",
+        "`cd` 는 셸 안에 들어 있는 명령이라, `man cd` 를 치면 설명서가 없다고 나오거나 bash 설명서의 한 부분이 나오는 등 시스템마다 다릅니다. 확실한 것은 `type cd` 로 정체를 확인하고, bash 에서는 `help cd` 로 사용법을 읽는 것입니다. 이 글의 출력은 Ubuntu 같은 리눅스에 흔한 GNU 도구 기준이고, macOS 의 `ls` 처럼 `--help` 를 받지 않는 명령도 있습니다."
+      ],
+      "ask": "처음 보는 명령의 사용법은 어떻게 알아보나요?",
+      "answer": "먼저 명령 뒤에 `--help` 를 붙여 짧은 사용법을 읽습니다. 대괄호는 빼도 되는 것, 점 세 개는 여러 개 적어도 된다는 뜻입니다. 자세한 것은 `man` 으로 설명서를 열어 `/` 로 찾습니다. `cd` 처럼 셸 안에 든 명령은 `type` 으로 확인하고, bash 에서는 `help` 로 읽습니다.",
+      "checks": [
+        "`--help` 와 `man` 을 구분했다",
+        "사용법의 대괄호와 점 세 개를 읽을 줄 안다",
+        "셸 안의 명령은 `help` 로 읽는다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "manual",
+          "note": "명령의 자세한 설명서. `man` 이 이 말의 줄임"
+        },
+        {
+          "term": "usage",
+          "note": "명령을 쓰는 꼴을 짧게 적은 것"
+        },
+        {
+          "term": "synopsis",
+          "note": "설명서에서 명령을 쓰는 꼴을 적은 부분"
+        },
+        {
+          "term": "builtin",
+          "note": "셸 안에 들어 있는 명령"
+        }
+      ]
+    }
+  ]
+}
