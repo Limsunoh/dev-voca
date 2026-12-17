@@ -1,0 +1,665 @@
+{
+  "slug": "nginx-config",
+  "code": "C26",
+  "area": "cloud",
+  "title": "Nginx 설정 읽기",
+  "summary": "요청이 어느 블록을 지나 앱까지 가는지 따라갑니다",
+  "words": [
+    "include"
+  ],
+  "sources": [
+    "nginx 문서: Beginner's Guide",
+    "nginx 문서: How nginx processes a request, Server names",
+    "nginx 문서: ngx_http_core_module (listen, server_name, location, root)",
+    "nginx 문서: ngx_http_proxy_module (proxy_pass, proxy_set_header)",
+    "nginx 문서: Command-line parameters (-t, -s reload)",
+    "RFC 9110 15.6.3(502 Bad Gateway), 15.6.5(504 Gateway Timeout)"
+  ],
+  "cards": [
+    {
+      "title": "Nginx 설정 파일은 어떻게 생겼나요?",
+      "summary": "지시어는 세미콜론으로 끝나는 한 줄이고, 블록은 중괄호로 다른 지시어를 감쌉니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "events 와 http 블록이 든 Nginx 설정 파일. listen 80 과 server_name 같은 지시어 한 줄을 먼저 짚고, 그것을 감싼 http, server, location 블록을 차례로 짚는다. 이어서 root 가 파일을 찾을 폴더라는 것과 맨 위 events 블록을 짚는다.",
+        "name": "nginx.conf",
+        "lines": [
+          "events {}",
+          "http {",
+          "    server {",
+          "        listen 80;",
+          "        server_name shop.example.com;",
+          "        location / {",
+          "            root /var/www/shop;",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "지시어는 이름과 값을 적고 세미콜론으로 끝냅니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "이름",
+                "value": "listen"
+              },
+              {
+                "label": "값",
+                "value": "80"
+              }
+            ]
+          },
+          {
+            "caption": "server_name 은 이 사이트가 받을 주소 이름입니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "이름",
+                "value": "server_name"
+              },
+              {
+                "label": "값",
+                "value": "shop.example.com"
+              }
+            ]
+          },
+          {
+            "caption": "중괄호로 다른 지시어를 감싸면 블록입니다. http 는 웹 설정을 담습니다.",
+            "mark": [
+              2,
+              10
+            ],
+            "side": [
+              {
+                "label": "블록",
+                "value": "http"
+              },
+              {
+                "label": "담는 것",
+                "value": "server 블록"
+              }
+            ]
+          },
+          {
+            "caption": "server 블록 하나가 사이트 하나를 맡습니다.",
+            "mark": [
+              3,
+              9
+            ],
+            "side": [
+              {
+                "label": "블록",
+                "value": "server"
+              },
+              {
+                "label": "담는 것",
+                "value": "listen, location"
+              }
+            ]
+          },
+          {
+            "caption": "location 블록은 경로마다 할 일을 정합니다. 슬래시 하나는 모든 경로에 맞습니다.",
+            "mark": [
+              6,
+              8
+            ],
+            "side": [
+              {
+                "label": "블록",
+                "value": "location /"
+              },
+              {
+                "label": "담는 것",
+                "value": "root"
+              }
+            ]
+          },
+          {
+            "caption": "root 는 파일을 찾을 폴더입니다. 요청한 경로를 이 폴더 뒤에 붙여 파일을 찾습니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "이름",
+                "value": "root"
+              },
+              {
+                "label": "값",
+                "value": "/var/www/shop"
+              }
+            ]
+          },
+          {
+            "caption": "맨 위 events 도 꼭 있어야 하는 블록입니다. 비우면 기본값을 씁니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "블록",
+                "value": "events"
+              },
+              {
+                "label": "담는 것",
+                "value": "비어 있음"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "Nginx(엔진엑스)는 요청을 받아 파일을 내주거나, 뒤에 있는 앱 서버로 넘겨 주는 웹 서버입니다. 무엇을 할지는 모두 설정 파일에 적습니다. 리눅스에 패키지로 설치하면 보통 `/etc/nginx/nginx.conf` 가 시작점이고, 이 파일이 `include` 로 다른 파일을 불러옵니다. Ubuntu 에서는 사이트마다의 설정을 주로 `sites-enabled` 폴더에 둡니다.",
+        "설정은 지시어로 이루어집니다. 지시어는 이름과 값을 적고 세미콜론(;)으로 끝내는 한 줄입니다. 이름 뒤에 중괄호를 열면 블록이 되어, 안에 다른 지시어를 담습니다. `http` 안에 `server`, `server` 안에 `location` 이 들어가는 겹친 모양입니다. 바깥 블록에 적은 값은 보통 안쪽 블록이 물려받습니다.",
+        "고친 뒤에는 `sudo nginx -t` 로 문법부터 검사합니다. 세미콜론 하나가 빠져도 어느 파일 몇째 줄인지 알려 줍니다. 통과하면 `sudo nginx -s reload` 로 새 설정을 읽게 합니다. 이 방법은 처리 중인 요청을 끊지 않고 설정을 바꿉니다."
+      ],
+      "ask": "Nginx 설정 파일에서 지시어와 블록이 무엇인지 설명해 주세요.",
+      "answer": "지시어는 `listen 80;` 처럼 이름과 값을 적고 세미콜론으로 끝내는 설정 한 줄입니다. 블록은 중괄호로 다른 지시어를 감싼 것으로, `http` 안에 `server`, `server` 안에 `location` 이 겹쳐 들어갑니다. 바깥에 적은 값은 보통 안쪽이 물려받습니다. 고친 뒤에는 `nginx -t` 로 검사하고 reload 로 반영합니다.",
+      "checks": [
+        "지시어는 세미콜론으로 끝나는 한 줄이다",
+        "블록은 http, server, location 순서로 겹친다",
+        "`nginx -t` 로 검사한 뒤 다시 읽게 한다"
+      ],
+      "terms": [
+        {
+          "term": "directive",
+          "note": "설정 파일에 적는 명령 한 줄"
+        },
+        {
+          "term": "block",
+          "note": "중괄호로 다른 지시어를 감싼 묶음"
+        },
+        {
+          "term": "reload",
+          "note": "멈추지 않고 설정을 다시 읽기"
+        }
+      ]
+    },
+    {
+      "title": "요청은 어느 server 와 location 으로 가나요?",
+      "summary": "포트와 이름으로 server 를 고르고, 그 안에서 경로가 가장 길게 맞는 location 을 고릅니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "server 블록 두 개가 든 설정. shop.example.com/cart 요청은 1번 server 의 location / 가 받는다. /api/items 요청은 더 길게 맞는 location /api/ 가 받는다. blog.example.com 요청은 2번 server 가 받는다. 이름이 맞지 않는 IP 주소 요청은 먼저 나온 1번 server 가 받는다.",
+        "name": "sites.conf",
+        "lines": [
+          "server {",
+          "    listen 80;",
+          "    server_name shop.example.com;",
+          "    location / {",
+          "        root /var/www/shop;",
+          "    }",
+          "    location /api/ {",
+          "        proxy_pass http://127.0.0.1:8000;",
+          "    }",
+          "}",
+          "server {",
+          "    listen 80;",
+          "    server_name blog.example.com;",
+          "    root /var/www/blog;",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "shop 사이트의 장바구니 경로로 80번 포트에 요청이 왔습니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "Host",
+                "value": "shop.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/cart"
+              },
+              {
+                "label": "고른 곳",
+                "value": "아직 없음"
+              }
+            ]
+          },
+          {
+            "caption": "80번을 듣고 이름이 맞는 1번 server 가 받습니다.",
+            "mark": [
+              1,
+              2,
+              3
+            ],
+            "side": [
+              {
+                "label": "Host",
+                "value": "shop.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/cart"
+              },
+              {
+                "label": "고른 곳",
+                "value": "1번 server"
+              }
+            ]
+          },
+          {
+            "caption": "장바구니 경로에 맞는 location 은 슬래시 하나뿐이라 이것을 씁니다.",
+            "mark": [
+              4,
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "Host",
+                "value": "shop.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/cart"
+              },
+              {
+                "label": "고른 곳",
+                "value": "1번 server, location /"
+              }
+            ]
+          },
+          {
+            "caption": "다음 요청은 같은 사이트의 api 아래 items 경로입니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "Host",
+                "value": "shop.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/api/items"
+              },
+              {
+                "label": "고른 곳",
+                "value": "아직 없음"
+              }
+            ]
+          },
+          {
+            "caption": "슬래시와 api 두 location 이 다 맞습니다. 더 길게 맞는 api 쪽이 받습니다.",
+            "mark": [
+              4,
+              7
+            ],
+            "side": [
+              {
+                "label": "Host",
+                "value": "shop.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/api/items"
+              },
+              {
+                "label": "고른 곳",
+                "value": "1번 server, location /api/"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 blog 사이트로 요청이 왔습니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "Host",
+                "value": "blog.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/"
+              },
+              {
+                "label": "고른 곳",
+                "value": "아직 없음"
+              }
+            ]
+          },
+          {
+            "caption": "이름이 맞는 2번 server 가 받습니다.",
+            "mark": [
+              11,
+              12,
+              13
+            ],
+            "side": [
+              {
+                "label": "Host",
+                "value": "blog.example.com"
+              },
+              {
+                "label": "경로",
+                "value": "/"
+              },
+              {
+                "label": "고른 곳",
+                "value": "2번 server"
+              }
+            ]
+          },
+          {
+            "caption": "이름 대신 IP 주소로 요청하면 Host 에 IP 주소가 적힙니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "Host",
+                "value": "203.0.113.7"
+              },
+              {
+                "label": "경로",
+                "value": "/"
+              },
+              {
+                "label": "고른 곳",
+                "value": "아직 없음"
+              }
+            ]
+          },
+          {
+            "caption": "맞는 이름이 없어 80번에서 먼저 나온 1번 server 가 받습니다.",
+            "mark": [
+              1,
+              2,
+              3
+            ],
+            "side": [
+              {
+                "label": "Host",
+                "value": "203.0.113.7"
+              },
+              {
+                "label": "경로",
+                "value": "/"
+              },
+              {
+                "label": "고른 곳",
+                "value": "1번 server"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "Nginx 한 대가 여러 사이트를 맡을 수 있습니다. 요청이 오면 먼저 받을 `server` 블록을 고릅니다. 요청이 들어온 포트를 `listen` 과 비교하고, 그중에서 Host 헤더를 `server_name` 과 비교합니다. Host 헤더는 브라우저가 주소창의 이름을 적어 보내는 줄입니다. 맞는 이름이 없으면 그 포트의 기본 서버가 받습니다. `listen 80 default_server;` 로 정하지 않았다면 설정에서 먼저 나온 `server` 가 기본입니다.",
+        "다음은 고른 `server` 안에서 `location` 을 정합니다. `location /api/` 처럼 경로의 앞부분(prefix)을 적은 것은 요청 경로가 그 글자로 시작하면 맞습니다. 여럿이 맞으면 가장 길게 맞는 것이 이깁니다. `/api/items` 는 `/` 와 `/api/` 로 모두 시작하니 `/api/` 가 받습니다. `location /` 은 모든 경로에 맞아서, 다른 것이 없을 때 받아 주는 자리가 됩니다.",
+        "기호가 붙은 `location` 도 있습니다. `location = /login` 은 경로가 똑같을 때만 맞고, 맞으면 그것으로 정해집니다. `location ~ \\.php$` 의 `~` 는 정규식(글자의 무늬를 적은 식)으로 맞춘다는 뜻이고, 이 줄은 .php 로 끝나는 경로에 맞습니다. 정규식이 맞으면 기호 없는 `location` 보다 먼저 쓰입니다. 그래서 엉뚱한 블록이 요청을 받으면 `~` 가 붙은 줄부터 찾습니다."
+      ],
+      "ask": "Nginx가 요청을 받을 server 와 location 을 고르는 순서를 설명해 주세요.",
+      "answer": "먼저 요청이 들어온 포트를 `listen` 과, Host 헤더를 `server_name` 과 비교해 `server` 를 고릅니다. 맞는 이름이 없으면 그 포트의 기본 서버가 받습니다. 그 안에서는 경로 앞부분이 가장 길게 맞는 `location` 을 고릅니다. 다만 `=` 로 똑같이 맞은 것이 가장 먼저이고, `~` 정규식이 맞으면 기호 없는 것보다 우선합니다.",
+      "checks": [
+        "포트와 Host 헤더로 server 를 고른다",
+        "맞는 이름이 없으면 기본 서버가 받는다",
+        "가장 길게 맞는 location 이 이긴다"
+      ],
+      "terms": [
+        {
+          "term": "host header",
+          "note": "요청이 찾아온 사이트 이름을 담는 헤더"
+        },
+        {
+          "term": "prefix",
+          "note": "앞부분. 경로가 이 글자로 시작하는지 비교한다"
+        },
+        {
+          "term": "regular expression",
+          "note": "글자의 무늬를 적어 맞춰 보는 식"
+        },
+        {
+          "term": "default server",
+          "note": "맞는 이름이 없을 때 요청을 받는 server 블록"
+        }
+      ]
+    },
+    {
+      "title": "proxy_pass 는 무엇을 하나요?",
+      "summary": "받은 요청을 뒤의 앱 서버에 넘기고 답을 돌려줍니다. 주소 끝의 / 하나로 넘기는 경로가 달라집니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "브라우저, Nginx, 앱 서버가 주고받는다. proxy_pass 주소 끝에 경로가 없으면 /api/items 가 그대로 앱에 가고 200 이 돌아온다. 끝에 / 를 붙이면 /items 로 바뀌어 가고, 앱이 그 경로를 몰라 브라우저에 404 가 돌아온다.",
+        "actors": [
+          "브라우저",
+          "Nginx",
+          "앱 서버"
+        ],
+        "scenes": [
+          {
+            "caption": "브라우저가 Nginx 에 상품 목록 경로를 요청합니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "Nginx",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "proxy_pass 주소 끝에 경로가 없으면 받은 경로를 그대로 넘깁니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "앱 서버",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "앱은 Nginx 에게 답합니다. 브라우저와 직접 말하지 않습니다.",
+            "send": [
+              {
+                "from": "앱 서버",
+                "to": "Nginx",
+                "label": "200 상품 목록"
+              }
+            ]
+          },
+          {
+            "caption": "Nginx 는 받은 답을 브라우저에 돌려줍니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "브라우저",
+                "label": "200 상품 목록"
+              }
+            ]
+          },
+          {
+            "caption": "같은 요청입니다. 이번에는 proxy_pass 주소 끝에 슬래시를 붙였습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "Nginx",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "location 에 맞은 api 부분이 슬래시 하나로 바뀌어 앞의 api 가 빠집니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "앱 서버",
+                "label": "GET /items"
+              }
+            ]
+          },
+          {
+            "caption": "앱이 api 가 붙은 경로만 안다면 404 가 돌아옵니다.",
+            "send": [
+              {
+                "from": "앱 서버",
+                "to": "Nginx",
+                "label": "404 없음"
+              }
+            ]
+          },
+          {
+            "caption": "브라우저에도 404 가 갑니다. 끝의 슬래시 하나가 만든 차이입니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "브라우저",
+                "label": "404 없음"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`proxy_pass` 는 받은 요청을 다른 서버에 대신 보내고, 돌아온 답을 브라우저에 넘겨 주는 지시어입니다. 이렇게 앞에서 받아 뒤로 넘기는 역할을 리버스 프록시라고 합니다. Nginx 문서는 뒤에 있는 앱 서버를 업스트림(upstream)이라고 부릅니다. 앱은 `127.0.0.1:8000` 처럼 밖에서 닿지 않는 곳에 두고, 바깥 요청은 Nginx 만 받게 하는 경우가 많습니다.",
+        "주소 끝의 `/` 하나가 넘기는 경로를 바꿉니다. `proxy_pass http://127.0.0.1:8000;` 처럼 포트 뒤에 아무것도 없으면 경로를 그대로 넘겨서, `/api/items` 가 `/api/items` 로 갑니다. `proxy_pass http://127.0.0.1:8000/;` 처럼 `/` 를 붙이면 `location /api/` 에 맞은 부분이 `/` 로 바뀌어 `/items` 가 갑니다. 앱이 어느 경로를 기다리는지 확인하고 둘 중 하나를 고릅니다.",
+        "기본 설정에서 Nginx 는 앱에 보내는 Host 헤더를 `127.0.0.1:8000` 처럼 `proxy_pass` 의 주소로 바꿉니다. 앱이 보기에는 요청한 쪽도 Nginx 입니다. 그래서 보통 `proxy_set_header Host $host;` 로 원래 이름을, `proxy_set_header X-Real-IP $remote_addr;` 로 사용자의 IP 를 함께 전합니다."
+      ],
+      "ask": "Nginx의 proxy_pass 가 하는 일과 주소 끝 / 의 차이를 설명해 주세요.",
+      "answer": "`proxy_pass` 는 받은 요청을 뒤의 앱 서버로 넘기고, 받은 답을 브라우저에 돌려줍니다. 주소가 포트에서 끝나면 경로를 그대로 넘기고, 끝에 `/` 를 붙이면 `location` 에 맞은 부분을 `/` 로 바꿔 넘깁니다. 기본 설정에서는 Host 헤더가 `proxy_pass` 의 주소로 바뀌고 요청한 쪽도 Nginx 로 보이므로, `proxy_set_header` 로 원래 값을 전해 줍니다.",
+      "checks": [
+        "받은 요청을 앱 서버로 넘기고 답을 돌려준다",
+        "끝에 / 가 있으면 location 에 맞은 부분이 바뀐다",
+        "Host 와 사용자 IP 를 헤더로 따로 전한다"
+      ],
+      "terms": [
+        {
+          "term": "reverse proxy",
+          "note": "앞에서 요청을 받아 뒤의 서버로 넘기는 서버"
+        },
+        {
+          "term": "upstream",
+          "note": "Nginx 뒤에서 실제로 답을 만드는 서버"
+        },
+        {
+          "term": "header",
+          "note": "요청과 응답에 붙는 이름과 값의 줄"
+        }
+      ]
+    },
+    {
+      "title": "502 Bad Gateway 는 왜 나나요?",
+      "summary": "Nginx 가 뒤의 앱에서 쓸 만한 답을 못 받았다는 뜻입니다. 오류 로그를 읽고 앱에 직접 요청해 원인을 찾습니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "앱이 꺼진 채 요청이 오면 Nginx 의 8000번 연결이 거절되고 브라우저는 502 를 받는다. 앱을 켠 뒤에는 요청이 앱까지 넘어가지만, 앱이 답하기 전에 멈춰 연결이 끊기면 브라우저는 다시 502 를 받는다.",
+        "actors": [
+          "브라우저",
+          "Nginx",
+          "앱 서버"
+        ],
+        "scenes": [
+          {
+            "caption": "브라우저가 상품 목록을 요청합니다. 앱은 꺼져 있습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "Nginx",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "Nginx 가 proxy_pass 에 적힌 8000번 포트로 연결합니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "앱 서버",
+                "label": "8000번에 연결"
+              }
+            ]
+          },
+          {
+            "caption": "그 포트를 듣는 프로그램이 없어 연결이 거절됩니다.",
+            "send": [
+              {
+                "from": "앱 서버",
+                "to": "Nginx",
+                "label": "연결 거절"
+              }
+            ]
+          },
+          {
+            "caption": "Nginx 는 502 로 답하고, 까닭을 오류 로그에 적습니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "브라우저",
+                "label": "502 Bad Gateway"
+              }
+            ]
+          },
+          {
+            "caption": "앱을 다시 켠 뒤 같은 요청을 보냅니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "Nginx",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 연결되어 요청이 앱까지 넘어갑니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "앱 서버",
+                "label": "GET /api/items"
+              }
+            ]
+          },
+          {
+            "caption": "앱이 답을 보내기 전에 멈춰 연결이 끊깁니다.",
+            "send": [
+              {
+                "from": "앱 서버",
+                "to": "Nginx",
+                "label": "연결 끊김"
+              }
+            ]
+          },
+          {
+            "caption": "이때도 502 입니다. 둘은 오류 로그의 문장으로 구분합니다.",
+            "send": [
+              {
+                "from": "Nginx",
+                "to": "브라우저",
+                "label": "502 Bad Gateway"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "502 Bad Gateway 는 Nginx 가 뒤의 앱에서 쓸 만한 답을 받지 못했을 때 보내는 상태 코드입니다. Nginx 자체는 살아 있고 문제는 그 뒤에 있습니다. 흔한 까닭은 앱이 꺼졌거나, `proxy_pass` 의 포트와 앱이 듣는 포트가 다른 것입니다. 앱이 답하는 도중에 죽어도 502 가 납니다. 앱의 답이 너무 늦어 기다리기를 그만두면 504 가 됩니다.",
+        "먼저 Nginx 의 오류 로그를 읽습니다. 패키지로 설치했다면 보통 `/var/log/nginx/error.log` 이고, `sudo tail -n 20 /var/log/nginx/error.log` 로 마지막 20줄을 꺼냅니다. 리눅스에서 `connect() failed (111: Connection refused)` 가 있으면 그 주소를 듣는 프로그램이 없다는 뜻입니다. `upstream prematurely closed connection` 은 앱이 답하다 연결을 끊은 경우입니다. 줄 뒤쪽의 `upstream:` 에 Nginx 가 찾아간 주소가 적혀 있습니다.",
+        "다음은 서버 안에서 앱에 직접 요청합니다. `curl -i http://127.0.0.1:8000/` 이 응답을 받으면 앱은 살아 있으니 `proxy_pass` 의 주소를 다시 확인합니다. 연결이 거절되면 `sudo ss -ltnp` 로 그 포트를 듣는 프로세스가 있는지 찾고, 앱의 로그에서 꺼진 까닭을 읽습니다. Nginx 를 Docker 컨테이너로 띄웠다면 그 안의 `127.0.0.1` 은 Nginx 컨테이너 자신이라 앱에 닿지 못합니다."
+      ],
+      "ask": "Nginx에서 502 Bad Gateway 가 날 때 원인을 찾는 순서를 말해 주세요.",
+      "answer": "502 는 Nginx 가 뒤의 앱에서 쓸 만한 답을 받지 못했다는 뜻입니다. 먼저 Nginx 오류 로그에서 Connection refused 처럼 연결이 거절됐는지, 앱이 도중에 연결을 끊었는지 확인합니다. 그다음 서버 안에서 curl 로 앱에 직접 요청해서, 앱이 꺼졌는지 아니면 `proxy_pass` 의 주소나 포트가 틀렸는지 가립니다.",
+      "checks": [
+        "502 는 뒤의 앱에서 답을 못 받았다는 뜻이다",
+        "오류 로그에서 까닭을 먼저 읽는다",
+        "앱에 직접 요청해 앱과 설정 중 어디가 문제인지 가린다"
+      ],
+      "terms": [
+        {
+          "term": "bad gateway",
+          "note": "뒤의 서버에서 쓸 만한 답을 못 받았다는 오류"
+        },
+        {
+          "term": "error log",
+          "note": "오류와 경고를 적어 두는 로그 파일"
+        },
+        {
+          "term": "connection refused",
+          "note": "그 포트를 듣는 프로그램이 없어 연결이 거절됨"
+        }
+      ]
+    }
+  ]
+}
