@@ -1,0 +1,559 @@
+{
+  "slug": "browser-rendering",
+  "code": "B24",
+  "area": "web",
+  "title": "브라우저가 화면을 그리는 순서",
+  "summary": "HTML 글자가 화면의 픽셀이 되기까지 거치는 단계",
+  "words": [
+    "pixel",
+    "defer"
+  ],
+  "sources": [
+    "HTML Living Standard: 13.2 Parsing HTML documents, 4.12.1 The script element(보통의 script 는 파싱을 멈춘다, defer 는 파싱이 끝난 뒤 실행)",
+    "CSS Object Model (CSSOM), W3C",
+    "CSS Cascading and Inheritance Level 4(물려받는 속성: font-size, color), CSS Display Level 3(display: none 은 상자를 만들지 않는다), CSS2.1 visibility(hidden 은 자리를 차지한다)",
+    "MDN Web Docs: Critical rendering path, Populating the page: how browsers work, Reflow(Firefox 가 배치를 부르는 이름)",
+    "web.dev: Rendering performance(픽셀 파이프라인: JS, 스타일, 배치, 그리기, 합성), Avoid large, complex layouts and layout thrashing, Stick to compositor-only properties and manage layer count, Render-blocking CSS",
+    "Chrome DevTools 문서: Performance 패널(Layout, Paint 이벤트)"
+  ],
+  "cards": [
+    {
+      "title": "DOM은 어떻게 만들어지나요?",
+      "summary": "브라우저가 HTML 글자를 위에서부터 읽어 태그마다 노드를 만들고, 그 노드들을 트리로 잇습니다. 이 트리가 DOM입니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "브라우저가 HTML을 위에서부터 읽으며 노드를 하나씩 붙인다. html 아래에 head와 body가 붙는다. head 아래에는 title이, body 아래에는 h1과 p가 붙어 노드 여섯 개가 트리 하나가 된다.",
+        "nodes": [
+          {
+            "id": "html",
+            "label": "html",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "head",
+            "label": "head",
+            "x": 25,
+            "y": 30
+          },
+          {
+            "id": "body",
+            "label": "body",
+            "x": 70,
+            "y": 30
+          },
+          {
+            "id": "title",
+            "label": "title",
+            "x": 25,
+            "y": 60
+          },
+          {
+            "id": "h1",
+            "label": "h1",
+            "x": 55,
+            "y": 60
+          },
+          {
+            "id": "p",
+            "label": "p",
+            "x": 85,
+            "y": 60
+          }
+        ],
+        "edges": [
+          {
+            "id": "html-head",
+            "from": "html",
+            "to": "head"
+          },
+          {
+            "id": "html-body",
+            "from": "html",
+            "to": "body"
+          },
+          {
+            "id": "head-title",
+            "from": "head",
+            "to": "title"
+          },
+          {
+            "id": "body-h1",
+            "from": "body",
+            "to": "h1"
+          },
+          {
+            "id": "body-p",
+            "from": "body",
+            "to": "p"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "html 태그를 읽고 맨 위 노드를 만듭니다.",
+            "hide": [
+              "head",
+              "body",
+              "title",
+              "h1",
+              "p"
+            ],
+            "mark": [
+              "html"
+            ]
+          },
+          {
+            "caption": "다음 줄의 head는 html 안에 있으니 html의 자식이 됩니다.",
+            "show": [
+              "head"
+            ],
+            "mark": [
+              "head"
+            ]
+          },
+          {
+            "caption": "title은 head 안에 있어 head 아래에 붙습니다.",
+            "show": [
+              "title"
+            ],
+            "mark": [
+              "title"
+            ]
+          },
+          {
+            "caption": "head가 닫히고 body가 열립니다. body도 html의 자식입니다.",
+            "show": [
+              "body"
+            ],
+            "mark": [
+              "body"
+            ]
+          },
+          {
+            "caption": "body 안의 h1이 body 아래에 붙습니다.",
+            "show": [
+              "h1"
+            ],
+            "mark": [
+              "h1"
+            ]
+          },
+          {
+            "caption": "이어서 p가 h1 옆, 같은 body 아래에 붙습니다.",
+            "show": [
+              "p"
+            ],
+            "mark": [
+              "p"
+            ]
+          },
+          {
+            "caption": "끝까지 읽으면 노드 여섯 개가 트리 하나로 이어집니다. 이것이 DOM입니다.",
+            "mark": [
+              "html",
+              "head",
+              "body",
+              "title",
+              "h1",
+              "p"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "브라우저가 HTML을 받아 화면에 그려 내는 일을 렌더링(rendering)이라고 합니다. 렌더링은 글자 읽기에서 시작합니다. 서버가 보낸 HTML은 긴 글자일 뿐이라서, 브라우저는 이것을 위에서부터 읽으며 태그를 찾습니다. 태그 하나는 노드 하나가 됩니다. 다른 태그 안에 든 태그는 그 노드의 자식으로 붙습니다. 글자를 읽어 구조로 바꾸는 이 일을 파싱(parsing)이라고 합니다.",
+        "다 만든 트리가 DOM(Document Object Model)입니다. 문서를 프로그램이 다룰 수 있는 객체의 모형으로 나타냈다는 뜻입니다. 태그 안의 글자도 텍스트 노드가 되지만, 그림에서는 뺐습니다. 자바스크립트의 `document.querySelector('h1')` 은 이 트리에서 노드를 찾습니다. 찾은 노드의 `textContent` 를 바꾸면 화면의 글자도 바뀝니다.",
+        "읽다가 `<script>` 태그를 만나면 브라우저는 보통 파싱을 멈춥니다. 스크립트가 DOM을 바꿀 수 있어서, 파일을 받아 실행할 때까지 기다리는 것입니다. 그동안 아래쪽 노드는 만들어지지 않습니다. 그래서 script 태그에 `defer` 속성을 붙이곤 합니다. defer는 미룬다는 뜻입니다. 파일은 파싱과 함께 받되, 실행은 파싱이 끝난 뒤로 미룹니다."
+      ],
+      "ask": "DOM이 무엇이고 어떻게 만들어지는지 설명해 주세요.",
+      "answer": "DOM은 브라우저가 HTML을 읽어 만든 노드의 트리입니다. 브라우저는 HTML을 위에서부터 파싱하면서 태그마다 노드를 만들고, 안에 든 태그는 자식으로 붙입니다. 자바스크립트는 이 트리에서 노드를 찾아 바꿉니다. 파싱하다 script 태그를 만나면 보통 멈추므로, defer를 붙여 실행을 파싱 뒤로 미룹니다.",
+      "checks": [
+        "HTML을 읽어 노드의 트리로 만든다",
+        "안에 든 태그는 자식 노드가 된다",
+        "script 태그가 파싱을 멈출 수 있다"
+      ],
+      "terms": [
+        {
+          "term": "rendering",
+          "note": "HTML을 화면에 그려 내는 일"
+        },
+        {
+          "term": "DOM",
+          "note": "HTML을 읽어 만든 노드의 트리"
+        },
+        {
+          "term": "parsing",
+          "note": "글자를 읽어 구조로 바꾸는 일"
+        },
+        {
+          "term": "node",
+          "note": "트리를 이루는 하나하나의 점"
+        }
+      ]
+    },
+    {
+      "title": "CSSOM과 렌더 트리는 무엇인가요?",
+      "summary": "CSS도 읽어 CSSOM을 만듭니다. DOM 노드마다 맞는 규칙을 붙이고, 화면에 자리를 차지할 것만 모은 것이 렌더 트리입니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "body 아래에 h1, p, 품절 표시 p.sold가 있는 DOM. body에 글자 크기 16px이 붙고, p는 그 값을 물려받고, h1에는 남색이 붙는다. display: none인 p.sold가 빠지고, 남은 세 노드가 렌더 트리가 된다.",
+        "nodes": [
+          {
+            "id": "body",
+            "label": "body",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "h1",
+            "label": "h1",
+            "x": 20,
+            "y": 30
+          },
+          {
+            "id": "p",
+            "label": "p",
+            "x": 50,
+            "y": 30
+          },
+          {
+            "id": "sold",
+            "label": "p.sold",
+            "x": 80,
+            "y": 30
+          }
+        ],
+        "edges": [
+          {
+            "id": "body-h1",
+            "from": "body",
+            "to": "h1"
+          },
+          {
+            "id": "body-p",
+            "from": "body",
+            "to": "p"
+          },
+          {
+            "id": "body-sold",
+            "from": "body",
+            "to": "sold"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "DOM 노드 넷이 있습니다. 아직 모양 값은 없습니다.",
+            "mark": []
+          },
+          {
+            "caption": "CSS 규칙에 따라 body에 글자 크기 16픽셀이 붙습니다.",
+            "set": {
+              "body": "body 16px"
+            },
+            "mark": [
+              "body"
+            ]
+          },
+          {
+            "caption": "p에는 규칙이 없지만 부모 body의 16픽셀을 물려받습니다.",
+            "set": {
+              "p": "p 16px"
+            },
+            "mark": [
+              "p",
+              "body-p"
+            ]
+          },
+          {
+            "caption": "h1에는 h1 규칙의 남색이 붙습니다.",
+            "set": {
+              "h1": "h1 남색"
+            },
+            "mark": [
+              "h1"
+            ]
+          },
+          {
+            "caption": "품절 표시 문단은 display 를 none 으로 두어 렌더 트리에서 빠집니다.",
+            "hide": [
+              "sold"
+            ]
+          },
+          {
+            "caption": "남은 세 노드가 렌더 트리입니다. 이것만 화면에 그립니다.",
+            "mark": [
+              "body",
+              "h1",
+              "p"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "CSS도 서버에서 글자로 옵니다. 브라우저는 CSS도 파싱해서 선택자와 규칙을 정리한 구조를 만듭니다. 이것을 CSSOM(CSS Object Model)이라고 합니다. 그림은 앞 카드의 body에 품절 표시 `p.sold` 를 더한 문서입니다. CSS는 `body { font-size: 16px; }`, `h1 { color: navy; }`, `.sold { display: none; }` 세 규칙입니다.",
+        "다음으로 DOM의 노드마다 맞는 규칙을 찾아 최종 모양 값을 정합니다. 이 일을 스타일 계산이라고 합니다. 글자 크기와 색처럼 부모의 값을 물려받는 속성이 있어서, 그림의 p처럼 규칙이 없는 노드도 값을 갖습니다. 모양이 정해진 노드 가운데 화면에 자리를 차지할 것만 모은 트리가 렌더 트리입니다. `head` 안의 태그와 `display: none` 인 요소는 빠집니다. `visibility: hidden` 인 요소는 안 보일 뿐 자리는 차지하므로 남습니다.",
+        "CSS는 보통 첫 화면을 막습니다. 규칙을 다 알아야 모양을 정할 수 있어서, 브라우저는 head에 걸린 CSS 파일을 다 받기 전에는 화면을 그리지 않습니다. CSS 파일이 크거나 늦게 오면 그만큼 빈 화면이 길어집니다."
+      ],
+      "ask": "CSSOM과 렌더 트리가 무엇인지 DOM과 이어서 설명해 주세요.",
+      "answer": "CSSOM은 브라우저가 CSS를 읽어 규칙을 정리한 구조입니다. 브라우저는 DOM의 노드마다 맞는 규칙을 붙이고, 부모에게서 물려받는 값도 채워 모양을 정합니다. 그중 화면에 자리를 차지할 노드만 모은 것이 렌더 트리입니다. display: none인 요소와 head 안의 태그는 빠집니다.",
+      "checks": [
+        "CSS를 읽어 CSSOM을 만든다",
+        "노드에 규칙을 붙이고, 물려받는 값도 있다",
+        "display: none인 요소는 렌더 트리에서 빠진다"
+      ],
+      "terms": [
+        {
+          "term": "CSSOM",
+          "note": "CSS를 읽어 규칙을 정리한 구조"
+        },
+        {
+          "term": "render tree",
+          "note": "화면에 자리를 차지할 노드만 모은 트리"
+        },
+        {
+          "term": "inherit",
+          "note": "부모의 값을 물려받다"
+        }
+      ]
+    },
+    {
+      "title": "배치와 그리기는 무엇을 하나요?",
+      "summary": "배치에서 상자마다 위치와 크기를 계산하고, 그리기에서 그 자리에 색과 글자를 칠한 뒤, 층을 겹쳐 화면에 냅니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "렌더 트리의 상자 셋을 배치하는 표. 화면 너비는 360px이다. h1은 위치 0, 0에 360 × 40으로 놓인다. p는 0, 40에 360 × 24로 놓인다. body는 두 높이를 더해 360 × 64가 된다.",
+        "columns": [
+          "상자",
+          "위치 x, y",
+          "너비 × 높이"
+        ],
+        "rows": [
+          [
+            "body",
+            "?",
+            "?"
+          ],
+          [
+            "h1",
+            "?",
+            "?"
+          ],
+          [
+            "p",
+            "?",
+            "?"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "배치 전에는 세 상자의 위치와 크기를 모릅니다. 화면 너비는 360픽셀입니다.",
+            "rows_shown": 3
+          },
+          {
+            "caption": "h1은 맨 위에 놓입니다. 너비는 360픽셀, 글자 한 줄이라 높이는 40픽셀입니다.",
+            "set": {
+              "r1c1": "0, 0",
+              "r1c2": "360 × 40"
+            },
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "p는 h1 바로 아래, 위에서 40픽셀 자리에 놓이고 높이는 24픽셀입니다.",
+            "set": {
+              "r2c1": "0, 40",
+              "r2c2": "360 × 24"
+            },
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "body는 두 자식을 담으므로 높이가 40 더하기 24, 64픽셀입니다.",
+            "set": {
+              "r0c1": "0, 0",
+              "r0c2": "360 × 64"
+            },
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "자리가 모두 정해졌습니다. 그리기는 이 값대로 색과 글자를 칠합니다.",
+            "mark": [
+              "c1",
+              "c2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "렌더 트리에는 모양 값은 있어도 자리가 없습니다. 화면에 그릴 노드는 각각 네모난 상자 하나로 다룹니다. 배치(layout)는 상자마다 화면의 어디에, 얼마나 크게 놓일지 계산하는 단계입니다. 너비는 보통 부모에게서 정해져 내려오고, 높이는 안에 든 내용으로 정해집니다. 그림에서 body의 높이가 두 자식 높이의 합인 까닭입니다. 그림의 높이는 알기 쉽게 정한 값입니다. 실제 높이는 글꼴과 여백에 따라 달라집니다. 파이어폭스는 이 단계를 리플로(reflow)라고 부릅니다.",
+        "그리기(paint)는 정해진 자리에 배경, 글자, 테두리, 그림자를 칠하는 단계입니다. 무엇을 어떤 순서로 칠할지 정한 뒤 픽셀로 바꿉니다. 픽셀은 화면을 이루는 작은 점 하나입니다.",
+        "마지막은 합성(composite)입니다. 브라우저는 페이지를 여러 층(layer)으로 나눠 칠하기도 하고, 이 층들을 순서대로 겹쳐 한 장의 화면을 만듭니다. 따로 층이 된 요소는 다른 층을 다시 칠하지 않고, 겹치는 위치만 바꿔 움직일 수 있습니다. 지금까지의 단계를 이으면 DOM과 CSSOM, 스타일 계산과 렌더 트리, 배치, 그리기, 합성 순서입니다."
+      ],
+      "ask": "배치, 그리기, 합성이 각각 무슨 일을 하는지 설명해 주세요.",
+      "answer": "배치는 렌더 트리의 상자마다 화면에서의 위치와 크기를 계산하는 단계입니다. 너비는 보통 부모에게서 받고, 높이는 내용으로 정해집니다. 그리기는 그 자리에 배경과 글자를 칠해 픽셀로 만드는 단계입니다. 합성은 여러 층으로 칠한 결과를 순서대로 겹쳐 한 화면으로 내는 단계입니다.",
+      "checks": [
+        "배치는 위치와 크기를 계산한다",
+        "그리기는 그 자리를 픽셀로 칠한다",
+        "합성은 여러 층을 겹쳐 한 화면으로 만든다"
+      ],
+      "terms": [
+        {
+          "term": "layout",
+          "note": "상자의 위치와 크기를 계산하는 단계"
+        },
+        {
+          "term": "reflow",
+          "note": "배치를 부르는 다른 이름"
+        },
+        {
+          "term": "paint",
+          "note": "정해진 자리에 색과 글자를 칠하는 단계"
+        },
+        {
+          "term": "composite",
+          "note": "여러 층을 겹쳐 한 화면으로 만드는 일"
+        },
+        {
+          "term": "layer",
+          "note": "따로 칠해서 겹치는 화면의 한 층"
+        }
+      ]
+    },
+    {
+      "title": "화면은 왜 느려지나요?",
+      "summary": "그린 뒤에 무언가 바꾸면 앞 단계를 다시 합니다. 배치부터 다시 하는 일이 잦을수록 느려집니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "JS, 스타일, 배치, 그리기, 합성이 위에서 아래로 이어져 있다. 너비를 바꾸면 스타일부터 합성까지 모두 다시 한다. 색을 바꾸면 배치를 건너뛴다. 따로 층이 된 요소를 transform으로 옮기면 스타일과 합성만 다시 한다. 크기 읽기와 바꾸기를 번갈아 하면 배치를 여러 번 한다.",
+        "nodes": [
+          {
+            "id": "js",
+            "label": "JS",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "style",
+            "label": "스타일",
+            "x": 50,
+            "y": 20
+          },
+          {
+            "id": "layout",
+            "label": "배치",
+            "x": 50,
+            "y": 40
+          },
+          {
+            "id": "paint",
+            "label": "그리기",
+            "x": 50,
+            "y": 60
+          },
+          {
+            "id": "comp",
+            "label": "합성",
+            "x": 50,
+            "y": 80
+          }
+        ],
+        "edges": [
+          {
+            "id": "js-style",
+            "from": "js",
+            "to": "style"
+          },
+          {
+            "id": "style-layout",
+            "from": "style",
+            "to": "layout"
+          },
+          {
+            "id": "layout-paint",
+            "from": "layout",
+            "to": "paint"
+          },
+          {
+            "id": "paint-comp",
+            "from": "paint",
+            "to": "comp"
+          }
+        ],
+        "directed": true,
+        "scenes": [
+          {
+            "caption": "JS가 이미 그린 화면의 무언가를 바꿨습니다. 아래 단계 일부를 다시 합니다.",
+            "mark": [
+              "js"
+            ]
+          },
+          {
+            "caption": "너비를 바꾸면 자리가 달라져 스타일부터 합성까지 모두 다시 합니다.",
+            "mark": [
+              "style",
+              "layout",
+              "paint",
+              "comp"
+            ]
+          },
+          {
+            "caption": "글자 색만 바꾸면 자리는 그대로라 배치를 건너뜁니다.",
+            "mark": [
+              "style",
+              "paint",
+              "comp"
+            ]
+          },
+          {
+            "caption": "따로 층이 된 요소를 transform으로 옮기면 스타일과 합성만 다시 합니다.",
+            "mark": [
+              "style",
+              "comp"
+            ]
+          },
+          {
+            "caption": "크기 읽기와 바꾸기를 번갈아 하면 한 번에 배치를 여러 번 합니다.",
+            "set": {
+              "layout": "배치 여러 번"
+            },
+            "mark": [
+              "layout"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "많은 화면은 1초에 60번 바뀝니다. 한 번 바뀔 때의 그림 한 장을 프레임(frame)이라고 합니다. 한 프레임에 쓸 수 있는 시간은 1000ms ÷ 60, 약 16.7ms입니다. 이미 그린 뒤에 자바스크립트가 DOM이나 스타일을 바꾸면 브라우저는 앞의 단계를 다시 합니다. 그림의 스타일은 바뀐 값에 맞는 CSS 규칙을 노드에 다시 붙여 모양 값을 정하는 스타일 계산입니다. 이 일이 그 시간을 넘기면 화면이 끊겨 보입니다. 너비나 글자 크기처럼 자리에 영향을 주는 것을 바꾸면 배치부터 다시 합니다. 한 상자가 커지면 아래 상자들이 줄줄이 밀리므로, 다시 계산할 범위도 넓어지기 쉽습니다.",
+        "배치를 쓸데없이 여러 번 시키는 코드도 있습니다. `offsetWidth` 처럼 크기를 읽는 값은 최신이어야 합니다. 그래서 바로 앞에서 스타일을 바꿨다면 브라우저가 그 자리에서 배치를 다시 합니다. 반복문 안에서 `el.offsetWidth` 를 읽고 `el.style.width` 를 바꾸기를 번갈아 하면, 항목이 100개일 때 배치를 100번 가까이 하게 됩니다. 이것을 레이아웃 스래싱(layout thrashing)이라고 합니다. 읽기를 먼저 모두 하고 바꾸기를 나중에 모아 하면 보통 한 번으로 줄어듭니다.",
+        "움직임은 `transform` 과 `opacity`(투명도)로 만드는 것이 보통 가볍습니다. 따로 층이 된 요소라면 배치와 그리기를 건너뛰고 합성만 다시 하기 때문입니다. 크롬 개발자 도구의 Performance 탭에서 기록하면, Layout과 Paint 같은 이름으로 어느 단계에 시간이 들었는지 확인할 수 있습니다."
+      ],
+      "ask": "화면을 바꿀 때 느려지는 이유와 피하는 방법을 설명해 주세요.",
+      "answer": "화면을 그린 뒤에 DOM이나 스타일을 바꾸면 브라우저는 앞 단계를 다시 합니다. 너비처럼 자리에 영향을 주는 값은 배치부터, 색은 그리기부터 다시 하므로 배치를 부르는 변경이 비쌉니다. 크기 읽기와 바꾸기를 번갈아 하면 배치를 여러 번 하게 되니, 읽기와 쓰기를 따로 모읍니다. 움직임은 transform과 opacity로 만듭니다.",
+      "checks": [
+        "바꾼 속성에 따라 다시 하는 단계가 다르다",
+        "읽기와 바꾸기를 번갈아 하면 배치가 여러 번 일어난다",
+        "움직임에는 transform과 opacity를 쓴다"
+      ],
+      "terms": [
+        {
+          "term": "frame",
+          "note": "화면이 한 번 바뀔 때의 그림 한 장"
+        },
+        {
+          "term": "layout thrashing",
+          "note": "읽기와 바꾸기를 번갈아 해서 배치를 거듭하는 일"
+        },
+        {
+          "term": "opacity",
+          "note": "요소가 비치는 정도, 투명도"
+        }
+      ]
+    }
+  ]
+}

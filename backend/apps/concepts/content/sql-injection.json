@@ -1,0 +1,515 @@
+{
+  "slug": "sql-injection",
+  "code": "B32",
+  "area": "security",
+  "title": "SQL 인젝션",
+  "summary": "입력한 글자가 SQL 명령이 되는 공격과 막는 법",
+  "words": [
+    "injection"
+  ],
+  "sources": [
+    "OWASP Cheat Sheet Series: SQL Injection Prevention Cheat Sheet",
+    "OWASP Cheat Sheet Series: Query Parameterization Cheat Sheet",
+    "Python 문서: sqlite3, How to use placeholders to bind values in SQL queries",
+    "SQLite 문서: SQL As Understood By SQLite, Operators",
+    "psycopg 문서: Passing parameters to SQL queries",
+    "Django 문서: Performing raw SQL queries",
+    "SQLAlchemy 문서: Using Textual SQL",
+    "MyBatis 3 문서: Mapper XML Files, String Substitution",
+    "그림의 코드는 Python sqlite3 와 Django 5.2.20(sqlite)로 돌려 결과를 맞춤"
+  ],
+  "cards": [
+    {
+      "title": "SQL 인젝션은 어떻게 일어나나요?",
+      "summary": "입력한 글자를 SQL 문장에 그대로 이어 붙이면, 따옴표 하나로 문장의 뜻이 바뀝니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "주문 표에 7번 손님의 양말과 8번 손님의 모자가 있다. 7번 손님의 주문을 찾는 코드가 입력을 문장에 이어 붙인다. 양말을 넣으면 양말 한 건이 나온다. 따옴표 하나를 넣으면 문법 오류가 난다. x' OR '1'='1 을 넣으면 8번 손님의 모자까지 두 건이 나온다.",
+        "name": "orders.py",
+        "lines": [
+          "from sqlite3 import connect",
+          "db = connect(\":memory:\")",
+          "db.executescript(\"\"\"",
+          "CREATE TABLE orders (id, user_id, item);",
+          "INSERT INTO orders VALUES (1, 7, '양말'),",
+          "  (2, 8, '모자');\"\"\")",
+          "q = input(\"상품 이름: \")",
+          "sql = (\"SELECT id, item FROM orders\"",
+          "       \" WHERE user_id = 7\"",
+          "       \" AND item = '\" + q + \"'\")",
+          "res = db.execute(sql)",
+          "print(res.fetchall())"
+        ],
+        "scenes": [
+          {
+            "caption": "표에 주문이 둘 있습니다. 손님 번호 7의 양말과 손님 번호 8의 모자입니다.",
+            "mark": [
+              5,
+              6
+            ]
+          },
+          {
+            "caption": "손님 번호 7의 주문을 찾는 코드입니다. 입력한 글자를 문장에 이어 붙입니다.",
+            "mark": [
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "caption": "양말을 넣으면 뜻대로 그 손님의 양말 한 건이 나옵니다.",
+            "mark": [
+              11,
+              12
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "양말"
+              },
+              {
+                "label": "문장 끝부분",
+                "value": "AND item = '양말'"
+              },
+              {
+                "label": "결과",
+                "value": "[(1, '양말')]"
+              }
+            ]
+          },
+          {
+            "caption": "따옴표 하나만 넣으면 문장이 깨져 SQL 문법 오류가 납니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "'"
+              },
+              {
+                "label": "문장 끝부분",
+                "value": "AND item = '''"
+              },
+              {
+                "label": "결과",
+                "value": "SQL 문법 오류"
+              }
+            ]
+          },
+          {
+            "caption": "따옴표와 OR 가 든 글자를 넣으면, 입력의 따옴표가 문장의 따옴표를 닫습니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "x' OR '1'='1"
+              },
+              {
+                "label": "문장 끝부분",
+                "value": "AND item = 'x' OR '1'='1'"
+              },
+              {
+                "label": "결과",
+                "value": "[(1, '양말'), (2, '모자')]"
+              }
+            ]
+          },
+          {
+            "caption": "AND 가 먼저 묶이고 뒤에 붙은 조건은 늘 참이라, 다른 손님의 모자까지 나옵니다.",
+            "mark": [
+              9,
+              10
+            ]
+          }
+        ]
+      },
+      "body": [
+        "SQL 인젝션은 사용자가 넣은 글자가 SQL 문장의 일부가 되어 실행되는 문제입니다. 인젝션(injection)은 밀어 넣는다는 뜻입니다. 코드가 입력을 따옴표 사이에 이어 붙이면, 입력에 든 따옴표가 문장의 따옴표를 닫아 버립니다. 그 뒤의 글자는 값이 아니라 SQL 명령으로 읽힙니다.",
+        "그림에서 `x' OR '1'='1` 을 넣으면 문장 끝이 `AND item = 'x' OR '1'='1'` 이 됩니다. SQL 에서는 AND 가 OR 보다 먼저 묶입니다. 앞 묶음은 거짓이지만 `'1'='1'` 은 늘 참이어서, 손님 번호와 상관없이 모든 행이 나옵니다.",
+        "같은 틈에 `UNION SELECT` 를 붙이면 다른 표도 읽힙니다. `--` 뒤는 주석이라 실행되지 않아서, 입력 끝에 `--` 를 달아 뒤따르는 비밀번호 조건을 없애는 수법도 있습니다. 파이썬 sqlite3 의 `execute()` 는 한 번에 한 문장만 실행하지만, 드라이버(앱과 DB 사이에서 말을 전해 주는 라이브러리)와 설정에 따라 여러 문장을 받으면 표를 지우는 명령까지 붙습니다. 따옴표 하나에 오류가 나는 화면은 이런 틈이 있다는 신호입니다."
+      ],
+      "ask": "SQL 인젝션이 무엇이고 어떻게 일어나는지 설명해 주세요.",
+      "answer": "사용자가 넣은 글자가 SQL 명령으로 실행되는 공격입니다. 코드가 입력을 문장에 그대로 이어 붙일 때 생깁니다. 예를 들어 검색 칸에 `x' OR '1'='1` 을 넣으면 입력의 따옴표가 문장의 따옴표를 닫고, 늘 참인 조건이 붙어 남의 데이터까지 나옵니다. 다른 표를 읽거나 로그인 조건을 건너뛰는 데도 쓰입니다.",
+      "checks": [
+        "입력이 SQL 명령으로 실행되는 문제다",
+        "입력을 문장에 이어 붙일 때 생긴다",
+        "따옴표로 조건을 바꾸는 예를 들었다"
+      ],
+      "terms": [
+        {
+          "term": "SQL injection",
+          "note": "입력한 글자가 SQL 명령으로 실행되는 공격"
+        },
+        {
+          "term": "quote",
+          "note": "따옴표. SQL 에서 글자 값의 처음과 끝을 표시"
+        },
+        {
+          "term": "comment",
+          "note": "실행하지 않고 건너뛰는 글. SQL 에서는 `--` 뒤"
+        }
+      ]
+    },
+    {
+      "title": "SQL 인젝션은 어떻게 막나요?",
+      "summary": "값이 들어갈 자리를 비워 둔 문장과 값을 따로 넘깁니다. 그러면 값은 끝까지 값으로만 쓰입니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "앱이 값 자리를 물음표로 비운 문장을 DB에 먼저 보내고, DB가 해석을 끝낸다. 이어서 값 x' OR '1'='1 을 따로 보내자 그런 이름의 상품을 찾아 0행이 돌아온다. 같은 문장에 값 양말을 보내자 1행이 돌아온다.",
+        "actors": [
+          "앱",
+          "DB"
+        ],
+        "scenes": [
+          {
+            "caption": "앱은 값 자리를 물음표로 비운 문장을 먼저 보냅니다.",
+            "send": [
+              {
+                "from": "앱",
+                "to": "DB",
+                "label": "문장: item = ?"
+              }
+            ]
+          },
+          {
+            "caption": "DB는 값이 오기 전에 문장의 뜻을 정해 둡니다.",
+            "send": [
+              {
+                "from": "DB",
+                "to": "앱",
+                "label": "해석 끝"
+              }
+            ]
+          },
+          {
+            "caption": "값은 따로 보냅니다. 그 안의 따옴표는 그냥 글자입니다.",
+            "send": [
+              {
+                "from": "앱",
+                "to": "DB",
+                "label": "값: x' OR '1'='1"
+              }
+            ]
+          },
+          {
+            "caption": "그 글자 그대로를 상품 이름으로 찾아보지만, 그런 상품은 없습니다.",
+            "send": [
+              {
+                "from": "DB",
+                "to": "앱",
+                "label": "결과: 0행"
+              }
+            ]
+          },
+          {
+            "caption": "해석해 둔 문장에 값만 바꿔 다시 보낼 수 있습니다.",
+            "send": [
+              {
+                "from": "앱",
+                "to": "DB",
+                "label": "값: 양말"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 그 손님의 양말 한 건이 나옵니다.",
+            "send": [
+              {
+                "from": "DB",
+                "to": "앱",
+                "label": "결과: 1행"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "막는 법은 문장과 값을 섞지 않는 것입니다. 쿼리는 DB에 보내는 요청 문장입니다. 쿼리에는 값이 들어갈 자리를 `?` 로 비워 두고, 값은 따로 넘깁니다. 이렇게 쓰는 쿼리를 매개변수화된 쿼리(parameterized query)라고 부릅니다. `?` 같은 빈자리 표시는 플레이스홀더(placeholder), 빈자리를 둔 채 DB가 미리 해석해 둔 문장은 준비된 문장(prepared statement)이라고 합니다.",
+        "앞 카드의 코드는 `db.execute(\"SELECT id, item FROM orders WHERE user_id = 7 AND item = ?\", (q,))` 로 고칩니다. `(q,)` 의 쉼표는 값 하나짜리 묶음을 만드는 표시입니다. 같은 `x' OR '1'='1` 을 넣어도 그런 이름의 상품을 찾을 뿐이어서 결과는 `[]` 로 나옵니다. 빈자리 표시는 드라이버마다 다릅니다. 파이썬 sqlite3 와 Java 의 `PreparedStatement` 는 `?`, psycopg 는 `%s` 를 씁니다.",
+        "드라이버에 따라서는 문장을 먼저 보내지 않고, 값 속의 따옴표를 이스케이프(평범한 글자로 바꿔 적기)해서 끼워 보내기도 합니다. 어느 쪽이든 드라이버가 맡는 일이라 따옴표를 직접 바꾸는 코드보다 믿을 만합니다. 입력 검사도 도움은 되지만, O'Brien 처럼 따옴표가 든 정상 이름이 있어서 빈자리를 대신하지는 못합니다."
+      ],
+      "ask": "매개변수화된 쿼리가 SQL 인젝션을 막는 원리를 설명해 주세요.",
+      "answer": "문장에는 값 자리를 `?` 같은 빈자리로 두고, 값은 따로 넘기는 방식입니다. DB나 드라이버가 값을 문장의 구조와 섞지 않고 글자로만 다룹니다. 그래서 값에 따옴표나 OR 가 들어 있어도 명령이 되지 않고 찾을 글자로만 쓰입니다. 처리는 드라이버가 맡으므로 따옴표를 직접 바꾸는 것보다 안전합니다.",
+      "checks": [
+        "문장과 값을 따로 넘긴다",
+        "값 속의 따옴표도 그냥 글자로 쓰인다",
+        "따옴표를 직접 바꾸는 것보다 낫다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "parameterized query",
+          "note": "값 자리를 비워 두고 값을 따로 넘기는 쿼리"
+        },
+        {
+          "term": "placeholder",
+          "note": "값이 들어갈 빈자리 표시. `?` 나 `%s`"
+        },
+        {
+          "term": "prepared statement",
+          "note": "빈자리를 둔 채 미리 해석해 둔 문장"
+        },
+        {
+          "term": "escape",
+          "note": "특별한 뜻이 있는 글자를 평범한 글자로 바꿔 적기"
+        }
+      ]
+    },
+    {
+      "title": "빈자리를 쓸 수 없는 곳은 어떻게 하나요?",
+      "summary": "열 이름이나 정렬 방향은 빈자리에 못 넣습니다. 고를 수 있는 것을 미리 적어 두고 그중에서만 고릅니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "주문 목록의 정렬을 고르는 코드. 허용 목록에는 old 와 new 둘이 있다. old 를 넣으면 id 가 붙어 오래된 주문부터, new 를 넣으면 id DESC 가 붙어 새 주문부터 나온다. 목록에 없는 입력은 기본값 id DESC 가 된다. 손님 번호 7 은 빈자리로 따로 넘긴다.",
+        "name": "sort.py",
+        "lines": [
+          "from sqlite3 import connect",
+          "db = connect(\":memory:\")",
+          "db.executescript(\"\"\"",
+          "CREATE TABLE orders (id, user_id, item);",
+          "INSERT INTO orders VALUES (1, 7, '양말'),",
+          "  (2, 8, '모자'), (3, 7, '가방');\"\"\")",
+          "SORTS = {\"new\": \"id DESC\", \"old\": \"id\"}",
+          "key = input()",
+          "order = SORTS.get(key, \"id DESC\")",
+          "sql = \"SELECT id, item FROM orders\"",
+          "sql += \" WHERE user_id = ? ORDER BY \" + order",
+          "res = db.execute(sql, (7,))",
+          "print(res.fetchall())"
+        ],
+        "scenes": [
+          {
+            "caption": "고를 수 있는 정렬을 코드에 미리 적어 둡니다. old 와 new 둘뿐입니다.",
+            "mark": [
+              7
+            ]
+          },
+          {
+            "caption": "ORDER BY 뒤는 열 이름이 오는 자리라 물음표 빈자리를 쓸 수 없습니다.",
+            "mark": [
+              10,
+              11
+            ]
+          },
+          {
+            "caption": "old 를 넣으면 목록에서 id 를 꺼내 붙입니다. 오래된 주문부터 나옵니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "old"
+              },
+              {
+                "label": "붙는 글자",
+                "value": "id"
+              },
+              {
+                "label": "결과",
+                "value": "[(1, '양말'), (3, '가방')]"
+              }
+            ]
+          },
+          {
+            "caption": "new 를 넣으면 id DESC 가 붙어 새 주문부터 나옵니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "new"
+              },
+              {
+                "label": "붙는 글자",
+                "value": "id DESC"
+              },
+              {
+                "label": "결과",
+                "value": "[(3, '가방'), (1, '양말')]"
+              }
+            ]
+          },
+          {
+            "caption": "목록에 없는 글자는 기본값 id DESC 로 바뀝니다. 입력은 문장에 닿지 않습니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "입력",
+                "value": "id; DROP TABLE orders"
+              },
+              {
+                "label": "붙는 글자",
+                "value": "id DESC"
+              },
+              {
+                "label": "결과",
+                "value": "[(3, '가방'), (1, '양말')]"
+              }
+            ]
+          },
+          {
+            "caption": "손님 번호 7은 값이므로 물음표 자리로 따로 넘깁니다.",
+            "mark": [
+              12
+            ]
+          }
+        ]
+      },
+      "body": [
+        "빈자리에는 값만 들어갑니다. 표 이름, 열 이름, `ASC`(작은 것부터)와 `DESC`(큰 것부터)처럼 SQL 의 낱말이 오는 자리는 `?` 로 비울 수 없습니다. 그래서 사용자가 정렬 기준을 고르는 목록 화면에서 이 자리를 이어 붙이기로 채우다가 틈이 자주 생깁니다.",
+        "이럴 때는 허용 목록(allowlist)을 씁니다. 쓸 수 있는 선택지를 코드에 미리 적고, 사용자의 입력으로는 그중 무엇을 쓸지만 정합니다. 그림에서 문장에 붙는 글자는 `id` 와 `id DESC` 둘 중 하나이고, 사용자가 친 글자는 문장에 들어가지 않습니다. 위험한 글자를 골라 지우는 방식은 빠뜨리는 글자가 생기기 쉬워 쓰지 않습니다.",
+        "이렇게 막아도 어딘가 한 곳은 놓칠 수 있습니다. 그래서 앱이 DB에 접속하는 계정에는 필요한 권한만 줍니다. 이것을 최소 권한(least privilege)이라고 부릅니다. 주문을 읽고 쓰는 앱이라면 표를 지우는 `DROP` 권한은 빼 둡니다. 틈이 생겨도 피해가 그만큼 줄어듭니다."
+      ],
+      "ask": "정렬 기준처럼 빈자리를 쓸 수 없는 곳은 어떻게 안전하게 만드나요?",
+      "answer": "열 이름이나 정렬 방향은 SQL 낱말이 오는 자리라서 빈자리에 넣을 수 없습니다. 그래서 쓸 수 있는 선택지를 코드에 허용 목록으로 적어 두고, 입력으로는 그중 하나를 고르게만 합니다. 목록에 없으면 기본값을 씁니다. 여기에 더해 DB 계정에 필요한 권한만 주면, 놓친 틈이 있어도 피해가 줄어듭니다.",
+      "checks": [
+        "열 이름과 정렬 방향은 빈자리로 못 넣는다",
+        "허용 목록에서만 고르게 한다",
+        "DB 계정에 필요한 권한만 준다"
+      ],
+      "terms": [
+        {
+          "term": "allowlist",
+          "note": "써도 되는 것만 미리 적어 둔 목록"
+        },
+        {
+          "term": "least privilege",
+          "note": "일에 꼭 필요한 권한만 주는 원칙"
+        }
+      ]
+    },
+    {
+      "title": "ORM을 쓰면 걱정 없나요?",
+      "summary": "ORM 메서드는 값을 빈자리로 넘겨 줍니다. SQL을 직접 적는 기능에 입력을 이어 붙이면 틈이 다시 생깁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Django 코드에서 같은 검색을 네 가지로 쓴다. q 에 x' OR '1'='1 을 넣었을 때, filter 를 쓴 a 와 빈자리를 쓴 raw 인 c 는 0건이다. f-string 으로 이어 붙인 b 와 % 로 채운 d 는 모든 주문이 나온다.",
+        "name": "finders.py",
+        "lines": [
+          "from shop.models import Order",
+          "",
+          "q = input(\"상품 이름: \")",
+          "rows = Order.objects",
+          "a = rows.filter(item=q)",
+          "b = rows.raw(",
+          "    f\"SELECT * FROM shop_order WHERE item = '{q}'\")",
+          "c = rows.raw(",
+          "    \"SELECT * FROM shop_order WHERE item = %s\", [q])",
+          "d = rows.raw(",
+          "    \"SELECT * FROM shop_order WHERE item = '%s'\" % q)"
+        ],
+        "scenes": [
+          {
+            "caption": "ORM 메서드 filter 는 값을 빈자리로 넘깁니다. 찾는 상품이 없어 0건입니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "q",
+                "value": "x' OR '1'='1"
+              },
+              {
+                "label": "결과",
+                "value": "0건"
+              }
+            ]
+          },
+          {
+            "caption": "raw 에 f-string 으로 이어 붙이면 첫 카드와 같은 틈이 생깁니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "q",
+                "value": "x' OR '1'='1"
+              },
+              {
+                "label": "결과",
+                "value": "모든 주문"
+              }
+            ]
+          },
+          {
+            "caption": "raw 도 빈자리를 두고 값 목록을 따로 넘기면 안전합니다.",
+            "mark": [
+              8,
+              9
+            ],
+            "side": [
+              {
+                "label": "q",
+                "value": "x' OR '1'='1"
+              },
+              {
+                "label": "결과",
+                "value": "0건"
+              }
+            ]
+          },
+          {
+            "caption": "빈자리처럼 적어 두고 파이썬의 퍼센트 연산자로 채우면 다시 이어 붙이기입니다.",
+            "mark": [
+              10,
+              11
+            ],
+            "side": [
+              {
+                "label": "q",
+                "value": "x' OR '1'='1"
+              },
+              {
+                "label": "결과",
+                "value": "모든 주문"
+              }
+            ]
+          },
+          {
+            "caption": "값을 따로 넘기는 a 와 c 만 남기고 b 와 d 는 고칩니다.",
+            "mark": [
+              5,
+              8,
+              9
+            ],
+            "side": []
+          }
+        ]
+      },
+      "body": [
+        "ORM(Object-Relational Mapping)은 표의 행을 코드의 객체처럼 다루게 해 주는 도구입니다. Django 의 `Order.objects.filter(item=q)` 같은 메서드는 SQL 을 대신 만들면서 값을 빈자리로 넘깁니다. 그래서 ORM 메서드만 쓰는 코드는 대부분 안전합니다.",
+        "틈은 SQL 을 직접 적는 기능에서 생깁니다. Django 의 `raw()`, SQLAlchemy 의 `text()`, Java JPA 의 `createQuery()` 에 사용자 입력을 이어 붙이면 첫 카드의 문제가 그대로 납니다. 이런 기능도 빈자리를 지원하니 값은 따로 넘깁니다. MyBatis 에서는 `#{}` 가 빈자리이고, `${}` 는 글자를 문장에 그대로 끼워 넣습니다.",
+        "그림의 `d` 처럼 `%s` 를 써 놓고 파이썬의 `%` 연산자로 직접 채우는 실수도 흔합니다. 생김새만 빈자리일 뿐 이어 붙이기와 같습니다. 빈자리 `%s` 는 따옴표로 감싸지 않고, 값 목록을 따로 넘깁니다. 코드를 살필 때는 SQL 이 든 문자열에 `+`, f-string, `%`, `format()` 이 붙어 있는지 찾습니다."
+      ],
+      "ask": "ORM을 쓰는데도 SQL 인젝션이 생길 수 있는 곳을 말해 주세요.",
+      "answer": "ORM의 기본 메서드는 값을 빈자리로 넘겨서 대부분 안전합니다. 하지만 Django의 `raw()`, SQLAlchemy의 `text()`, JPA의 `createQuery()`처럼 SQL을 직접 적는 기능에 입력을 이어 붙이면 그대로 뚫립니다. MyBatis의 `${}`도 같습니다. 이런 곳에서도 빈자리를 두고 값을 따로 넘겨야 하고, `%`나 f-string으로 채우면 안 됩니다.",
+      "checks": [
+        "ORM 메서드는 값을 따로 넘겨 대부분 안전하다",
+        "SQL을 직접 적는 기능에 이어 붙이면 위험하다",
+        "`%s`를 `%`로 채우는 것도 이어 붙이기다"
+      ],
+      "terms": [
+        {
+          "term": "ORM",
+          "note": "표의 행을 코드의 객체처럼 다루게 해 주는 도구"
+        },
+        {
+          "term": "raw SQL",
+          "note": "ORM 을 거치지 않고 직접 적은 SQL"
+        },
+        {
+          "term": "f-string",
+          "note": "파이썬에서 중괄호 안에 값을 끼워 넣는 문자열"
+        }
+      ]
+    }
+  ]
+}
