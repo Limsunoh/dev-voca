@@ -7,16 +7,16 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 일곱 항목이다(v7). 앞 버전 이력은 "이전
- *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 세 항목이다(v8). 앞 버전 이력은 "이전
+ *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v7 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
  *   - 문장을 줄여도 사실은 남는다: 요청 횟수 1분·1시간 단위와 최대 1시간, 관리자 화면
  *     로그인 세기, 문제풀기 6시간 10분, 사목의 요청 방식.
  *     해시값을 "되돌릴 수 없다" 로 과장하지 않는다.
  *
- * v7 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄은 v7 의 날짜와 문장을 글자로 박아
- * 두어 DOC_VERSION 이 v7 이 아니면 건너뛴다. 다음 개정 때 이 파일의 v7 절을
+ * v8 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄은 v8 의 날짜와 문장을 글자로 박아
+ * 두어 DOC_VERSION 이 v8 이 아니면 건너뛴다. 다음 개정 때 이 파일의 v8 절을
  * 지우거나 새 버전에 맞춘다. 옛 말, 입력칸 속성, 기간 일치, 줄이면 안 되는 사실(14절 제외),
  * 해시 과장, 화면 문구는 버전과 무관해 늘 돈다.
  */
@@ -56,8 +56,8 @@ const { ProfileForm } = await import("../../components/ProfileForm");
 const { GoogleNameNote } = await import("../(auth)/ConsentChecks");
 const { DOC_VERSION } = await import("../../components/LegalDoc");
 
-// v7 의 날짜·14절 문장을 글자로 박은 검사는 v7 일 때만 돈다. 다음 개정 때 지우거나 맞춘다.
-const V7_ONLY = { skip: DOC_VERSION !== "v7" };
+// v8 의 날짜·14절 문장을 글자로 박은 검사는 v8 일 때만 돈다. 다음 개정 때 지우거나 맞춘다.
+const V8_ONLY = { skip: DOC_VERSION !== "v8" };
 
 const noop = async () => ({ error: null });
 
@@ -187,53 +187,62 @@ describe("입력칸은 글자만 바뀌었다", () => {
   });
 });
 
-describe("처리방침 14절", V7_ONLY, () => {
-  const lis = items(changes);
-
-  it("공고일·시행일, 바뀐 내용 일곱 항목 - 아홉 항목뿐이다", () => {
-    assert.equal(lis.length, 9, lis.join("\n"));
-    assert.equal(lis[0], "공고일: 2026년 12월 12일");
-    assert.equal(lis[1], "시행일: 2026년 12월 19일");
-    assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
-  });
-
-  it("앞 버전 이력이 남지 않는다", () => {
-    assert.equal(changesText.match(/바뀐 내용/g)?.length, 1);
-    for (const re of [/이전 버전/, /다른 곳은/, /달랐던/, /바꾼\s*내용/, /공고,/, /11월/, /12월 2일/, /나머지 문장은/, /v[2-6]\b/]) {
-      assert.doesNotMatch(changesText, re);
-    }
-  });
-
-  it("Android 앱의 바뀐 내용이 본문의 제 절을 가리킨다", () => {
-    assert.match(changesText, /폰의 음성 인식 기능을 씁니다.*?음성이 폰 밖으로\s*나가지 않습니다\. 지원하지 않거나, 영어를 알아듣지 못하거나, 시작하지\s*못하면.*?마이크는 선택\s*권한입니다\(2절 바목\)/);
-    assert.match(changesText, /폰의 앱 저장 공간에\s*두고[^(]*암호화합니다\(2절 마목,\s*3절, 10절, 11절\)/);
-    assert.match(changesText, /Android 앱도 오류를 Sentry 로 바로 보냅니다\. 앱 오류에 싣는 기기 정보와\s*싣지 않는 정보를 적었고, 보내지 못한 오류는 폰에 잠시 둡니다\(2절 사목,\s*6절, 10절\)/);
-    assert.match(changesText, /구글 계정 선택 창\(Google Play 서비스\)[^.]*바로 요청합니다\. 순위표의 구글 프로필 사진도 앱이 구글 서버에서 직접\s*받습니다\(2절 나목, 5절, 6절, 7절\)/);
-    assert.match(changesText, /이용약관도 같은 날부터 제4조[^(]*\(이용약관 부칙\)/);
-  });
-
-  // 내정보는 비밀번호가 없는 계정(has_password 가 false)에 비밀번호·이메일 바꾸기를 그리지 않는다.
-  it("비밀번호·이메일은 비밀번호가 있는 계정만 바꾼다고 8절, 14절, 약관 6조가 같이 적는다", () => {
+// 내정보는 비밀번호가 없는 계정(has_password 가 false)에 비밀번호·이메일 바꾸기를 그리지 않는다.
+describe("비밀번호가 없는 계정", () => {
+  it("비밀번호·이메일은 비밀번호가 있는 계정만 바꾼다고 8절과 약관 6조가 같이 적는다", () => {
     assert.match(text(section(html.privacy, "rights")), /비밀번호가 있는 계정은 비밀번호와 이메일도 바꿀 수 있고[^]*비밀번호가 없는 계정에는 비밀번호와 이메일을 바꾸는 칸이 없고, 가입할 때 받은 구글 이메일을 그대로 씁니다\./);
-    assert.match(lis[8], /^2026년 12월 16일에 더한 내용:[^]*8절[^]*이용약관 제6조[^]*운영자가 로그인을 끊는 경우를 3절과 4절에 더했습니다\./);
     const art6 = text(section(html.terms, "art6"));
     assert.match(art6, /비밀번호가 있는 회원은 계정이 도용되면 비밀번호를 바꾸시기 바랍니다\. 바꾸면 다른 기기의 로그인이 모두 끊깁니다\./);
     assert.match(art6, /비밀번호가 없는 회원은 계정이 도용되면 구글 계정의 비밀번호를 바꾸고 운영자에게 알려 주시기 바랍니다\. 운영자가 모든 기기의 로그인을 끊으며/);
   });
 });
 
-describe("처리방침 본문(14절 밖)의 날짜", V7_ONLY, () => {
+describe("계정 삭제 안내", () => {
+  it("지워지는 학습 기록에 개념 주제를 본 위치가 있다", () => {
+    assert.match(text(html["delete-account"]), /오답 노트,\s*Android 앱의 개념 주제를 본 위치/);
+  });
+});
+
+describe("처리방침 14절", V8_ONLY, () => {
+  const lis = items(changes);
+
+  it("공고일·시행일, 바뀐 내용 세 항목 - 다섯 항목뿐이다", () => {
+    assert.equal(lis.length, 5, lis.join("\n"));
+    assert.equal(lis[0], "공고일: 2026년 12월 20일");
+    assert.equal(lis[1], "시행일: 2026년 12월 27일");
+    assert.match(lis[2], /^바뀐 내용: Android 앱 2\.1\.0 이상에 .{0,8}개념/);
+  });
+
+  it("앞 버전 이력이 남지 않는다", () => {
+    assert.equal(changesText.match(/바뀐 내용/g)?.length, 1);
+    for (const re of [/이전 버전/, /다른 곳은/, /달랐던/, /바꾼\s*내용/, /공고,/, /11월/, /12월 2일/, /12월 1[269]일/, /나머지 문장은/, /v[2-7]\b/]) {
+      assert.doesNotMatch(changesText, re);
+    }
+  });
+
+  it("개념의 바뀐 내용이 본문의 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
+    assert.match(changesText, /마지막으로 본 때를 저장합니다\(2절 라목\)\.[^(]*게스트가 본 위치는 저장하지\s*않습니다\./);
+    assert.match(changesText, /그 일일공부에서 아직\s*마치지 않은 주제의 번호를 일일공부 진행 상태와 함께 저장합니다\(2절 라목\)/);
+    assert.match(changesText, /개념 주제를 본 위치도 함께 삭제됩니다\(4절\)/);
+    const items2 = text(section(html.privacy, "items"));
+    assert.match(items2, /일일공부 진행 상태\(남은 개념 주제 포함\)/);
+    assert.match(items2, /개념 주제마다 마지막으로 본\s*카드, 다 본 때, 마지막으로 본 때\(Android 앱 2\.1\.0 이상\)/);
+    assert.match(text(section(html.privacy, "destruction")), /Android 앱에서 개념 주제를 본 위치/);
+  });
+});
+
+describe("처리방침 본문(14절 밖)의 날짜", V8_ONLY, () => {
   it("남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다", () => {
     const found = [...bodyText.matchAll(/(?:\d{4}년\s*)?\d{1,2}월\s*\d{1,2}일[^ ]*\s*\S+/g)].map((m) => m[0]);
     assert.deepEqual(found, [
-      "2026년 12월 19일 DeVoca",
+      "2026년 12월 27일 DeVoca",
       "2026년 11월 21일부터 운영자가",
       "2026년 11월 21일 전에",
     ]);
   });
 
-  it("버전 줄은 버전 v7 · 시행일 2026년 12월 19일 이다", () => {
-    assert.match(privacyText, /버전 v7 · 시행일 2026년 12월 19일/);
+  it("버전 줄은 버전 v8 · 시행일 2026년 12월 27일 이다", () => {
+    assert.match(privacyText, /버전 v8 · 시행일 2026년 12월 27일/);
     assert.equal(privacyText.match(/버전 v\d/g)?.length, 1);
   });
 
@@ -244,7 +253,7 @@ describe("처리방침 본문(14절 밖)의 날짜", V7_ONLY, () => {
 
   it("지난 시작일·옛 버전 이름이 본문에 없다", () => {
     // v5 는 7절("v5 를 공고한 2026년 11월 21일 전에 가입한 회원")에 남아 있어 뺐다.
-    for (const re of [/11월 19일/, /11월 22일/, /11월 13일/, /11월 20일/, /12월 2일/, /v[2346]\b/]) {
+    for (const re of [/11월 19일/, /11월 22일/, /11월 13일/, /11월 20일/, /12월 2일/, /12월 19일/, /v[23467]\b/]) {
       assert.doesNotMatch(bodyText, re);
     }
   });

@@ -10,8 +10,8 @@ export type LegalSection = { id: string; title: string; body: ReactNode };
 // 누가 어느 문서에 동의했는지 가릴 수 있다. 어긋나면 테스트가 실패한다.
 // 약관과 처리방침이 버전 하나를 같이 쓴다. v3~v6 은 처리방침만 바뀌었다. v7 은 약관의
 // 음성 인식 문장 두 곳도 "브라우저나 폰" 으로 바꿨고, 제6조의 도용 안내를
-// 비밀번호가 있는 회원과 없는 회원으로 나눴다.
-export const DOC_VERSION = "v7";
+// 비밀번호가 있는 회원과 없는 회원으로 나눴다. v8 은 처리방침만 바뀌었다(Android 앱의 개념).
+export const DOC_VERSION = "v8";
 
 // 약관 시행일. 약관을 바꾸면 공고일 7일 뒤로 둔다(약관 제3조. 회원에게 불리한 변경이면
 // 30일 전에 알리고 메일도 보낸다). 처리방침 시행일과 같은
@@ -37,9 +37,9 @@ export const EFFECTIVE_DATE = "2026년 12월 19일";
  * 시작한 날을 적고 firstChange 는 effective 로 둔다.
  */
 export const PRIVACY_CHANGE = {
-  announced: "2026-12-12",
-  firstChange: "2026-12-19",
-  effective: "2026-12-19",
+  announced: "2026-12-20",
+  firstChange: "2026-12-27",
+  effective: "2026-12-27",
 };
 
 /** "2026-11-19" 를 "2026년 11월 19일" 로. 문서의 다른 날짜와 같은 꼴이다. */

@@ -20,8 +20,8 @@ from django.utils import timezone
 #
 # FIRST_CHANGE 는 글에 적는 날, EFFECTIVE 는 알림을 내리는 날이다. 보통 같고, 앞 버전의 공지
 # 기간 중에 새 버전을 공고하면 다르다.
-PRIVACY_FIRST_CHANGE = date(2026, 12, 19)
-PRIVACY_EFFECTIVE = date(2026, 12, 19)
+PRIVACY_FIRST_CHANGE = date(2026, 12, 27)
+PRIVACY_EFFECTIVE = date(2026, 12, 27)
 TERMS_EFFECTIVE = date(2026, 12, 19)
 
 

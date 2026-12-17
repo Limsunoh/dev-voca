@@ -12,8 +12,6 @@
  *   - 날짜 비교는 "2026년 12월 9일" 꼴끼리 한다. EFFECTIVE_DATE 를 "12월 09일" 처럼
  *     0 을 붙여 적으면 같은 날이어도 처리방침만 바뀐다고 쓰게 되므로 꼴을 못 박는다.
  *   - 알림 글의 월·일은 0 을 떼고(1월 5일), 링크는 처리방침 14절(id="changes")로 간다.
- *   - (v7 일 때만) 한국 시간 12-12 0시부터 12-18 23:59:59.999 까지 "처리방침과
- *     이용약관이 12월 19일부터 바뀝니다" 가 뜨고, 12-19 0시(UTC 12-18 15시)부터 안 뜬다.
  */
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
@@ -26,7 +24,7 @@ mock.module("next/link", {
     createElement("a", { href: props.href }, props.children),
 });
 
-const { DOC_VERSION, EFFECTIVE_DATE, PRIVACY_CHANGE, koreanDate } = await import("./LegalDoc");
+const { EFFECTIVE_DATE, PRIVACY_CHANGE, koreanDate } = await import("./LegalDoc");
 const { PolicyNotice } = await import("./PolicyNotice");
 const { default: PrivacyPage } = await import("../app/privacy/page");
 
@@ -40,16 +38,6 @@ afterEach(() => {
 /** 오늘 값을 넘겨 그린다. */
 function renderOn(today: string): string {
   return renderToStaticMarkup(createElement(PolicyNotice, { today }));
-}
-
-/** 서버 시계를 그 시각으로 두고, 오늘 값 없이 그린다(홈이 실제로 부르는 꼴). */
-function renderAt(iso: string): string {
-  mock.timers.enable({ apis: ["Date"], now: Date.parse(iso) });
-  try {
-    return renderToStaticMarkup(createElement(PolicyNotice));
-  } finally {
-    mock.timers.reset();
-  }
 }
 
 /** "2026년 12월 19일" 을 "2026-12-19" 로. */
@@ -106,32 +94,4 @@ describe("알림이 어느 문서를 적나", () => {
     const privacy = renderToStaticMarkup(createElement(PrivacyPage));
     assert.ok(privacy.includes(`id="${anchor}"`), `처리방침에 #${anchor} 가 없다`);
   });
-});
-
-describe("v7 알림의 한국 시간 경계", { skip: DOC_VERSION !== "v7" }, () => {
-  const TEXT = "처리방침과 이용약관이 12월 19일부터 바뀝니다";
-
-  for (const iso of [
-    "2026-12-11T15:00:00Z", // 한국 12-12 0시(공고일 시작). UTC 로는 아직 12-11.
-    "2026-12-12T00:00:00+09:00",
-    "2026-12-18T12:00:00+09:00",
-    "2026-12-18T23:59:59.999+09:00",
-    "2026-12-18T14:59:59.999Z",
-  ]) {
-    it(`${iso}: 두 문서가 12월 19일부터 바뀐다고 뜬다`, () => {
-      const html = renderAt(iso);
-      assert.ok(html.includes(TEXT), html);
-    });
-  }
-
-  for (const iso of [
-    "2026-12-18T15:00:00Z", // 한국 12-19 0시. UTC 날짜로 고르면 여기서 9시간 더 뜬다.
-    "2026-12-19T00:00:00+09:00",
-    "2026-12-19T08:59:59.999+09:00",
-    "2027-01-01T00:00:00+09:00",
-  ]) {
-    it(`${iso}: 안 뜬다`, () => {
-      assert.equal(renderAt(iso), "");
-    });
-  }
 });
