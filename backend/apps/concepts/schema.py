@@ -16,8 +16,9 @@
               terms(1~5개): [{term, note}]
 
 그림(figure)은 kind, alt, scenes 와 종류마다 다른 처음 모습을 갖는다. 장면은 caption 이 꼭
-있어야 하고 mark(강조할 것)를 더할 수 있다. k 번째 장면의 모습은 처음부터 k 번째까지를 차례로
-적용한 결과다. 다만 send, mark, arrows 는 그 장면에만 보인다. now·rows_shown·side 처럼 값 하나인
+있어야 하고 mark(강조할 것)와 speak 를 더할 수 있다. speak 는 소리로만 읽는 말이다. 자막을 그대로
+읽으면 뜻이 바뀌는 장면(식, 주소, 경로)에만 사람이 쓴다. 앱은 읽지 않는다. k 번째 장면의 모습은
+처음부터 k 번째까지를 차례로 적용한 결과다. 다만 send, mark, arrows 는 그 장면에만 보인다. now·rows_shown·side 처럼 값 하나인
 칸을 안 적은 장면은 앞 장면 것을 그대로 쓴다. 첫 장면부터 안 적으면 now 와 rows_shown 은 모두
 보이고 side 는 비어 있다.
 
@@ -65,6 +66,7 @@ LIMITS = {
     "topic_summary": 60,
     "card_summary": 100,
     "caption": 60,
+    "speak": 100,
     "ask": 80,
     "answer": 350,
     "check": 60,
@@ -286,8 +288,10 @@ def _figure(check: _Check, where: str, figure: Any) -> None:
     marks, look = build(check, where, figure)
     for i, scene in enumerate(check.items(f"{where} scenes", figure.get("scenes"), *SCENES)):
         at = f"{where} 장면 {i + 1}"
-        scene = check.keys(at, scene, {"caption"}, {"mark"} | scene_keys)
+        scene = check.keys(at, scene, {"caption"}, {"mark", "speak"} | scene_keys)
         check.text(f"{at} caption", scene.get("caption"), LIMITS["caption"])
+        if "speak" in scene:
+            check.text(f"{at} speak", scene["speak"], LIMITS["speak"])
         # 옮긴 뒤의 모습에서 짚으므로 장면을 먼저 적용한다.
         look(at, scene)
         for mark in check.items(f"{at} mark", scene.get("mark", [])):

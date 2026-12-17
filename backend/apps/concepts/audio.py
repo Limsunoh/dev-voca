@@ -1,0 +1,208 @@
+"""개념 카드의 소리. 그림 자막을 읽어 주고, 앱은 읽는 시간에 맞춰 장면을 넘긴다.
+
+topic_audio 명령이 카드마다 mp3 하나를 만들어 Railway 버킷에 올리고, 장면 시작 초를 audio.json 에
+적는다. 앱은 이 서버를 거쳐 받는다(TopicAudioView). 버킷이 Tigris 위에 있어서, 폰이 버킷에서 바로
+받으면 폰의 IP 가 Tigris 로 간다. 그러면 처리방침에 업체를 더 적어야 한다.
+
+audio.json 은 {slug: [카드마다 {"voice", "digest", "scenes"} 또는 null]} 이다. 글 파일에 넣지 않는
+것은 load_topics 가 카드가 바뀐 것으로 쳐서 주제를 검수 대기로 내리기 때문이다.
+
+지문(digest)은 만드는 방식의 판(MAKE), 목소리, 장면마다 자막과 읽는 말로 만든다. 읽는 말은
+장면의 speak, 없으면 자막이다. 자막이나 speak 를 고치고 소리를 다시 안 만들면 지문이 안 맞아
+소리를 내보내지 않는다. 화면과 다른 말을 읽는 소리가 나가는 것보다 소리가 없는 편이 낫다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import http.client
+import json
+import logging
+import time
+import urllib.request
+from datetime import UTC, datetime
+from functools import cache, lru_cache
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+from django.conf import settings
+from django.urls import reverse
+
+logger = logging.getLogger(__name__)
+
+INDEX_PATH = Path(__file__).parent / "audio.json"
+# 주제마다 하나로 고정한다. 번호가 홀수면 남자, 짝수면 여자 목소리다(사용자 결정, 12-17).
+MALE = "ko-KR-HyunsuMultilingualNeural"
+FEMALE = "en-US-EmmaMultilingualNeural"
+# 버킷이 답하지 않으면 이만큼 기다리고 포기한다. 요청을 받는 스레드가 8개뿐이라(Procfile) 오래
+# 기다리면 로그인과 문제풀기까지 멈춘다.
+TIMEOUT = 3
+# 버킷이 한 번 실패하면 이 동안은 부르지 않고 바로 실패를 돌려준다. 앱은 소리 없이 넘긴다.
+REST = 30
+# 소리를 만드는 방식(장면 사이, 음량, 비트레이트)을 바꾸면 올린다. 지문이 모두 바뀌어 새 주소로
+# 올라가므로, 폰에 캐시된 옛 mp3 가 새 장면 시작 초와 어긋나지 않는다.
+MAKE = "1"
+
+Entry = dict  # {"voice": str, "digest": str, "scenes": list[float]}
+
+
+def voice_for(code: str) -> str:
+    return MALE if int(code[1:]) % 2 else FEMALE
+
+
+def spoken(scene: dict) -> str:
+    """장면에서 소리로 읽는 말. 자막을 그대로 읽으면 뜻이 바뀌는 장면만 speak 를 따로 둔다."""
+    return scene.get("speak") or scene["caption"]
+
+
+def digest(voice: str, card: dict) -> str:
+    # speak 가 있는 장면은 자막도 넣는다. 자막만 고치고 speak 를 잊으면 옛 말이 나가지 않게 한다.
+    # speak 가 없는 장면은 자막 하나라, speak 를 들이기 전에 만든 지문이 그대로 맞는다.
+    said = [
+        f"{scene['caption']}\t{scene['speak']}" if scene.get("speak") else scene["caption"]
+        for scene in card["figure"]["scenes"]
+    ]
+    return hashlib.sha256("\n".join([MAKE, voice, *said]).encode()).hexdigest()[:8]
+
+
+def object_key(slug: str, number: int, card_digest: str) -> str:
+    return f"topics/{slug}/{number}-{card_digest}.mp3"
+
+
+@cache
+def index() -> dict[str, list[Entry | None]]:
+    """audio.json. 배포에 같이 실리므로 프로세스마다 한 번만 읽는다.
+
+    로컬에서 topic_audio 를 돌린 뒤에는 runserver 를 다시 켜야 새 파일을 읽는다.
+    """
+    if not INDEX_PATH.exists():
+        return {}
+    return json.loads(INDEX_PATH.read_text(encoding="utf-8"))
+
+
+def entry_for(slug: str, number: int, card: dict) -> Entry | None:
+    """number 번째 카드(1부터)의 소리 정보. 없거나 자막과 안 맞으면 None."""
+    if not all(settings.TOPIC_AUDIO_BUCKET.values()):
+        return None
+    entries = index().get(slug) or []
+    entry = entries[number - 1] if number <= len(entries) else None
+    if not entry or entry["digest"] != digest(entry["voice"], card):
+        return None
+    return entry
+
+
+def card_audio(slug: str, number: int, card: dict) -> dict | None:
+    """주제 상세의 카드마다 붙는 audio 칸."""
+    entry = entry_for(slug, number, card)
+    if entry is None:
+        return None
+    file = f"{number}-{entry['digest']}"
+    return {
+        "url": reverse("topic-audio", kwargs={"slug": slug, "file": file}),
+        "scenes": entry["scenes"],
+    }
+
+
+class Bucket:
+    """S3 꼴 저장소에 파일 하나를 올리고 받는다.
+
+    서명(SigV4)을 직접 만든다. boto3 를 들이기에는 쓰는 곳이 받기와 올리기 둘뿐이다.
+    Railway 버킷은 버킷 이름이 호스트 앞에 붙는 주소(virtual-host)를 쓰고 지역은 auto 다.
+    """
+
+    region = "auto"
+
+    def __init__(self, endpoint: str, name: str, key_id: str, secret: str) -> None:
+        self.host = f"{name}.{urlsplit(endpoint).netloc}"
+        self.key_id = key_id
+        self.secret = secret
+
+    def get(self, key: str) -> bytes:
+        with urllib.request.urlopen(self._request("GET", key), timeout=TIMEOUT) as response:
+            return response.read()
+
+    def put(self, key: str, body: bytes, content_type: str) -> None:
+        request = self._request("PUT", key, body, {"content-type": content_type})
+        urllib.request.urlopen(request, timeout=30).close()
+
+    def _request(
+        self, method: str, key: str, body: bytes = b"", extra: dict | None = None
+    ) -> urllib.request.Request:
+        now = datetime.now(UTC)
+        stamp, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+        path = "/" + quote(key, safe="/~")
+        payload = hashlib.sha256(body).hexdigest()
+        headers = {
+            "host": self.host,
+            "x-amz-content-sha256": payload,
+            "x-amz-date": stamp,
+            **(extra or {}),
+        }
+        names = ";".join(sorted(headers))
+        canonical = "\n".join(
+            [
+                method,
+                path,
+                "",
+                *(f"{name}:{headers[name]}" for name in sorted(headers)),
+                "",
+                names,
+                payload,
+            ]
+        )
+        scope = f"{day}/{self.region}/s3/aws4_request"
+        to_sign = "\n".join(
+            ["AWS4-HMAC-SHA256", stamp, scope, hashlib.sha256(canonical.encode()).hexdigest()]
+        )
+        signing = f"AWS4{self.secret}".encode()
+        for part in (day, self.region, "s3", "aws4_request"):
+            signing = hmac.new(signing, part.encode(), hashlib.sha256).digest()
+        signature = hmac.new(signing, to_sign.encode(), hashlib.sha256).hexdigest()
+        headers["authorization"] = (
+            f"AWS4-HMAC-SHA256 Credential={self.key_id}/{scope}, "
+            f"SignedHeaders={names}, Signature={signature}"
+        )
+        # Host 는 urllib 가 주소에서 붙인다. 서명한 값과 같다.
+        del headers["host"]
+        return urllib.request.Request(
+            f"https://{self.host}{path}",
+            data=body if method == "PUT" else None,
+            headers=headers,
+            method=method,
+        )
+
+
+_rest_until = 0.0
+
+
+class _Resting(Exception):
+    pass
+
+
+def fetch(key: str) -> bytes | None:
+    """버킷에서 소리 파일 하나를 받는다. 버킷이 실패하면 None 이고, REST 초 동안 다시 부르지 않는다.
+
+    쉬는 동안에도 이미 받아 둔 파일은 준다.
+    """
+    global _rest_until
+    try:
+        return _fetch(key)
+    except _Resting:
+        return None
+    except (OSError, http.client.HTTPException) as exc:
+        # urllib 의 HTTPError·URLError 와 시간 초과는 OSError, 받다 끊긴 것은 HTTPException 이다.
+        # 열쇠는 메시지에 없다. 파일 하나가 없는 것(404)은 버킷이 멈춘 것이 아니라 쉬지 않는다.
+        logger.exception("개념 소리를 버킷에서 받지 못함: %s", key)
+        if getattr(exc, "code", None) != 404:
+            _rest_until = time.monotonic() + REST
+        return None
+
+
+# ponytail: 프로세스마다 최근 64개를 들고 있는다. 카드 하나가 64~200KB 라 많아야 13MB 다. 이름에
+# 지문이 들어 있어 같은 이름이면 내용이 같다. 작업자를 늘려 메모리가 모자라면 줄인다.
+@lru_cache(maxsize=64)
+def _fetch(key: str) -> bytes:
+    if time.monotonic() < _rest_until:
+        raise _Resting
+    return Bucket(**settings.TOPIC_AUDIO_BUCKET).get(key)
