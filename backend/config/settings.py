@@ -375,6 +375,15 @@ if ANDROID_MIN_VERSION_CODE > ANDROID_LATEST_VERSION_CODE:
     )
 ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=com.devvoca.app"
 
+# 개념 카드 소리를 둔 Railway 버킷(apps/concepts/audio.py). 운영에서는 버킷 변수를 참조로 건다
+# (DEPLOY.md). 이름이 비어 있으면 주제 상세의 audio 가 모두 null 이고 앱은 소리 없이 넘긴다.
+TOPIC_AUDIO_BUCKET = {
+    "endpoint": os.getenv("TOPIC_AUDIO_ENDPOINT", ""),
+    "name": os.getenv("TOPIC_AUDIO_BUCKET", ""),
+    "key_id": os.getenv("TOPIC_AUDIO_KEY_ID", ""),
+    "secret": os.getenv("TOPIC_AUDIO_SECRET", ""),
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

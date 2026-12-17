@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 import copy
+import http.client
 import json
 import tempfile
+import urllib.error
+from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.accounts.models import LoginToken
 from apps.accounts.tests_app_contract import ContractCase
 from apps.vocab.models import Word
 
-from . import schema
+from . import audio, schema
 from .models import Topic
 
 URL = "/api/concepts/topics/"
@@ -165,6 +168,8 @@ class SchemaTest(SimpleTestCase):
             ("exchange", ("figure", "actors"), ["서버", "서버"], "같은 이름"),
             ("exchange", (*scene, "caption"), "가" * 61, "60자를 넘음"),
             ("exchange", (*scene, "caption"), "`SYN` 을 보냅니다.", "` 표시를 못 씀"),
+            ("exchange", (*scene, "speak"), "가" * 101, "100자를 넘음"),
+            ("exchange", (*scene, "speak"), "", "speak 가 비었거나"),
             ("exchange", (*scene, "marks"), ["서버"], "모르는 칸 marks"),
             ("exchange", (*scene, "mark"), ["없음"], "mark 가 없는 것을"),
             ("exchange", (*scene, "send", 0, "from"), "없음", "from 가 없는 것을"),
@@ -536,3 +541,222 @@ class TopicApiTest(WithTopics):
         self.client.force_login(staff)
         self.assertEqual(self.client.post(URL, {}).status_code, 405)
         self.assertEqual(self.client.delete(f"{URL}{self.topic.pk}/").status_code, 405)
+
+
+BUCKET = {"endpoint": "https://t3.example.dev", "name": "box", "key_id": "id", "secret": "s"}
+
+
+@override_settings(TOPIC_AUDIO_BUCKET=BUCKET)
+class TopicAudioTest(WithTopics):
+    """카드 소리. audio.json 을 흉내 내고 버킷은 부르지 않는다."""
+
+    def setUp(self):
+        super().setUp()
+        self.index = {
+            row.slug: [entry(one) for one in row.cards]
+            for row in Topic.objects.filter(slug__in=["tcp-vs-udp", "virtual-memory"])
+        }
+        self.entries = self.index["tcp-vs-udp"]
+        for patch in (
+            mock.patch.object(audio, "index", return_value=self.index),
+            mock.patch.object(audio, "_rest_until", 0.0),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        audio._fetch.cache_clear()
+        self.addCleanup(audio._fetch.cache_clear)
+
+    def cards(self) -> list[dict]:
+        return self.call("get", f"{URL}{self.topic.pk}/").json()["cards"]
+
+    def url(self, number: int = 1) -> str:
+        return f"/api/concepts/audio/tcp-vs-udp/{number}-{self.entries[number - 1]['digest']}.mp3"
+
+    def test_detail_gives_url_and_scenes(self):
+        self.assertEqual(
+            self.cards()[0]["audio"], {"url": self.url(), "scenes": [0.0, 1.5, 3.0, 4.2]}
+        )
+
+    def test_changed_caption_drops_only_that_card(self):
+        self.entries[1]["digest"] = "00000000"
+        audios = [c["audio"] for c in self.cards()]
+        self.assertIsNotNone(audios[0])
+        self.assertIsNone(audios[1])
+
+    def test_missing_cards_and_bucket_give_null(self):
+        del self.entries[2:]
+        self.assertIsNone(self.cards()[2]["audio"])
+        for key in BUCKET:
+            with self.subTest(key=key), self.settings(TOPIC_AUDIO_BUCKET={**BUCKET, key: ""}):
+                self.assertEqual([c["audio"] for c in self.cards()], [None, None, None])
+
+    def test_file_is_passed_through_and_kept(self):
+        with mock.patch.object(audio.Bucket, "get", return_value=b"ID3data") as get:
+            res = self.client.get(self.url(), HTTP_ACCEPT="audio/*")
+            self.client.get(self.url())
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.content, b"ID3data")
+        self.assertEqual(res["Content-Type"], "audio/mpeg")
+        self.assertIn("immutable", res["Cache-Control"])
+        get.assert_called_once_with(f"topics/tcp-vs-udp/1-{self.entries[0]['digest']}.mp3")
+
+    def test_bucket_failure_rests_before_trying_again(self):
+        """버킷이 실패하면 503 이고, 잠시 동안은 버킷을 다시 부르지 않는다."""
+        with mock.patch.object(audio.Bucket, "get", side_effect=TimeoutError) as get:
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url()).status_code, 503)
+            self.assertEqual(self.client.get(self.url(2)).status_code, 503)
+        get.assert_called_once()
+
+    def test_kept_files_are_served_while_resting(self):
+        """버킷이 멈춰 쉬는 동안에도 이미 받아 둔 소리는 준다. 파일 하나가 없는 것은 쉬지 않는다."""
+        with mock.patch.object(audio.Bucket, "get", return_value=b"ID3data"):
+            self.client.get(self.url())
+        missing = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        with mock.patch.object(audio.Bucket, "get", side_effect=missing) as get:
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url(2)).status_code, 503)
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url(3)).status_code, 503)
+        self.assertEqual(get.call_count, 2)
+        with mock.patch.object(audio.Bucket, "get", side_effect=http.client.IncompleteRead(b"")):
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url(2)).status_code, 503)
+        self.assertEqual(self.client.get(self.url()).content, b"ID3data")
+
+    def test_other_files_are_not_found(self):
+        digest = self.entries[0]["digest"]
+        hidden = self.index["virtual-memory"][0]["digest"]
+        urls = [
+            "/api/concepts/audio/tcp-vs-udp/1-00000000.mp3",
+            f"/api/concepts/audio/tcp-vs-udp/4-{digest}.mp3",
+            f"/api/concepts/audio/tcp-vs-udp/2-{digest}.mp3",
+            f"/api/concepts/audio/virtual-memory/1-{hidden}.mp3",
+            f"/api/concepts/audio/nope/1-{digest}.mp3",
+        ]
+        with mock.patch.object(audio.Bucket, "get") as get:
+            for url in urls:
+                self.assertEqual(self.client.get(url).status_code, 404, url)
+        get.assert_not_called()
+
+    def test_caption_changed_after_audio_is_not_served(self):
+        """색인은 그대로인데 글의 자막이 바뀌어 넣어졌으면 옛 소리를 주지 않는다."""
+        cards = copy.deepcopy(self.topic.cards)
+        cards[0]["figure"]["scenes"][0]["caption"] = "다른 자막"
+        Topic.objects.filter(pk=self.topic.pk).update(cards=cards)
+        with mock.patch.object(audio.Bucket, "get") as get:
+            self.assertEqual(self.client.get(self.url()).status_code, 404)
+        get.assert_not_called()
+
+
+class BucketSignatureTest(SimpleTestCase):
+    def test_matches_the_aws_example(self):
+        """AWS 문서의 SigV4 예제(GET Object)와 같은 서명이 나온다. 지역만 예제에 맞춘다."""
+        bucket = audio.Bucket(
+            "https://s3.amazonaws.com",
+            "examplebucket",
+            # AWS 문서의 예제 열쇠. 비밀값처럼 생긴 글자를 한 줄에 두지 않으려고 나눠 적는다.
+            "AKIAIOSFODNN7" + "EXAMPLE",
+            "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY",
+        )
+        bucket.region = "us-east-1"
+        fixed = datetime(2013, 5, 24, tzinfo=UTC)
+        with mock.patch.object(audio, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = fixed
+            request = bucket._request("GET", "test.txt", extra={"range": "bytes=0-9"})
+        self.assertEqual(request.full_url, "https://examplebucket.s3.amazonaws.com/test.txt")
+        self.assertEqual(
+            request.get_header("Authorization"),
+            "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7" "EXAMPLE/20130524/us-east-1/s3/aws4_request, "
+            "SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, "
+            "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41",
+        )
+        self.assertIsNone(request.data)
+
+
+def entry(card: dict) -> dict:
+    voice = audio.MALE
+    return {"voice": voice, "digest": audio.digest(voice, card), "scenes": [0.0, 1.5, 3.0, 4.2]}
+
+
+class TopicAudioCommandTest(WithFiles):
+    """topic_audio 는 지문이 바뀐 카드만 다시 만들어 올린다. Azure 와 ffmpeg 는 흉내 낸다."""
+
+    def setUp(self):
+        super().setUp()
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        (self.work / "key.env").write_text("AZURE_SPEECH_KEY=k\nAZURE_SPEECH_REGION=koreacentral\n")
+        command = "apps.concepts.management.commands.topic_audio"
+        for patch in (
+            mock.patch.object(audio, "INDEX_PATH", self.work / "audio.json"),
+            mock.patch(f"{command}.shutil.which", return_value="ffmpeg"),
+            mock.patch(f"{command}.Command._speak", return_value=b"\1\0" * 24000),
+            mock.patch(f"{command}.Command._encode", return_value=b"mp3"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        audio.index.cache_clear()
+        self.addCleanup(audio.index.cache_clear)
+
+    def run_command(self) -> mock.Mock:
+        keys = json.dumps(
+            {"endpoint": "https://t3.x", "bucketName": "b", "accessKeyId": "i", "secretAccessKey": "s"}
+        )
+        with mock.patch("sys.stdin", StringIO(keys)), mock.patch.object(audio.Bucket, "put") as put:
+            call_command(
+                "topic_audio",
+                "B05",
+                azure_env=str(self.work / "key.env"),
+                work=str(self.work),
+                stdout=StringIO(),
+            )
+        audio.index.cache_clear()
+        return put
+
+    def test_only_changed_cards_are_made_again(self):
+        self.write(topic())
+        self.assertEqual(self.run_command().call_count, 3)
+        first = audio.index()["tcp-vs-udp"]
+        # B05 는 홀수라 남자 목소리다. 장면 셋, 장면마다 1초와 앞뒤 0.35초.
+        self.assertEqual(first[0]["voice"], audio.MALE)
+        self.assertEqual(first[0]["scenes"], [0.0, 1.7, 3.4, 5.1])
+
+        changed = topic()
+        changed["cards"][1]["figure"]["scenes"][0]["caption"] = "B 가 있습니다."
+        self.write(changed)
+        put = self.run_command()
+        put.assert_called_once()
+        self.assertTrue(put.call_args.args[0].startswith("topics/tcp-vs-udp/2-"))
+        second = audio.index()["tcp-vs-udp"]
+        self.assertEqual([second[0], second[2]], [first[0], first[2]])
+        self.assertNotEqual(second[1]["digest"], first[1]["digest"])
+
+    def test_speak_is_read_instead_of_the_caption(self):
+        """장면에 speak 가 있으면 자막 대신 그것을 읽고, 지문도 그 말로 만든다."""
+        plain = topic()
+        spoken = topic()
+        spoken["cards"][0]["figure"]["scenes"][0]["speak"] = "시퀀스 번호 백을 보냅니다."
+        self.assertEqual(schema.check_files({"tcp-vs-udp": spoken}), [])
+        voice = audio.MALE
+        self.assertNotEqual(audio.digest(voice, spoken["cards"][0]), audio.digest(voice, plain["cards"][0]))
+        self.assertEqual(audio.digest(voice, spoken["cards"][1]), audio.digest(voice, plain["cards"][1]))
+        # speak 를 그대로 두고 자막만 고쳐도 지문이 바뀐다. 화면과 다른 말이 나가지 않는다.
+        recaptioned = topic()
+        recaptioned["cards"][0]["figure"]["scenes"][0] |= {
+            "caption": "번호 101 을 보냅니다.",
+            "speak": "시퀀스 번호 백을 보냅니다.",
+        }
+        self.assertNotEqual(audio.digest(voice, recaptioned["cards"][0]), audio.digest(voice, spoken["cards"][0]))
+
+        self.write(spoken)
+        command = "apps.concepts.management.commands.topic_audio"
+        with mock.patch(f"{command}.Command._speak", return_value=b"\1\0" * 24000) as speak:
+            self.run_command()
+        said = [call.args[1] for call in speak.call_args_list]
+        self.assertIn("시퀀스 번호 백을 보냅니다.", said)
+        self.assertNotIn(plain["cards"][0]["figure"]["scenes"][0]["caption"], said)
+
+    def test_voice_follows_the_number(self):
+        self.assertEqual([audio.voice_for(c) for c in ("A01", "A02", "C99")], [audio.MALE, audio.FEMALE, audio.MALE])
