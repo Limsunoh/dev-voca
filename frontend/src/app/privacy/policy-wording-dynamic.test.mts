@@ -7,7 +7,7 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 세 항목이다(v8). 앞 버전 이력은 "이전
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 네 항목이다(v8). 앞 버전 이력은 "이전
  *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v7 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
@@ -206,8 +206,8 @@ describe("계정 삭제 안내", () => {
 describe("처리방침 14절", V8_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 세 항목 - 다섯 항목뿐이다", () => {
-    assert.equal(lis.length, 5, lis.join("\n"));
+  it("공고일·시행일, 바뀐 내용 네 항목 - 여섯 항목뿐이다", () => {
+    assert.equal(lis.length, 6, lis.join("\n"));
     assert.equal(lis[0], "공고일: 2026년 12월 20일");
     assert.equal(lis[1], "시행일: 2026년 12월 27일");
     assert.match(lis[2], /^바뀐 내용: Android 앱 2\.1\.0 이상에 .{0,8}개념/);
@@ -228,6 +228,10 @@ describe("처리방침 14절", V8_ONLY, () => {
     assert.match(items2, /일일공부 진행 상태\(남은 개념 주제 포함\)/);
     assert.match(items2, /개념 주제마다 마지막으로 본\s*카드, 다 본 때, 마지막으로 본 때\(Android 앱 2\.1\.0 이상\)/);
     assert.match(text(section(html.privacy, "destruction")), /Android 앱에서 개념 주제를 본 위치/);
+  });
+
+  it("소리를 끈 것은 14절에도 적고 10절을 가리킨다", () => {
+    assert.match(changesText, /개념 그림의 자막을 읽어 주는 소리를 껐는지를 폰의 앱\s*저장 공간에 둡니다\. 서비스 서버로 보내지 않으며, 로그아웃이나 계정 삭제 뒤에도\s*남습니다\(10절\)\./);
   });
 });
 
@@ -338,6 +342,20 @@ describe("처리방침 3·4절과 계정 삭제 안내 4절의 기간", () => {
 // ---------------------------------------------------------------------------
 
 describe("처리방침에서 줄이면 안 되는 사실", () => {
+  it("앱이 소리를 껐는지 두는 것을 10절이 적고, 다섯 가지 목록에는 넣지 않는다", () => {
+    const cookies = text(section(html.privacy, "cookies"));
+    assert.match(cookies, /소리를 껐는지도 앱 저장\s*공간에 둡니다/);
+    assert.match(cookies, /서비스 서버로 보내지 않습니다/);
+    assert.match(cookies, /계정을 삭제해도 남고/);
+    assert.match(cookies, /폰 백업과 기기 옮기기에 함께\s*들어가므로/);
+    // 다섯 가지 목록에 끼우지 않는다. 그 다섯은 백업에서 빼지만 소리 설정은 빼지 않는다.
+    const raw = section(html.privacy, "cookies");
+    const five = raw.slice(raw.indexOf("다음 다섯 가지를 둡니다")).match(/<ul[^>]*>([\s\S]*?)<\/ul>/);
+    assert.ok(five, "다섯 가지 목록이 없다");
+    assert.equal(five[1].match(/<li/g)?.length, 5);
+    assert.doesNotMatch(five[1], /소리/);
+  });
+
   it("운영자가 로그인을 끊는 경우를 3절, 4절, 계정 삭제 안내가 같이 적는다", () => {
     assert.match(text(section(html.privacy, "retention")), /계정 삭제 때와 운영자가 로그인을 끊은 때 삭제하고/);
     assert.match(text(section(html.privacy, "destruction")), /지우거나 고치거나 로그인을 끊은 경우 회원 번호와/);
