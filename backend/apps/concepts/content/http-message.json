@@ -116,7 +116,7 @@
           { "caption": "빈 줄이 나오면 헤더가 끝났다는 뜻입니다.", "mark": [5] },
           { "caption": "빈 줄 아래가 본문입니다. 커피 두 잔을 주문합니다.", "mark": [6], "side": [{ "label": "본문", "value": "주문 내용" }] },
           { "caption": "서버는 적힌 크기만큼만 읽고 요청이 끝났다고 여깁니다.", "mark": [4, 6], "side": [{ "label": "읽을 크기", "value": "27바이트" }] },
-          { "caption": "형식이 JSON이라고 적혀 있으니 JSON으로 읽습니다.", "mark": [3, 6], "side": [{ "label": "읽을 크기", "value": "27바이트" }, { "label": "읽는 방법", "value": "JSON" }] }
+          { "caption": "형식이 JSON이라고 적혀 있으니 JSON으로 읽습니다.", "mark": [3, 6], "side": [{ "label": "읽을 크기", "value": "27바이트" }, { "label": "읽는 방법", "value": "JSON" }], "speak": "형식이 제이슨이라고 적혀 있으니 제이슨으로 읽습니다." }
         ]
       },
       "body": [
@@ -156,7 +156,7 @@
           { "caption": "응답도 첫 줄, 헤더, 빈 줄, 본문의 순서입니다.", "mark": [1, 2, 3, 4, 5, 6] },
           { "caption": "첫 줄에 결과가 있습니다. 201은 새로 만들었다는 뜻입니다.", "mark": [1], "side": [{ "label": "상태 코드", "value": "201" }] },
           { "caption": "Location은 새로 만든 주문의 주소입니다.", "mark": [3], "side": [{ "label": "상태 코드", "value": "201" }, { "label": "새 주소", "value": "/orders/12" }] },
-          { "caption": "본문에는 만든 주문이 JSON으로 들어 있습니다.", "mark": [2, 6], "side": [{ "label": "상태 코드", "value": "201" }, { "label": "새 주소", "value": "/orders/12" }, { "label": "주문 번호", "value": "12" }] }
+          { "caption": "본문에는 만든 주문이 JSON으로 들어 있습니다.", "mark": [2, 6], "side": [{ "label": "상태 코드", "value": "201" }, { "label": "새 주소", "value": "/orders/12" }, { "label": "주문 번호", "value": "12" }], "speak": "본문에는 만든 주문이 제이슨으로 들어 있습니다." }
         ]
       },
       "body": [

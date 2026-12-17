@@ -368,21 +368,24 @@
             "rows_shown": 1,
             "mark": [
               "r0"
-            ]
+            ],
+            "speak": "A 레코드는 이름을 아이피 브이 포 주소와 잇습니다. 앞 카드들의 답이 이것입니다."
           },
           {
             "caption": "AAAA는 더 긴 IPv6 주소를 담습니다.",
             "rows_shown": 2,
             "mark": [
               "r1"
-            ]
+            ],
+            "speak": "에이 에이 에이 에이 레코드는 더 긴 아이피 브이 식스 주소를 담습니다."
           },
           {
             "caption": "www.example.com 에 이 CNAME을 적으면 example.com 의 별명이 됩니다.",
             "rows_shown": 3,
             "mark": [
               "r2"
-            ]
+            ],
+            "speak": "www.example.com 에 이 씨네임을 적으면 example.com 의 별명이 됩니다."
           },
           {
             "caption": "MX는 메일을 받을 서버입니다. 앞의 10은 우선순위로, 작을수록 먼저입니다.",
