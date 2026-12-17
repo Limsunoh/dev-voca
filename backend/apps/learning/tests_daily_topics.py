@@ -316,3 +316,37 @@ class FailedCloseTest(TopicsCase):
         self.assertFalse(DailyStudy.objects.get().is_done)
         self.assertTrue(self.open()["today"]["done"])
         self.assertEqual(self.day_score(), 2 + STUDY_PLANS[SHORT].bonus)
+
+
+class RotationTest(TopicsCase):
+    """한 번 나온 주제는 공개된 주제가 모두 한 번씩 나올 때까지 다시 안 나온다.
+
+    끝까지 안 본 주제도 나온 것으로 센다. 보다 만 주제는 익히기에서 이어 본다.
+    """
+
+    def shown_on(self, days_later: int, length: str = SHORT) -> list[int]:
+        day = calendar_kst.today() + timedelta(days=days_later)
+        with mock.patch.object(calendar_kst, "today", lambda: day):
+            return [t["id"] for t in self.solve(length, topics=True)["topics"]]
+
+    def test_unopened_topic_waits_for_the_others(self):
+        first, second, third = (t.pk for t in (self.first, self.second, self.third))
+        self.assertEqual(
+            [self.shown_on(n)[0] for n in range(4)], [first, second, third, first]
+        )
+
+    def test_half_read_topic_waits_for_the_others(self):
+        self.assertEqual(self.shown_on(0), [self.first.pk])
+        self.call("put", f"{PLACES}{self.first.pk}/", {"card": 1, "done": False}, token=self.token)
+        self.assertEqual(self.shown_on(1), [self.second.pk])
+
+    def test_long_course_takes_the_oldest_when_the_round_ends(self):
+        self.assertEqual(self.shown_on(0, LONG), [self.first.pk, self.second.pk])
+        self.assertEqual(self.shown_on(1, LONG), [self.third.pk, self.first.pk])
+        # 1 은 어제 새 바퀴의 처음으로 나왔다. 같은 날 앞 바퀴 끝으로 나온 3 보다 늦다.
+        self.assertEqual(self.shown_on(2, LONG), [self.second.pk, self.third.pk])
+
+    def test_day_on_the_web_does_not_count(self):
+        """웹과 옛 앱은 주제를 안 보여 준다. 그날 고른 주제가 없으니 다음 날 그대로 나온다."""
+        self.solve()
+        self.assertEqual(self.shown_on(1), [self.first.pk])

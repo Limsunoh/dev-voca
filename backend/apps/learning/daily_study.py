@@ -465,9 +465,10 @@ def answer(
             # 닫으므로(settle_stale), 주제를 다 봐도 보너스를 받을 길이 없다.
             plan = STUDY_PLANS.get(study.length)
             study.topic_ids = topics.pick(study.user_id, plan.topic_count if plan else 0)
+            study.topics_shown = list(study.topic_ids)
             topics.rewind(study.user_id, study.topic_ids)
             study.question = None
-            study.save(update_fields=["topic_ids", "question"])
+            study.save(update_fields=["topic_ids", "topics_shown", "question"])
 
     # 점수판은 커밋 뒤에 옮긴다. 저기는 (user, day) 유일 인덱스를
     # 잡아서, 트랜잭션 안에서 잡으면 답하기와 어제 판 정산이 서로를
