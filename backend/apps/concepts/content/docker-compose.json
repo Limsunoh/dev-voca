@@ -1,0 +1,531 @@
+{
+  "slug": "docker-compose",
+  "code": "C17",
+  "area": "cloud",
+  "title": "docker compose 파일 읽기",
+  "summary": "여러 컨테이너를 파일 하나로 켜고 서로 잇는 법",
+  "words": [
+    "project"
+  ],
+  "sources": [
+    "Compose Specification: Services, Networks, Volumes, Interpolation 항목",
+    "Docker 문서: Networking in Compose",
+    "Docker 문서: Set environment variables, Interpolation(값을 찾는 순서)",
+    "Docker 문서: Control startup and shutdown order in Compose",
+    "Docker 문서: docker compose down 명령",
+    "Docker Hub postgres 공식 이미지 설명(POSTGRES_PASSWORD, 데이터 폴더 위치는 태그마다 다름)",
+    "PostgreSQL 문서: pg_isready",
+    "YAML 1.2 명세(들여쓰기에 탭을 쓰지 않음)"
+  ],
+  "cards": [
+    {
+      "title": "compose 파일에는 무엇을 적나요?",
+      "summary": "함께 켤 컨테이너를 `services` 아래에 하나씩 적습니다. 명령 한 줄로 모두 켜고 끕니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "compose.yaml 아홉 줄. services 아래에 web과 db 두 서비스가 있다. web은 이 폴더의 Dockerfile로 이미지를 만들고 8000번 포트를 연다. db는 postgres:16 이미지를 쓰고 비밀번호를 받는다. 옆 칸에 켜질 서비스와 열린 포트가 차례로 늘고, 끝에 shop-web-1과 shop-db-1이 켜진다.",
+        "name": "compose.yaml",
+        "lines": [
+          "services:",
+          "  web:",
+          "    build: .",
+          "    ports:",
+          "      - \"8000:8000\"",
+          "  db:",
+          "    image: postgres:16",
+          "    environment:",
+          "      POSTGRES_PASSWORD: secret"
+        ],
+        "scenes": [
+          {
+            "caption": "services 아래에 함께 켤 것을 서비스 단위로 적습니다.",
+            "mark": [
+              1
+            ]
+          },
+          {
+            "caption": "web은 이 폴더의 Dockerfile로 이미지를 만들어 켭니다.",
+            "mark": [
+              2,
+              3
+            ],
+            "side": [
+              {
+                "label": "켜질 서비스",
+                "value": "web"
+              }
+            ]
+          },
+          {
+            "caption": "내 컴퓨터의 8000번 포트를 web의 8000번에 잇습니다.",
+            "mark": [
+              4,
+              5
+            ],
+            "side": [
+              {
+                "label": "켜질 서비스",
+                "value": "web"
+              },
+              {
+                "label": "열린 포트",
+                "value": "8000 → web"
+              }
+            ]
+          },
+          {
+            "caption": "db는 이미 만들어진 postgres 16 이미지를 받아 씁니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "켜질 서비스",
+                "value": "web, db"
+              },
+              {
+                "label": "열린 포트",
+                "value": "8000 → web"
+              }
+            ]
+          },
+          {
+            "caption": "db 컨테이너 안에 넣을 비밀번호입니다.",
+            "mark": [
+              8,
+              9
+            ]
+          },
+          {
+            "caption": "docker compose up을 치면 두 컨테이너가 함께 켜집니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "켜진 컨테이너",
+                "value": "shop-web-1, shop-db-1"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "웹 서버 하나와 DB 하나만 띄워도 `docker run` 명령이 길어집니다. 이미지 이름, 포트, 비밀번호를 매번 옵션으로 적어야 하고, 켜는 순서도 기억해야 합니다. Docker Compose는 이것을 파일 하나에 적어 두고 `docker compose up` 한 줄로 모두 켜는 도구입니다. 끌 때는 `docker compose down`을 씁니다.",
+        "파일 이름은 보통 `compose.yaml`이고, 옛 이름인 `docker-compose.yml`도 읽습니다. YAML(YAML Ain't Markup Language)은 들여쓰기로 묶음을 나타내는 글 형식입니다. 칸 수가 틀리면 뜻이 바뀌거나 오류가 나고, 들여쓰기에 탭은 쓸 수 없습니다. 옛 파일 맨 위의 `version:` 줄은 지금 Compose에서는 경고만 띄우고 무시됩니다.",
+        "`services` 아래 한 단계 들여 쓴 이름 하나가 서비스 하나입니다. `build`는 Dockerfile로 이미지를 만들고, `image`는 만들어진 이미지를 받아 씁니다. `ports`의 앞 숫자는 내 컴퓨터, 뒤 숫자는 컨테이너의 포트입니다. Compose는 파일 하나로 켠 묶음을 프로젝트라고 부르고, 이름은 기본으로 폴더 이름을 씁니다. 그래서 폴더가 shop이면 컨테이너 이름은 보통 `shop-web-1`이 됩니다."
+      ],
+      "ask": "Docker Compose가 무엇이고, 파일에 적는 서비스는 무엇인지 설명해 주세요.",
+      "answer": "Docker Compose는 여러 컨테이너의 설정을 YAML 파일 하나에 적어 두고 명령 한 줄로 함께 켜고 끄는 도구입니다. `services` 아래에 적은 이름 하나가 서비스 하나이고, 서비스마다 쓸 이미지나 이미지를 만들 Dockerfile, 열 포트 같은 것을 적습니다. 예를 들어 web과 db를 적어 두면 `docker compose up`으로 둘이 함께 켜집니다.",
+      "checks": [
+        "여러 컨테이너를 파일 하나로 켜고 끈다",
+        "`services` 아래 이름 하나가 서비스 하나다",
+        "`image`, `build`, `ports` 같은 설정을 예로 들었다"
+      ],
+      "terms": [
+        {
+          "term": "service",
+          "note": "Compose 파일에서 컨테이너 하나를 켜는 설정 묶음"
+        },
+        {
+          "term": "YAML",
+          "note": "들여쓰기로 묶음을 나타내는 설정 파일 형식"
+        },
+        {
+          "term": "build",
+          "note": "소스와 Dockerfile로 이미지를 만드는 일"
+        }
+      ]
+    },
+    {
+      "title": "서비스끼리는 어떻게 서로를 찾나요?",
+      "summary": "같은 파일의 서비스는 한 네트워크에 들어갑니다. 서로를 서비스 이름으로 부릅니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "내 컴퓨터, web, db 셋. web과 db는 shop_default 네트워크에 함께 있다. 내 컴퓨터는 localhost:8000으로 web에 닿고, web은 db:5432로 db에 접속한다. web이 localhost:5432를 쓰거나, 내 컴퓨터가 ports가 없는 db에 접속하려 하면 닿지 않는다.",
+        "actors": [
+          "내 컴퓨터",
+          "web",
+          "db"
+        ],
+        "scenes": [
+          {
+            "caption": "up 하면 shop_default 네트워크가 생기고 web과 db가 들어갑니다.",
+            "mark": [
+              "web",
+              "db"
+            ]
+          },
+          {
+            "caption": "내 컴퓨터는 열어 둔 8000번 포트로 web에 닿습니다.",
+            "send": [
+              {
+                "from": "내 컴퓨터",
+                "to": "web",
+                "label": "localhost:8000"
+              }
+            ]
+          },
+          {
+            "caption": "web은 서비스 이름 db를 주소로 써서 접속합니다.",
+            "send": [
+              {
+                "from": "web",
+                "to": "db",
+                "label": "db:5432"
+              }
+            ]
+          },
+          {
+            "caption": "같은 네트워크 안이라 5432번으로 바로 닿습니다.",
+            "send": [
+              {
+                "from": "db",
+                "to": "web",
+                "label": "접속됨"
+              }
+            ]
+          },
+          {
+            "caption": "web 안에서 localhost는 web 자신이라 db에 닿지 않습니다.",
+            "send": [
+              {
+                "from": "web",
+                "to": "db",
+                "label": "localhost:5432",
+                "lost": true
+              }
+            ]
+          },
+          {
+            "caption": "db에는 ports가 없어 내 컴퓨터에서는 닿지 않습니다.",
+            "send": [
+              {
+                "from": "내 컴퓨터",
+                "to": "db",
+                "label": "localhost:5432",
+                "lost": true
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "따로 정하지 않으면 Compose는 프로젝트마다 네트워크를 하나 만들고 모든 서비스를 거기에 넣습니다. 폴더가 shop이면 이름은 `shop_default`입니다. 이 안에서는 서비스 이름이 곧 주소가 됩니다. Docker가 이름을 IP 주소로 바꿔 주므로 web의 DB 주소는 `db:5432`로 적습니다. 이름을 주소로 바꾸는 일은 DNS 주제에서 다룹니다.",
+        "흔한 실수는 web의 설정에 `localhost:5432`를 적는 것입니다. 컨테이너 안에서 localhost는 그 컨테이너 자신을 가리킵니다. 내 컴퓨터에서 그냥 실행할 때 되던 설정을 컨테이너로 옮기면 안 되는 까닭이 여기에 있습니다.",
+        "서비스끼리는 `ports` 없이도 컨테이너의 포트로 닿습니다. `ports`는 내 컴퓨터, 곧 바깥에서 들어오는 길만 엽니다. 그래서 그림의 db처럼 밖에서 쓸 일이 없는 서비스는 `ports`를 적지 않는 편이 안전합니다. 내 컴퓨터의 DB 도구로 직접 열고 싶을 때만 `\"5432:5432\"`처럼 엽니다."
+      ],
+      "ask": "Compose에서 web 컨테이너가 db 컨테이너에 접속하는 방법을 설명해 주세요.",
+      "answer": "Compose는 프로젝트마다 기본 네트워크를 만들고 모든 서비스를 거기에 넣습니다. 그 안에서는 서비스 이름이 주소가 되므로 web은 `db:5432`처럼 서비스 이름과 컨테이너 포트로 접속합니다. localhost를 쓰면 web 자기 자신을 가리켜 실패합니다. `ports`는 바깥에서 들어오는 길이라 서비스끼리 접속할 때는 필요 없습니다.",
+      "checks": [
+        "같은 프로젝트의 서비스는 한 네트워크에 들어간다",
+        "서비스 이름을 주소로 쓴다",
+        "컨테이너 안의 localhost는 자기 자신이다"
+      ],
+      "terms": [
+        {
+          "term": "network",
+          "note": "컴퓨터나 컨테이너가 서로 닿도록 이은 것"
+        },
+        {
+          "term": "localhost",
+          "note": "지금 이 컴퓨터 자신을 가리키는 이름"
+        }
+      ]
+    },
+    {
+      "title": "볼륨과 환경 변수는 어떻게 적나요?",
+      "summary": "볼륨은 지우면 안 될 데이터를 컨테이너 밖에 두고, 환경 변수는 비밀번호 같은 값을 파일 밖에서 넣습니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "db 서비스와 볼륨을 적은 compose.yaml. 비밀번호 자리 ${DB_PASSWORD}가 .env 파일의 secret으로 채워진다. db-data 볼륨을 만들어 postgres 데이터 폴더에 붙인다. down 뒤에도 볼륨은 남고, down -v를 하면 볼륨도 지워진다.",
+        "name": "compose.yaml",
+        "lines": [
+          "services:",
+          "  db:",
+          "    image: postgres:16",
+          "    environment:",
+          "      POSTGRES_PASSWORD: ${DB_PASSWORD}",
+          "    volumes:",
+          "      - db-data:/var/lib/postgresql/data",
+          "",
+          "volumes:",
+          "  db-data:"
+        ],
+        "scenes": [
+          {
+            "caption": "environment 아래 값은 db 컨테이너 안의 환경 변수가 됩니다.",
+            "mark": [
+              4,
+              5
+            ]
+          },
+          {
+            "caption": "${DB_PASSWORD} 자리는 같은 폴더 .env 파일의 값으로 채웁니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": ".env 파일",
+                "value": "DB_PASSWORD=secret"
+              }
+            ]
+          },
+          {
+            "caption": "그래서 컨테이너 안의 POSTGRES_PASSWORD는 secret입니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": ".env 파일",
+                "value": "DB_PASSWORD=secret"
+              },
+              {
+                "label": "컨테이너 안",
+                "value": "POSTGRES_PASSWORD=secret"
+              }
+            ]
+          },
+          {
+            "caption": "맨 아래 volumes에서 db-data라는 볼륨을 만듭니다.",
+            "mark": [
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "db-data",
+                "value": "새로 만듦"
+              }
+            ]
+          },
+          {
+            "caption": "db-data를 postgres가 데이터를 두는 폴더에 붙입니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "db-data",
+                "value": "postgres 데이터"
+              }
+            ]
+          },
+          {
+            "caption": "docker compose down으로 컨테이너를 지워도 볼륨은 남습니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "db 컨테이너",
+                "value": "지워짐"
+              },
+              {
+                "label": "db-data",
+                "value": "postgres 데이터"
+              }
+            ]
+          },
+          {
+            "caption": "down에 -v를 붙이면 볼륨까지 지워져 데이터가 사라집니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "db 컨테이너",
+                "value": "지워짐"
+              },
+              {
+                "label": "db-data",
+                "value": "지워짐"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "컨테이너를 지우면 안에 쓴 파일도 사라진다는 것은 앞 주제에서 다뤘습니다. Compose에서는 맨 아래 `volumes`에 이름을 적어 볼륨을 만들고, 서비스의 `volumes`에 `이름:컨테이너 안 경로`로 붙입니다. `docker compose down`은 컨테이너와 네트워크만 지우고 이름 있는 볼륨은 남깁니다. `./src:/app`처럼 앞이 `./`로 시작하면 볼륨이 아니라 내 컴퓨터의 폴더를 그대로 붙이는 바인드 마운트입니다.",
+        "`environment`에 적은 값은 컨테이너 안의 환경 변수가 됩니다. 비밀번호를 파일에 그대로 적으면 Git에 함께 올라가기 쉬워서 `${DB_PASSWORD}`처럼 자리만 둡니다. Compose는 이 자리를 셸(명령을 치는 창)의 환경 변수나 같은 폴더의 `.env` 파일에서 찾아 채웁니다. 둘 다 있으면 셸 쪽 값을 씁니다. 못 찾으면 경고를 띄우고 빈 글자로 채웁니다.",
+        "`.env` 파일은 compose 파일의 빈자리를 채우는 데만 쓰입니다. 그 안의 값이 컨테이너로 저절로 들어가지는 않습니다. 넘기려면 그림처럼 `environment`에 적거나 `env_file: .env`로 파일을 통째로 넘깁니다. `.env`를 Git에 올리지 않는 일은 비밀값 관리 주제에서 다룹니다."
+      ],
+      "ask": "compose 파일에서 볼륨과 환경 변수를 어떻게 쓰는지 설명해 주세요.",
+      "answer": "볼륨에는 DB 데이터처럼 컨테이너를 지워도 남아야 할 것을 둡니다. 맨 아래 `volumes`에 이름을 적고 서비스에서 컨테이너 안 경로에 붙입니다. `docker compose down`으로는 지워지지 않고 `-v`를 붙여야 지워집니다. 환경 변수는 `environment`에 적고, 비밀번호는 `${DB_PASSWORD}`처럼 자리만 두어 `.env` 파일이나 셸의 값으로 채웁니다.",
+      "checks": [
+        "이름 있는 볼륨은 `down`으로 지워지지 않는다",
+        "`${...}` 자리는 `.env`나 셸의 값으로 채운다",
+        "`.env` 값이 컨테이너에 저절로 들어가지 않는다"
+      ],
+      "terms": [
+        {
+          "term": "volume",
+          "note": "컨테이너 밖에 따로 두는 저장 공간"
+        },
+        {
+          "term": "environment variable",
+          "note": "프로그램이 실행될 때 밖에서 받는 설정 값"
+        },
+        {
+          "term": "bind mount",
+          "note": "내 컴퓨터의 폴더를 컨테이너에 그대로 붙이기"
+        },
+        {
+          "term": "shell",
+          "note": "명령을 받아 실행해 주는 프로그램"
+        }
+      ]
+    },
+    {
+      "title": "켜는 순서는 어떻게 정하나요?",
+      "summary": "`depends_on`으로 먼저 켤 서비스를 적습니다. 준비될 때까지 기다리려면 상태 확인을 더합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "web이 db에 기대고, db가 healthy일 때 켜지도록 적은 compose.yaml. 옆 칸에 db와 web의 상태가 바뀐다. db가 먼저 켜지고, 5초마다 pg_isready로 확인해 healthy가 되면 web이 켜진다. 5번 잇달아 실패하면 web은 켜지지 않는다. condition이 없으면 web이 바로 켜져 접속에 실패한다.",
+        "name": "compose.yaml",
+        "lines": [
+          "services:",
+          "  web:",
+          "    build: .",
+          "    depends_on:",
+          "      db:",
+          "        condition: service_healthy",
+          "  db:",
+          "    image: postgres:16",
+          "    environment:",
+          "      POSTGRES_PASSWORD: ${DB_PASSWORD}",
+          "    healthcheck:",
+          "      test: [\"CMD\", \"pg_isready\", \"-U\", \"postgres\"]",
+          "      interval: 5s",
+          "      retries: 5"
+        ],
+        "scenes": [
+          {
+            "caption": "depends_on에 db를 적어 web이 db에 기댄다고 알립니다.",
+            "mark": [
+              4,
+              5
+            ],
+            "side": [
+              {
+                "label": "db",
+                "value": "꺼짐"
+              },
+              {
+                "label": "web",
+                "value": "꺼짐"
+              }
+            ]
+          },
+          {
+            "caption": "그래서 up 하면 db부터 켭니다. 아직 접속은 못 받습니다.",
+            "mark": [
+              7,
+              8
+            ],
+            "side": [
+              {
+                "label": "db",
+                "value": "켜짐, 준비 중"
+              },
+              {
+                "label": "web",
+                "value": "기다림"
+              }
+            ]
+          },
+          {
+            "caption": "켜진 db 안에서 pg_isready로 접속을 받는지 묻습니다.",
+            "mark": [
+              11,
+              12
+            ]
+          },
+          {
+            "caption": "5초마다 한 번씩 다시 묻습니다.",
+            "mark": [
+              13
+            ]
+          },
+          {
+            "caption": "확인이 통과해 healthy가 되면 그제야 web을 켭니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "db",
+                "value": "healthy"
+              },
+              {
+                "label": "web",
+                "value": "켜짐"
+              }
+            ]
+          },
+          {
+            "caption": "잇달아 5번 실패하면 unhealthy가 되고 web은 켜지지 않습니다.",
+            "mark": [
+              14
+            ],
+            "side": [
+              {
+                "label": "db",
+                "value": "unhealthy"
+              },
+              {
+                "label": "web",
+                "value": "켜지지 않음"
+              }
+            ]
+          },
+          {
+            "caption": "condition 줄이 없으면 db가 켜지자마자 web도 켭니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "db",
+                "value": "켜짐, 준비 중"
+              },
+              {
+                "label": "web",
+                "value": "켜짐, 접속 실패"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "web이 켜지자마자 DB에 접속하는데 DB가 아직 꺼져 있으면 오류가 납니다. `depends_on`에 db를 적으면 Compose는 db를 먼저 켜고 web을 나중에 켭니다. 끌 때는 반대로 web부터 끕니다.",
+        "다만 `- db`처럼 이름만 적으면 db 컨테이너가 시작되기만 해도 web을 켭니다. postgres는 컨테이너가 시작된 뒤에도 몇 초 동안 접속을 받지 못합니다. 처음 켤 때는 데이터 폴더를 새로 만드느라 더 오래 걸립니다. 그 사이에 web이 접속하면 실패합니다.",
+        "준비될 때까지 기다리려면 db에 `healthcheck`(상태 확인)를 적고, web 쪽에 `condition: service_healthy`를 적습니다. 그림의 `pg_isready`는 postgres 이미지에 들어 있는 명령으로, 서버가 접속을 받으면 성공을 돌려줍니다. 그래도 web 코드에는 접속이 실패하면 잠시 뒤 다시 시도하는 처리를 두는 편이 좋습니다. DB는 켜진 뒤에도 다시 시작될 수 있기 때문입니다."
+      ],
+      "ask": "`depends_on`만 적었는데 web이 DB 접속에 실패하는 이유와 해결법을 설명해 주세요.",
+      "answer": "`depends_on`에 이름만 적으면 Compose는 db 컨테이너가 시작된 것만 보고 web을 켭니다. 그런데 postgres는 시작된 뒤에도 몇 초 동안 접속을 받지 못해서, 그 사이 web이 접속하면 실패합니다. db에 `healthcheck`를 두어 `pg_isready`로 확인하게 하고 web에 `condition: service_healthy`를 적으면, db가 healthy가 된 뒤에 web을 켭니다. 앱에도 다시 시도하는 처리를 두면 더 안전합니다.",
+      "checks": [
+        "이름만 적으면 컨테이너 시작만 기다린다",
+        "`healthcheck`와 `service_healthy`로 준비를 기다린다",
+        "앱도 접속을 다시 시도해야 한다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "dependency",
+          "note": "다른 것이 있어야 돌아가는 관계"
+        },
+        {
+          "term": "health check",
+          "note": "서비스가 제대로 일하는지 주기적으로 확인하기"
+        },
+        {
+          "term": "condition",
+          "note": "어떤 일이 일어나기 위한 조건"
+        },
+        {
+          "term": "retry",
+          "note": "실패한 일을 다시 시도하기"
+        }
+      ]
+    }
+  ]
+}
