@@ -159,11 +159,11 @@ describe("14절이 가리키는 곳", () => {
     assert.deepEqual(missingRefs(bulletsWithRefs), []);
   });
 
-  it("개념 항목: 2절 라목이 본 위치와 남은 주제를, 4절이 삭제를 적는다", { skip: !IS_V8 }, () => {
+  it("개념 항목: 2절 라목이 본 위치와 나온·남은 주제를, 4절이 삭제를 적는다", { skip: !IS_V8 }, () => {
     const refs = changeItems.flatMap(refsOf);
     assert.ok(refs.includes("2절 라목") && refs.includes("4절"), refs.join(", "));
     const ra = text(mok(P.get("2")!, "라")!);
-    assert.ok(ra.includes("남은 개념 주제 포함"), ra);
+    assert.ok(ra.includes("그날 나온 개념 주제와 남은 개념 주제 포함"), ra);
     assert.ok(ra.includes("개념 주제마다 마지막으로 본"), ra);
     assert.ok(text(P.get("4")!).includes("개념 주제를 본 위치"));
   });

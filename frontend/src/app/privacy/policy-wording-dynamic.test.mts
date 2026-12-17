@@ -222,10 +222,10 @@ describe("처리방침 14절", V8_ONLY, () => {
 
   it("개념의 바뀐 내용이 본문의 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
     assert.match(changesText, /마지막으로 본 때를 저장합니다\(2절 라목\)\.[^(]*게스트가 본 위치는 저장하지\s*않습니다\./);
-    assert.match(changesText, /그 일일공부에서 아직\s*마치지 않은 주제의 번호를 일일공부 진행 상태와 함께 저장합니다\(2절 라목\)/);
+    assert.match(changesText, /그날 나온 주제와 그\s*가운데 아직 마치지 않은 주제의 번호를 일일공부 진행 상태와 함께\s*저장합니다\(2절 라목\)\.\s*나온 주제의 번호는 모든 주제가 한 번씩 나올 때까지 같은\s*주제를 다시 내지 않는 데 씁니다\./);
     assert.match(changesText, /개념 주제를 본 위치도 함께 삭제됩니다\(4절\)/);
     const items2 = text(section(html.privacy, "items"));
-    assert.match(items2, /일일공부 진행 상태\(남은 개념 주제 포함\)/);
+    assert.match(items2, /일일공부 진행 상태\(그날 나온 개념 주제와 남은 개념 주제\s*포함\)/);
     assert.match(items2, /개념 주제마다 마지막으로 본\s*카드, 다 본 때, 마지막으로 본 때\(Android 앱 2\.1\.0 이상\)/);
     assert.match(text(section(html.privacy, "destruction")), /Android 앱에서 개념 주제를 본 위치/);
   });
