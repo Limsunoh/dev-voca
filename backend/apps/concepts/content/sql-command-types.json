@@ -1,0 +1,581 @@
+{
+  "slug": "sql-command-types",
+  "code": "A25",
+  "area": "database",
+  "title": "DDL, DML, DCL, TCL",
+  "summary": "SQL 명령을 하는 일에 따라 네 묶음으로 나누는 법",
+  "words": [
+    "DQL",
+    "definition",
+    "manipulation"
+  ],
+  "sources": [
+    "PostgreSQL 문서: SQL Commands 의 CREATE TABLE, ALTER TABLE, DROP TABLE, TRUNCATE, CREATE ROLE, GRANT, REVOKE, CREATE DATABASE",
+    "MySQL 8.0 Reference Manual: TRUNCATE TABLE Statement, Statements That Cause an Implicit Commit",
+    "Oracle Database SQL Language Reference: Types of SQL Statements, TRUNCATE TABLE"
+  ],
+  "cards": [
+    {
+      "title": "SQL 명령은 어떤 네 묶음으로 나뉘나요?",
+      "summary": "표의 모양, 표 안의 행, 권한, 트랜잭션 가운데 무엇을 다루는지로 나눕니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "네 묶음을 표로 정리한다. DDL은 표의 모양을, DML은 표 안의 행을, DCL은 권한을, TCL은 트랜잭션을 다룬다. 옆 칸에는 사람 말로 하면 어떤 부탁인지 적었다. 한 줄씩 차례로 나온다.",
+        "columns": [
+          "묶음",
+          "다루는 것",
+          "사람 말로 하면"
+        ],
+        "rows": [
+          [
+            "DDL",
+            "표의 모양",
+            "표를 하나 만들어 줘"
+          ],
+          [
+            "DML",
+            "표 안의 행",
+            "이 행을 고쳐 줘"
+          ],
+          [
+            "DCL",
+            "권한",
+            "이 사람도 읽게 해 줘"
+          ],
+          [
+            "TCL",
+            "트랜잭션",
+            "여기까지 확정해 줘"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "DDL은 표를 만들고 어떤 칸이 있는지 정합니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "DML은 표 안의 행을 넣고, 읽고, 고치고, 지웁니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "DCL은 누가 무엇을 해도 되는지 권한을 정합니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "TCL은 묶어 둔 작업을 확정하거나 되돌립니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "넷은 무엇을 다루는지로 갈립니다. 모양, 행, 권한, 트랜잭션입니다.",
+            "mark": [
+              "c1"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "SQL 명령은 하는 일에 따라 네 묶음으로 나눕니다. 이름 끝의 L은 언어(Language)라는 뜻입니다. DDL(Data Definition Language, 데이터 정의어)은 표를 만들고 그 모양을 정합니다. 어떤 칸이 있고 칸마다 어떤 값이 들어가는지가 표의 모양입니다. DML(Data Manipulation Language, 데이터 조작어)은 그 표에 행을 넣고, 읽고, 고치고, 지웁니다.",
+        "DCL(Data Control Language, 데이터 제어어)은 누가 어떤 표에 무엇을 해도 되는지 권한을 정합니다. TCL(Transaction Control Language, 트랜잭션 제어어)은 여러 작업을 하나로 묶은 트랜잭션을 확정하거나 되돌립니다.",
+        "앱 코드가 날마다 쓰는 것은 대부분 DML입니다. DDL과 DCL은 표와 권한 자체를 바꾸므로 보통 배포나 관리 때 따로 실행합니다. 묶는 법은 책마다 조금 다릅니다. 읽기만 하는 SELECT를 DQL(Data Query Language, 질의어)로 떼어 내는 책도 있고, TCL을 따로 두지 않고 COMMIT과 ROLLBACK을 DCL에 넣는 책도 있습니다."
+      ],
+      "ask": "DDL, DML, DCL, TCL이 각각 무엇을 다루는지 설명해 주세요.",
+      "answer": "DDL은 표를 만들거나 칸을 바꾸는 것처럼 표의 모양을 정합니다. DML은 표 안의 행을 넣고, 읽고, 고치고, 지웁니다. DCL은 누가 무엇을 해도 되는지 권한을 정하고, TCL은 트랜잭션을 확정하거나 되돌립니다. 앱 코드는 주로 DML을 쓰고, DDL과 DCL은 보통 배포나 관리 때 실행합니다.",
+      "checks": [
+        "DDL은 표의 모양, DML은 표 안의 행을 다룬다",
+        "DCL은 권한을 정한다",
+        "TCL은 트랜잭션을 확정하거나 되돌린다"
+      ],
+      "terms": [
+        {
+          "term": "DDL",
+          "note": "표의 모양을 정하는 명령 묶음"
+        },
+        {
+          "term": "DML",
+          "note": "표 안의 행을 다루는 명령 묶음"
+        },
+        {
+          "term": "DCL",
+          "note": "권한을 정하는 명령 묶음"
+        },
+        {
+          "term": "TCL",
+          "note": "트랜잭션을 확정하거나 되돌리는 명령 묶음"
+        }
+      ]
+    },
+    {
+      "title": "묶음마다 어떤 명령을 쓰나요?",
+      "summary": "DDL은 CREATE와 ALTER, DML은 INSERT·UPDATE·DELETE·SELECT, TCL은 BEGIN과 COMMIT, DCL은 GRANT와 REVOKE가 대표입니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "PostgreSQL 코드 13줄. 표를 만들고 칸을 더하는 DDL, 트랜잭션을 여는 TCL, 행을 넣고 고치고 읽는 DML, 확정하는 TCL, 권한을 주고 거두는 DCL을 차례로 짚는다. 옆에 그 줄의 묶음과 members 표의 상태가 나온다.",
+        "name": "명령 모음.sql",
+        "lines": [
+          "CREATE TABLE members (",
+          "  id   int PRIMARY KEY,",
+          "  name text",
+          ");",
+          "ALTER TABLE members ADD COLUMN age int;",
+          "BEGIN;",
+          "INSERT INTO members VALUES (1, '민수', 20);",
+          "UPDATE members SET age = 21 WHERE id = 1;",
+          "SELECT name, age FROM members;",
+          "COMMIT;",
+          "CREATE ROLE intern;",
+          "GRANT SELECT ON members TO intern;",
+          "REVOKE SELECT ON members FROM intern;"
+        ],
+        "scenes": [
+          {
+            "caption": "CREATE TABLE로 id와 name 칸이 있는 members 표를 만듭니다.",
+            "mark": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DDL"
+              },
+              {
+                "label": "members",
+                "value": "칸: id, name / 행 0개"
+              }
+            ]
+          },
+          {
+            "caption": "ALTER TABLE로 age 칸을 더합니다. 행은 아직 없습니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DDL"
+              },
+              {
+                "label": "members",
+                "value": "칸: id, name, age / 행 0개"
+              }
+            ]
+          },
+          {
+            "caption": "BEGIN으로 트랜잭션을 엽니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "TCL"
+              },
+              {
+                "label": "members",
+                "value": "칸: id, name, age / 행 0개"
+              }
+            ]
+          },
+          {
+            "caption": "INSERT로 민수의 행을 넣습니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DML"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 20 (확정 전)"
+              }
+            ]
+          },
+          {
+            "caption": "UPDATE로 id가 1인 행의 age를 21로 고칩니다.",
+            "mark": [
+              8
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DML"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정 전)"
+              }
+            ]
+          },
+          {
+            "caption": "SELECT로 행을 읽습니다. 표는 바뀌지 않습니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DML"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정 전)"
+              },
+              {
+                "label": "읽은 결과",
+                "value": "민수 | 21"
+              }
+            ]
+          },
+          {
+            "caption": "COMMIT으로 넣고 고친 것을 확정합니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "TCL"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정)"
+              }
+            ]
+          },
+          {
+            "caption": "권한을 받을 intern 계정을 만듭니다.",
+            "mark": [
+              11
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "계정 만들기"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정)"
+              },
+              {
+                "label": "intern",
+                "value": "권한 없음"
+              }
+            ]
+          },
+          {
+            "caption": "GRANT로 intern에게 members를 읽을 권한을 줍니다.",
+            "mark": [
+              12
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DCL"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정)"
+              },
+              {
+                "label": "intern",
+                "value": "members 읽기 가능"
+              }
+            ]
+          },
+          {
+            "caption": "REVOKE로 그 권한을 거둡니다.",
+            "mark": [
+              13
+            ],
+            "side": [
+              {
+                "label": "묶음",
+                "value": "DCL"
+              },
+              {
+                "label": "members",
+                "value": "행 1개: 민수, 21 (확정)"
+              },
+              {
+                "label": "intern",
+                "value": "권한 없음"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`CREATE TABLE` 은 새 표를 만들고, `ALTER TABLE` 은 있는 표에 칸을 더하거나 칸을 바꿉니다. 표를 통째로 지우는 `DROP TABLE` 까지 셋이 DDL의 대표 명령입니다.",
+        "DML은 넷입니다. `INSERT` 는 행을 넣고, `SELECT` 는 행을 읽습니다. `UPDATE` 는 값을 고치고 `DELETE` 는 행을 지우는데, 둘 다 `WHERE` 로 대상 행을 고릅니다. `WHERE` 를 빠뜨리면 표의 모든 행이 바뀌거나 지워집니다.",
+        "TCL은 `BEGIN` 으로 트랜잭션을 열고, `COMMIT` 으로 확정하거나 `ROLLBACK` 으로 되돌립니다. DCL의 `GRANT` 는 권한(privilege)을 주고 `REVOKE` 는 거둡니다. 그림의 12번 줄은 intern 계정이 members 표를 읽어도 된다는 뜻입니다. 11번 줄의 `CREATE ROLE` 은 권한을 받을 계정(role)을 만듭니다. 그림의 코드는 PostgreSQL 기준으로 적었습니다."
+      ],
+      "ask": "SQL 명령 묶음마다 대표 명령을 들고, 하는 일을 설명해 주세요.",
+      "answer": "DDL에는 표를 만드는 CREATE, 표를 바꾸는 ALTER, 표를 지우는 DROP이 있습니다. DML에는 INSERT, SELECT, UPDATE, DELETE가 있고, UPDATE와 DELETE는 WHERE로 대상 행을 고릅니다. TCL은 BEGIN, COMMIT, ROLLBACK이고, DCL은 권한을 주는 GRANT와 거두는 REVOKE입니다.",
+      "checks": [
+        "DDL의 CREATE, ALTER, DROP을 말했다",
+        "DML 네 명령과 WHERE로 행을 고르는 것을 말했다",
+        "GRANT는 권한을 주고 REVOKE는 거둔다"
+      ],
+      "terms": [
+        {
+          "term": "grant",
+          "note": "권한을 주는 명령"
+        },
+        {
+          "term": "revoke",
+          "note": "준 권한을 거두는 명령"
+        },
+        {
+          "term": "privilege",
+          "note": "무엇을 해도 되는지 정한 권한"
+        },
+        {
+          "term": "role",
+          "note": "권한을 받는 계정이나 그 묶음"
+        }
+      ]
+    },
+    {
+      "title": "DELETE, TRUNCATE, DROP은 무엇이 다른가요?",
+      "summary": "DELETE는 고른 행을, TRUNCATE는 모든 행을 지웁니다. DROP은 표 자체를 없앱니다.",
+      "figure": {
+        "kind": "boxes",
+        "alt": "orders 표에 칸 둘(id, item)과 행 셋(연필, 공책, 지우개)이 있다. DELETE로 2번 행만 지우고, TRUNCATE로 남은 두 행을 지운 뒤에도 칸은 남는다. DROP으로 칸까지 사라진다.",
+        "groups": [
+          {
+            "title": "orders 표의 모양",
+            "cells": [
+              {
+                "id": "c1",
+                "label": "id 칸"
+              },
+              {
+                "id": "c2",
+                "label": "item 칸"
+              }
+            ]
+          },
+          {
+            "title": "들어 있는 행",
+            "cells": [
+              {
+                "id": "r1",
+                "label": "1 연필"
+              },
+              {
+                "id": "r2",
+                "label": "2 공책"
+              },
+              {
+                "id": "r3",
+                "label": "3 지우개"
+              }
+            ]
+          }
+        ],
+        "tiles": [],
+        "scenes": [
+          {
+            "caption": "orders 표에 행이 세 개 있습니다.",
+            "mark": [
+              "r1",
+              "r2",
+              "r3"
+            ]
+          },
+          {
+            "caption": "DELETE에 WHERE id = 2를 붙이면 2번 행만 지웁니다.",
+            "mark": [
+              "r2"
+            ],
+            "set": {
+              "r2": "지워짐"
+            },
+            "speak": "DELETE에 id 가 2인 행만 고르는 WHERE를 붙이면 2번 행만 지웁니다."
+          },
+          {
+            "caption": "TRUNCATE는 남은 두 행을 한 번에 비웁니다.",
+            "mark": [
+              "r1",
+              "r3"
+            ],
+            "set": {
+              "r1": "지워짐",
+              "r3": "지워짐"
+            }
+          },
+          {
+            "caption": "TRUNCATE 뒤에도 칸은 그대로라 다시 행을 넣을 수 있습니다.",
+            "mark": [
+              "c1",
+              "c2"
+            ]
+          },
+          {
+            "caption": "DROP TABLE은 칸까지 지웁니다. orders라는 표가 없어집니다.",
+            "mark": [
+              "c1",
+              "c2"
+            ],
+            "set": {
+              "c1": "없음",
+              "c2": "없음"
+            }
+          },
+          {
+            "caption": "이제 orders에 행을 넣으려 하면 표가 없다는 오류가 납니다.",
+            "mark": [
+              "c1",
+              "c2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`DELETE` 는 DML입니다. `WHERE` 로 지울 행을 고를 수 있고, 행을 하나씩 지우며 그때마다 기록을 남깁니다. 그래서 트랜잭션 안이라면 `ROLLBACK` 으로 되돌릴 수 있습니다. 대신 행이 수백만 개면 그만큼 오래 걸립니다.",
+        "`TRUNCATE` 는 `WHERE` 없이 모든 행을 한 번에 비웁니다. 대부분의 DB에서 행을 하나씩 지우지 않고 데이터를 담은 공간을 통째로 비워서 훨씬 빠릅니다. 칸 정의와 인덱스(빨리 찾으려고 따로 만든 목록), 권한은 그대로 남습니다. MySQL에서는 자동으로 늘어나는 번호(AUTO_INCREMENT)도 처음 값으로 돌아갑니다. 행을 지우는 일이지만 MySQL과 Oracle 문서는 `TRUNCATE` 를 DDL로 분류합니다.",
+        "`DROP TABLE` 은 표 자체를 지웁니다. 행과 칸 정의, 인덱스, 표에 준 권한까지 사라지므로 다시 쓰려면 `CREATE TABLE` 부터 해야 합니다. 일부 행을 지울 때는 `DELETE`, 모든 행을 비울 때는 `TRUNCATE`, 표가 더 필요 없을 때는 `DROP` 을 씁니다."
+      ],
+      "ask": "DELETE, TRUNCATE, DROP의 차이를 설명해 주세요.",
+      "answer": "DELETE는 DML로, WHERE로 고른 행을 하나씩 지우고 트랜잭션 안에서 되돌릴 수 있습니다. TRUNCATE는 모든 행을 한 번에 비우는데, 빠르고 표의 모양은 남습니다. DROP은 표 자체를 지워서 칸 정의와 인덱스까지 사라집니다. 그래서 일부 행은 DELETE, 모든 행은 TRUNCATE, 표가 필요 없으면 DROP을 씁니다.",
+      "checks": [
+        "DELETE는 WHERE로 일부 행만 지울 수 있다",
+        "TRUNCATE는 모든 행을 빠르게 비우고 표는 남긴다",
+        "DROP은 표의 모양까지 지운다"
+      ],
+      "terms": [
+        {
+          "term": "delete",
+          "note": "고른 행을 지우는 명령"
+        },
+        {
+          "term": "truncate",
+          "note": "표의 행을 모두 비우는 명령"
+        },
+        {
+          "term": "drop",
+          "note": "표 같은 대상을 통째로 지우는 명령"
+        }
+      ]
+    },
+    {
+      "title": "지운 것은 되돌릴 수 있나요?",
+      "summary": "DML은 커밋 전이라면 되돌립니다. DDL은 DB마다 달라서 MySQL과 Oracle은 실행하는 순간 확정합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "PostgreSQL과 MySQL에서 같은 4줄을 실행한다. 3행이 든 orders를 트랜잭션 안에서 TRUNCATE로 비우면 둘 다 0행이 되지만 MySQL은 이때 커밋한다. ROLLBACK 뒤에 PostgreSQL은 3행, MySQL은 0행이다.",
+        "name": "되돌리기.sql",
+        "lines": [
+          "BEGIN;",
+          "TRUNCATE TABLE orders;",
+          "ROLLBACK;",
+          "SELECT count(*) FROM orders;"
+        ],
+        "scenes": [
+          {
+            "caption": "orders에 행이 셋 있습니다. 트랜잭션을 엽니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "PostgreSQL",
+                "value": "3행"
+              },
+              {
+                "label": "MySQL",
+                "value": "3행"
+              }
+            ]
+          },
+          {
+            "caption": "TRUNCATE로 모두 비웁니다. MySQL은 이때 스스로 커밋합니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "PostgreSQL",
+                "value": "0행 (확정 전)"
+              },
+              {
+                "label": "MySQL",
+                "value": "0행 (확정됨)"
+              }
+            ]
+          },
+          {
+            "caption": "ROLLBACK을 하면 PostgreSQL만 세 행을 되찾습니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "PostgreSQL",
+                "value": "3행"
+              },
+              {
+                "label": "MySQL",
+                "value": "0행 (확정됨)"
+              }
+            ]
+          },
+          {
+            "caption": "다시 세면 PostgreSQL은 3, MySQL은 0이 나옵니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "PostgreSQL",
+                "value": "3행"
+              },
+              {
+                "label": "MySQL",
+                "value": "0행"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`DELETE` 와 `UPDATE` 같은 DML은 대부분의 DB에서 트랜잭션 안에서 실행했다면 `COMMIT` 전까지 `ROLLBACK` 으로 되돌릴 수 있습니다. DDL은 어느 DB를 쓰느냐에 따라 다릅니다.",
+        "MySQL은 `CREATE`, `ALTER`, `DROP`, `TRUNCATE` 같은 DDL을 실행하기 전에 열려 있던 트랜잭션을 스스로 커밋합니다. 대부분은 실행한 뒤에도 한 번 더 커밋합니다. 이것을 암묵적 커밋(implicit commit)이라고 부릅니다. 그래서 뒤에 `ROLLBACK` 을 써도 돌아오지 않고, 앞서 실행해 두고 아직 커밋하지 않은 DML까지 함께 확정됩니다. MySQL에서는 `GRANT` 와 `REVOKE` 도 이렇게 커밋합니다. Oracle도 DDL 앞뒤로 커밋합니다.",
+        "PostgreSQL은 `CREATE DATABASE` 같은 몇 가지를 빼면 DDL도 트랜잭션 안에서 되돌릴 수 있습니다. 그림처럼 `TRUNCATE` 뒤에 `ROLLBACK` 하면 행이 돌아옵니다. 쓰는 DB가 어느 쪽인지 모른다면, DDL은 실행하는 순간 확정된다고 여기고 다루는 편이 안전합니다."
+      ],
+      "ask": "DDL을 실행한 뒤 ROLLBACK하면 어떻게 되는지 DB별로 설명해 주세요.",
+      "answer": "DML은 대부분의 DB에서 커밋 전이라면 ROLLBACK으로 되돌릴 수 있습니다. DDL은 DB마다 다릅니다. MySQL과 Oracle은 DDL을 실행할 때 스스로 커밋해서 ROLLBACK해도 돌아오지 않고, 앞서 커밋하지 않은 DML까지 확정됩니다. PostgreSQL은 대부분의 DDL도 트랜잭션 안에서 되돌릴 수 있어서 TRUNCATE 뒤에 ROLLBACK하면 행이 돌아옵니다.",
+      "checks": [
+        "DML은 커밋 전이면 되돌릴 수 있다",
+        "MySQL과 Oracle은 DDL을 실행할 때 스스로 커밋한다",
+        "PostgreSQL은 대부분의 DDL을 되돌릴 수 있다"
+      ],
+      "terms": [
+        {
+          "term": "implicit commit",
+          "note": "명령을 실행할 때 DB가 스스로 하는 커밋"
+        },
+        {
+          "term": "rollback",
+          "note": "한 일을 처음으로 되돌리기"
+        }
+      ]
+    }
+  ]
+}

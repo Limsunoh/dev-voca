@@ -76,6 +76,13 @@ class DraftTopicsTest(SimpleTestCase):
         patch = mock.patch.object(Command, "get_client", return_value=client)
         patch.start()
         self.addCleanup(patch.stop)
+        # content/ 에 글이 들어온 주제는 보낼 것에서 빠진다. 어느 주제가 병합됐느냐에 따라 시험이
+        # 갈리지 않게, content/ 에는 초안의 예시 셋만 있는 것으로 둔다.
+        files = schema.read_files()
+        examples = {slug: files[slug] for slug in prompts.EXAMPLES}
+        only_examples = mock.patch.object(schema, "read_files", return_value=examples)
+        only_examples.start()
+        self.addCleanup(only_examples.stop)
 
     def answer(self, custom_id, params):
         _, stage, code = custom_id.split("-")

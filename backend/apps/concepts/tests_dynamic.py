@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.accounts.tests import PASSWORD
 from apps.vocab.models import Word
@@ -713,3 +713,67 @@ class SpeakTest(SimpleTestCase):
         self.command._speak(audio.FEMALE, caption)
         ssml = self.urlopen.call_args.args[0].data.decode()
         self.assertEqual("".join(ET.fromstring(ssml).itertext()), caption)
+
+
+@override_settings(TOPIC_AUDIO_BUCKET=BUCKET)
+class RealContentTest(TestCase):
+    """저장소의 글 전부를 운영과 같은 명령으로 넣고 A 주제만 공개한 상태. 임시 폴더를 쓰지 않는다.
+
+    글을 고치는 중이라 지문이 안 맞는 카드가 있을 수 있다. 기대값은 그때의 audio.json 과 글로 정한다.
+    """
+
+    def setUp(self):
+        audio.index.cache_clear()
+        self.addCleanup(audio.index.cache_clear)
+        self.files = schema.read_files()
+        public = sorted(d["code"] for d in self.files.values() if d["code"].startswith("A"))
+        call_command("load_topics", stdout=StringIO())
+        call_command("load_topics", *public, publish=True, stdout=StringIO())
+        self.public = {d["slug"] for d in self.files.values() if d["code"] in public}
+        self.topics = {t.slug: t for t in Topic.objects.all()}
+
+    def test_only_published_topics_are_listed_and_opened(self):
+        """검수 대기(B, C)는 목록에도 상세에도 없고, 공개한 주제는 모두 열린다."""
+        self.assertTrue(self.public)
+        self.assertLess(len(self.public), len(self.topics))
+        listed = {row["slug"] for row in self.client.get(URL).json()}
+        self.assertEqual(listed, self.public)
+        for slug, one in self.topics.items():
+            with self.subTest(slug=slug):
+                got = self.client.get(f"{URL}{one.pk}/")
+                self.assertEqual(got.status_code, 200 if slug in self.public else 404)
+
+    def test_matching_cards_get_sound_and_hidden_topics_do_not(self):
+        """지문이 맞는 카드만 audio 가 붙고 그 주소가 열린다. 검수 대기 주제의 소리는 지문이 맞아도 404."""
+        index = audio.index()
+        with_sound = 0
+        with mock.patch.object(audio, "fetch", return_value=b"ID3") as fetch:
+            for slug in sorted(self.public):
+                cards = self.client.get(f"{URL}{self.topics[slug].pk}/").json()["cards"]
+                entries = index.get(slug) or []
+                self.assertEqual(len(cards), len(self.files[slug]["cards"]), slug)
+                for number, (got, one) in enumerate(zip(cards, self.files[slug]["cards"]), 1):
+                    with self.subTest(slug=slug, card=number):
+                        e = entries[number - 1] if number <= len(entries) else None
+                        if not e or e["digest"] != audio.digest(e["voice"], one):
+                            self.assertIsNone(got["audio"])
+                            continue
+                        with_sound += 1
+                        self.assertEqual(got["audio"]["scenes"], e["scenes"])
+                        response = self.client.get(got["audio"]["url"])
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response["Content-Type"], "audio/mpeg")
+            self.assertGreater(with_sound, 0)
+            fetch.reset_mock()
+            hidden = 0
+            for slug in sorted(set(index) - self.public):
+                one = self.files[slug]["cards"][0]
+                e = index[slug][0]
+                if e is None or e["digest"] != audio.digest(e["voice"], one):
+                    continue
+                with self.subTest(hidden=slug):
+                    url = f"{AUDIO}/{slug}/1-{e['digest']}.mp3"
+                    self.assertEqual(self.client.get(url).status_code, 404)
+                    hidden += 1
+            self.assertGreater(hidden, 0)
+            fetch.assert_not_called()
