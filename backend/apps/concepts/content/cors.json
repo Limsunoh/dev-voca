@@ -1,0 +1,448 @@
+{
+  "slug": "cors",
+  "code": "B27",
+  "area": "web",
+  "title": "CORS 오류는 왜 날까",
+  "summary": "다른 주소의 응답을 브라우저가 막는 이유와 고치는 곳",
+  "words": [
+    "cross-origin"
+  ],
+  "sources": [
+    "RFC 6454 The Web Origin Concept",
+    "WHATWG Fetch Standard: CORS protocol, CORS-preflight fetch(미리 묻기에는 쿠키를 싣지 않고, 답이 2xx 여야 함), CORS-safelisted request-header",
+    "MDN Web Docs: Same-origin policy, Cross-Origin Resource Sharing (CORS)(단순 요청 조건, 쿠키를 싣는 요청에 * 금지), Access-Control-Max-Age",
+    "그림의 Express 코드는 express 4.22 와 cors 2.8 로 띄워 OPTIONS 와 DELETE 응답 헤더를 확인함",
+    "Express 4 API 문서: app.use, res.sendStatus",
+    "Vite 문서: server.proxy",
+    "expressjs/cors README: origin, methods, allowedHeaders, maxAge, optionsSuccessStatus(기본 204)"
+  ],
+  "cards": [
+    {
+      "title": "출처는 무엇이고, 언제 다르다고 하나요?",
+      "summary": "출처는 주소의 스킴, 호스트, 포트 세 가지입니다. 하나라도 다르면 다른 출처입니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "https://shop.example을 기준으로 다섯 주소를 비교한 표. 경로만 다른 주소와 기본 포트 443을 적은 주소는 같은 출처다. http로 바꾼 주소, 앞에 api가 붙은 주소, 포트가 8443인 주소는 다른 출처다.",
+        "columns": [
+          "주소",
+          "같은 출처?",
+          "다른 부분"
+        ],
+        "rows": [
+          [
+            "https://shop.example/cart",
+            "같음",
+            "경로만, 상관없음"
+          ],
+          [
+            "http://shop.example",
+            "다름",
+            "스킴"
+          ],
+          [
+            "https://api.shop.example",
+            "다름",
+            "호스트"
+          ],
+          [
+            "https://shop.example:8443",
+            "다름",
+            "포트"
+          ],
+          [
+            "https://shop.example:443",
+            "같음",
+            "없음, 기본 포트"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "기준은 https로 연 shop.example 페이지입니다. 경로만 다르면 같은 출처입니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "http로 바꾸면 스킴이 달라서 다른 출처입니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "앞에 api가 붙으면 호스트가 달라서 다른 출처입니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "포트 번호만 달라도 다른 출처입니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "443은 https의 기본 포트입니다. 적지 않은 것과 같은 주소입니다.",
+            "rows_shown": 5,
+            "mark": [
+              "r4"
+            ]
+          },
+          {
+            "caption": "다섯 중 같은 출처는 둘입니다. 스킴, 호스트, 포트가 모두 같습니다.",
+            "mark": [
+              "r0",
+              "r4"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "출처(origin)는 주소에서 앞의 세 부분을 묶은 것입니다. `https://shop.example:443/cart` 라면 스킴 `https`, 호스트 `shop.example`, 포트 `443` 이 출처입니다. 스킴은 어떤 방식으로 통신할지, 호스트는 어느 컴퓨터인지, 포트는 그 컴퓨터의 어느 프로그램인지를 가리킵니다. 뒤의 `/cart` 같은 경로는 출처에 들어가지 않습니다.",
+        "브라우저는 지금 열린 페이지의 출처를 기억합니다. 그 페이지의 스크립트가 출처가 다른 곳에 보내는 요청을 cross-origin 요청이라고 부릅니다. 이런 요청의 응답을 스크립트가 읽어도 되는지 정한 규칙이 CORS(Cross-Origin Resource Sharing)입니다. 이름 그대로 다른 출처에 있는 자원을 나눠 쓰게 해 주는 규칙입니다.",
+        "개발할 때 가장 자주 만나는 경우는 포트입니다. 화면을 `http://localhost:3000` 에서 띄우고 API 서버를 `http://localhost:8080` 에 두면, 같은 내 컴퓨터여도 포트가 달라 다른 출처가 됩니다. 배포한 뒤에는 `https://shop.example` 과 `https://api.shop.example` 처럼 호스트가 달라지는 경우가 많습니다."
+      ],
+      "ask": "출처(origin)가 무엇이고, 어떤 경우에 다른 출처가 되는지 설명해 주세요.",
+      "answer": "출처는 주소의 스킴, 호스트, 포트를 묶은 것입니다. 셋 중 하나라도 다르면 다른 출처이고, 경로는 상관없습니다. 예를 들어 localhost:3000 과 localhost:8080 은 같은 컴퓨터지만 포트가 달라 다른 출처입니다. 다른 출처의 응답을 읽어도 되는지 정한 규칙이 CORS입니다.",
+      "checks": [
+        "스킴, 호스트, 포트 세 가지를 말했다",
+        "경로는 출처에 들어가지 않는다",
+        "포트만 달라도 다른 출처라는 예를 들었다"
+      ],
+      "terms": [
+        {
+          "term": "origin",
+          "note": "스킴, 호스트, 포트를 묶은 주소의 앞부분"
+        },
+        {
+          "term": "CORS",
+          "note": "다른 출처의 응답을 읽도록 허락하는 규칙"
+        },
+        {
+          "term": "scheme",
+          "note": "https 처럼 통신 방식을 나타내는 주소 맨 앞"
+        }
+      ]
+    },
+    {
+      "title": "브라우저는 왜 다른 출처의 응답을 막나요?",
+      "summary": "브라우저는 내 쿠키와 내 네트워크를 가지고 움직입니다. 아무 사이트나 그 힘으로 남의 응답을 읽지 못하게 막습니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "직원이 나쁜 사이트를 연다. 그 페이지의 스크립트가 브라우저에게 사내 위키 글을 달라고 한다. 브라우저는 회사 안에 있어 위키에서 비밀 문서를 받는다. 위키가 허락한 적이 없으므로 브라우저는 응답을 스크립트에 넘기지 않는다. 나쁜 사이트의 서버는 회사 밖이라 위키에 직접 닿지 못한다.",
+        "actors": [
+          "나쁜 페이지",
+          "브라우저",
+          "사내 위키"
+        ],
+        "scenes": [
+          {
+            "caption": "직원이 나쁜 사이트를 열었습니다. 그 스크립트가 사내 위키 글을 달라고 합니다.",
+            "send": [
+              {
+                "from": "나쁜 페이지",
+                "to": "브라우저",
+                "label": "위키 글 좀 줘"
+              }
+            ]
+          },
+          {
+            "caption": "브라우저는 회사 안에 있어서 위키에 닿습니다. 요청이 그대로 갑니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "사내 위키",
+                "label": "GET /docs"
+              }
+            ]
+          },
+          {
+            "caption": "위키가 문서를 돌려줍니다. 이 출처가 읽어도 된다는 허락은 없습니다.",
+            "send": [
+              {
+                "from": "사내 위키",
+                "to": "브라우저",
+                "label": "비밀 문서"
+              }
+            ]
+          },
+          {
+            "caption": "허락이 없으니 브라우저는 응답을 스크립트에 넘기지 않습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "나쁜 페이지",
+                "label": "응답 못 줌",
+                "lost": true
+              }
+            ]
+          },
+          {
+            "caption": "나쁜 사이트의 서버는 회사 밖에 있어서 위키에 직접 닿지 못합니다.",
+            "mark": [
+              "사내 위키"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "브라우저에는 다른 출처의 응답을 스크립트가 읽지 못하게 하는 기본 규칙이 있습니다. 이것을 동일 출처 정책(same-origin policy)이라고 합니다. 브라우저가 나 대신 움직이기 때문에 생긴 규칙입니다. 브라우저는 내가 로그인한 사이트의 쿠키를 갖고 있고, 회사나 집 안의 네트워크에도 닿습니다.",
+        "이 규칙이 없다면 아무 사이트의 스크립트나 그 힘을 빌려 씁니다. 그림처럼 회사 안에서만 열리는 위키를 읽어 가거나, 쿠키를 실어 보내 로그인한 내 정보를 읽어 갈 수 있습니다. CORS는 이 규칙에 예외를 두는 방법입니다. 응답을 주는 서버가 이 출처는 읽어도 된다고 헤더로 밝혀야 브라우저가 응답을 넘겨줍니다. 헤더는 요청과 응답의 앞에 붙는 이름표 같은 부가 정보입니다.",
+        "막히는 것은 응답을 읽는 일입니다. 요청은 서버까지 가는 경우가 많고, 서버는 그 일을 이미 처리했을 수 있습니다. 요청을 몰래 보내게 만드는 공격은 CSRF 주제에서 다룹니다. 또 이 검사는 브라우저에만 있습니다. 같은 주소를 API 시험 도구인 Postman이나 `curl` 로 부르거나 서버끼리 부를 때 CORS 오류가 나지 않는 까닭입니다."
+      ],
+      "ask": "브라우저가 다른 출처의 응답을 막는 이유를 설명해 주세요.",
+      "answer": "브라우저는 내 쿠키를 갖고 있고 회사 안 같은 내 네트워크에도 닿습니다. 막지 않으면 아무 사이트의 스크립트가 그 힘을 빌려 사내 문서나 로그인한 내 정보를 읽어 갈 수 있습니다. 그래서 동일 출처 정책으로 기본은 막고, 서버가 허락한 출처만 CORS로 읽게 합니다. 이 검사는 브라우저만 하므로 curl 같은 도구에서는 오류가 나지 않습니다.",
+      "checks": [
+        "브라우저가 내 쿠키와 내 네트워크를 가졌다고 말했다",
+        "막는 것은 응답을 읽는 일이다",
+        "브라우저 밖에서는 CORS 오류가 나지 않는다"
+      ],
+      "terms": [
+        {
+          "term": "same-origin policy",
+          "note": "다른 출처의 응답을 기본으로 못 읽게 하는 브라우저 규칙"
+        },
+        {
+          "term": "cookie",
+          "note": "브라우저가 사이트별로 저장해 요청에 실어 보내는 값"
+        }
+      ]
+    },
+    {
+      "title": "미리 묻기(preflight)는 언제, 왜 하나요?",
+      "summary": "DELETE나 JSON 요청처럼 예전 폼이 못 보내던 요청은, 브라우저가 OPTIONS로 먼저 허락을 받습니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "shop.example 페이지가 DELETE를 보내려 하자 브라우저가 먼저 OPTIONS로 묻는다. 서버가 출처와 DELETE를 허락하자 진짜 DELETE를 보내고 204 응답을 받는다. 서버가 OPTIONS에도 로그인을 요구하도록 설정됐다면 쿠키 없는 미리 묻기에 401이 돌아오고, 브라우저는 DELETE를 보내지 않는다.",
+        "actors": [
+          "브라우저",
+          "API 서버"
+        ],
+        "scenes": [
+          {
+            "caption": "shop.example 페이지가 DELETE를 보내려 합니다. 브라우저가 먼저 OPTIONS로 묻습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "API 서버",
+                "label": "OPTIONS /items/7"
+              }
+            ]
+          },
+          {
+            "caption": "서버가 이 출처와 DELETE를 허락한다고 답합니다.",
+            "send": [
+              {
+                "from": "API 서버",
+                "to": "브라우저",
+                "label": "허락: shop.example, DELETE"
+              }
+            ]
+          },
+          {
+            "caption": "허락을 받았으니 진짜 요청을 보냅니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "API 서버",
+                "label": "DELETE /items/7"
+              }
+            ]
+          },
+          {
+            "caption": "이 응답에도 허락 헤더가 있어야 스크립트가 결과를 읽습니다.",
+            "send": [
+              {
+                "from": "API 서버",
+                "to": "브라우저",
+                "label": "204 지웠어요"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 서버가 OPTIONS에도 로그인을 요구하게 설정됐다고 합시다.",
+            "mark": [
+              "API 서버"
+            ]
+          },
+          {
+            "caption": "미리 묻기에는 쿠키도 Authorization 값도 실리지 않습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "API 서버",
+                "label": "OPTIONS /items/7"
+              }
+            ]
+          },
+          {
+            "caption": "미리 묻기가 실패했습니다. 브라우저는 DELETE를 보내지 않습니다.",
+            "send": [
+              {
+                "from": "API 서버",
+                "to": "브라우저",
+                "label": "401 로그인 필요"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "모든 요청을 미리 묻지는 않습니다. 메서드가 GET, HEAD, POST 중 하나이고, 직접 붙인 헤더가 표준이 허락한 몇 가지(`Accept` 같은)뿐이고, `Content-Type` 이 폼이나 일반 텍스트(`application/x-www-form-urlencoded`, `multipart/form-data`, `text/plain`)이면 바로 보냅니다. MDN 문서는 이것을 단순 요청이라고 부릅니다. `DELETE`, JSON 을 보내는 POST, `Authorization` 헤더를 붙인 요청은 그렇지 않습니다.",
+        "이런 요청 앞에는 브라우저가 `OPTIONS` 메서드로 출처와 쓰려는 메서드, 헤더를 먼저 알립니다. 이것을 미리 묻기(preflight)라고 합니다. CORS가 생기기 전에는 다른 사이트가 보낼 수 있는 요청이 HTML 폼이 만드는 GET과 POST 정도였습니다. 그보다 강한 요청을 예상하지 못한 오래된 서버를 지키려는 장치입니다. 서버가 `Access-Control-Allow-Methods` 와 `Access-Control-Allow-Headers` 로 허락해야 진짜 요청이 나갑니다.",
+        "미리 묻기에는 쿠키나 `Authorization` 값이 실리지 않습니다. 그래서 로그인 검사가 `OPTIONS` 까지 막으면 401이 돌아가고 진짜 요청은 출발하지 못합니다. 미리 묻기는 한 번 더 오가는 시간도 듭니다. 서버가 `Access-Control-Max-Age` 로 몇 초 동안 답을 기억해도 되는지 알려 주면, 그동안 브라우저는 같은 요청에 다시 묻지 않습니다. 기억하는 시간의 상한은 브라우저마다 따로 있습니다."
+      ],
+      "ask": "CORS의 미리 묻기(preflight)가 언제 생기고 왜 필요한지 설명해 주세요.",
+      "answer": "DELETE, JSON을 보내는 POST, Authorization 헤더를 붙인 요청처럼 예전 폼으로는 못 보내던 요청이면, 브라우저가 먼저 OPTIONS로 출처와 메서드, 헤더를 알리고 허락을 받습니다. 이런 요청을 예상하지 못한 오래된 서버를 지키려는 장치입니다. 미리 묻기에는 쿠키나 인증 값이 없으니 OPTIONS는 로그인 검사 없이 통과시켜야 합니다.",
+      "checks": [
+        "OPTIONS로 먼저 허락을 받는다",
+        "DELETE나 JSON POST 같은 예를 들었다",
+        "미리 묻기에는 쿠키나 인증 값이 없다"
+      ],
+      "terms": [
+        {
+          "term": "preflight request",
+          "note": "본 요청 전에 OPTIONS로 허락을 묻는 요청"
+        },
+        {
+          "term": "simple request",
+          "note": "미리 묻지 않고 바로 보내는 요청"
+        }
+      ]
+    },
+    {
+      "title": "CORS 오류는 어디서 고치나요?",
+      "summary": "오류는 브라우저에 뜨지만 고칠 곳은 응답을 주는 서버입니다. 서버를 못 고치면 프록시로 같은 출처를 만듭니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Express 서버 코드. cors 패키지에 허락할 출처, 메서드 DELETE, 헤더 Content-Type, 기억할 시간 600초를 적는다. 모든 응답에 그 출처는 읽어도 된다는 헤더가 붙는다. OPTIONS 요청에는 허락한 메서드와 헤더, 기억할 시간을 답하고 본문 없이 204로 끝낸다. 실제 DELETE 요청은 아래 경로에서 처리되고 출처 헤더를 달고 나간다.",
+        "name": "server.js",
+        "lines": [
+          "const express = require('express');",
+          "const cors = require('cors');",
+          "const app = express();",
+          "const ALLOWED = 'https://shop.example';",
+          "",
+          "app.use(cors({",
+          "  origin: ALLOWED,",
+          "  methods: ['DELETE'],",
+          "  allowedHeaders: ['Content-Type'],",
+          "  maxAge: 600,",
+          "}));",
+          "",
+          "app.delete('/items/:id', (req, res) => res.sendStatus(204));",
+          "app.listen(8080);"
+        ],
+        "scenes": [
+          {
+            "caption": "허락할 출처를 하나 정확히 적어 둡니다.",
+            "mark": [
+              4
+            ]
+          },
+          {
+            "caption": "모든 응답에 이 출처는 읽어도 된다는 헤더가 붙습니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "읽어도 되는 출처",
+                "value": "https://shop.example"
+              }
+            ]
+          },
+          {
+            "caption": "미리 묻기에는 허락할 메서드와 헤더를 답합니다.",
+            "mark": [
+              8,
+              9
+            ],
+            "side": [
+              {
+                "label": "읽어도 되는 출처",
+                "value": "https://shop.example"
+              },
+              {
+                "label": "허락한 메서드",
+                "value": "DELETE"
+              },
+              {
+                "label": "허락한 헤더",
+                "value": "Content-Type"
+              }
+            ]
+          },
+          {
+            "caption": "이 답을 600초 동안 기억해도 된다고 알립니다.",
+            "mark": [
+              10
+            ],
+            "side": [
+              {
+                "label": "읽어도 되는 출처",
+                "value": "https://shop.example"
+              },
+              {
+                "label": "허락한 메서드",
+                "value": "DELETE"
+              },
+              {
+                "label": "허락한 헤더",
+                "value": "Content-Type"
+              },
+              {
+                "label": "기억할 시간",
+                "value": "600초"
+              }
+            ]
+          },
+          {
+            "caption": "미리 묻기에는 여기서 본문 없이 204로 바로 답합니다. 로그인 검사보다 앞에 둡니다.",
+            "mark": [
+              6
+            ]
+          },
+          {
+            "caption": "진짜 DELETE는 여기서 처리하고, 출처 헤더를 달고 나갑니다.",
+            "mark": [
+              13
+            ],
+            "side": [
+              {
+                "label": "읽어도 되는 출처",
+                "value": "https://shop.example"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "CORS 오류는 브라우저 콘솔에 뜨지만, 허락은 응답을 주는 서버만 할 수 있습니다. Chrome 에서는 `No 'Access-Control-Allow-Origin' header is present on the requested resource.` 라는 문장이 보입니다. 화면 코드의 요청에 이 헤더를 붙여도 소용없습니다. 서버가 응답에 붙이는 헤더이기 때문입니다. 그림은 Express 에 `cors` 패키지를 붙인 코드입니다. 적어 둔 설정이 `Access-Control-Allow-Methods` 같은 응답 헤더가 되어 나갑니다. Spring 에서는 `@CrossOrigin` 같은 설정이 같은 일을 합니다.",
+        "서버를 고칠 수 없다면 같은 출처가 되게 길을 바꿉니다. 개발 중에는 Vite 같은 개발 서버의 프록시 설정으로 `/api` 요청을 API 서버에 넘깁니다. 배포할 때는 Nginx 같은 리버스 프록시가 화면과 `/api` 를 한 주소에서 받아 뒤로 나눠 줍니다. 브라우저 눈에는 출처가 하나라서 CORS 검사가 생기지 않습니다.",
+        "피해야 할 길도 있습니다. `fetch` 에 `mode: 'no-cors'` 를 주면 오류는 사라지지만 응답을 읽을 수 없습니다. 브라우저 확장으로 검사를 끄면 내 브라우저에서만 되고, 사용자의 브라우저에서는 그대로 막힙니다. `Access-Control-Allow-Origin: *` 은 모든 출처를 허락한다는 뜻인데, 쿠키를 함께 보내는 요청(`credentials: 'include'`)에는 쓸 수 없습니다. 이때는 정확한 출처와 `Access-Control-Allow-Credentials: true` 를 함께 보내야 합니다. 서버가 500 오류를 내며 이 헤더를 빠뜨려도 CORS 오류로 보이니, 서버 로그부터 확인합니다."
+      ],
+      "ask": "CORS 오류가 났을 때 어디를 어떻게 고치는지 설명해 주세요.",
+      "answer": "허락은 응답을 주는 서버가 하므로, 서버가 Access-Control-Allow-Origin 같은 헤더를 붙이고 OPTIONS 미리 묻기에도 답하게 합니다. 서버를 못 고치면 개발 서버 프록시나 리버스 프록시로 같은 출처를 만듭니다. no-cors 모드나 브라우저 확장은 해결책이 못 되고, 쿠키를 보낼 때는 * 대신 정확한 출처를 적어야 합니다.",
+      "checks": [
+        "고치는 곳은 응답을 주는 서버다",
+        "프록시로 같은 출처를 만드는 길을 말했다",
+        "no-cors나 *를 함부로 쓰지 않는다"
+      ],
+      "terms": [
+        {
+          "term": "credentials",
+          "note": "요청에 함께 싣는 쿠키 같은 로그인 정보"
+        },
+        {
+          "term": "reverse proxy",
+          "note": "앞에서 요청을 받아 뒤의 서버로 넘기는 서버"
+        }
+      ]
+    }
+  ]
+}
