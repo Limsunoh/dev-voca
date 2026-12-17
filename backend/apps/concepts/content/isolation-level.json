@@ -1,0 +1,429 @@
+{
+  "slug": "isolation-level",
+  "code": "A22",
+  "area": "database",
+  "title": "격리 수준",
+  "summary": "동시에 도는 트랜잭션은 서로를 얼마나 볼 수 있을까",
+  "words": [
+    "dirty",
+    "phantom"
+  ],
+  "sources": [
+    "ISO/IEC 9075-2 (SQL 표준 Foundation): 격리 수준과 세 가지 현상의 정의",
+    "PostgreSQL 문서 13.2 Transaction Isolation, SET TRANSACTION",
+    "MySQL 8.0 Reference Manual: Transaction Isolation Levels, Consistent Nonlocking Reads, Phantom Rows, SET TRANSACTION Statement",
+    "Oracle Database Concepts: Data Concurrency and Consistency",
+    "Berenson 외, A Critique of ANSI SQL Isolation Levels (1995)",
+    "SQLite 문서 Isolation In SQLite (기본은 serializable, WAL 모드는 스냅숏 격리)"
+  ],
+  "cards": [
+    {
+      "title": "더티 리드는 무엇인가요?",
+      "summary": "커밋되지 않은 값을 다른 트랜잭션이 읽는 일입니다. 그 값은 롤백되면 없던 값이 됩니다.",
+      "figure": {
+        "kind": "timeline",
+        "alt": "두 트랜잭션이 시간 순서로 놓인다. 송금 A가 민수의 잔액을 10만 원에서 7만 원으로 고치고, 커밋하기 전에 조회 B가 7만 원을 읽는다. A가 롤백해 잔액은 10만 원으로 돌아가지만 B는 7만 원으로 계산을 이어 간다.",
+        "lanes": [
+          "송금 A",
+          "조회 B"
+        ],
+        "length": 20,
+        "bars": [
+          {
+            "id": "a1",
+            "lane": "송금 A",
+            "from": 0,
+            "to": 5,
+            "label": "7만으로 고침"
+          },
+          {
+            "id": "b1",
+            "lane": "조회 B",
+            "from": 5,
+            "to": 10,
+            "label": "7만 읽음"
+          },
+          {
+            "id": "a2",
+            "lane": "송금 A",
+            "from": 10,
+            "to": 14,
+            "label": "롤백"
+          },
+          {
+            "id": "b2",
+            "lane": "조회 B",
+            "from": 14,
+            "to": 20,
+            "label": "7만으로 계산"
+          }
+        ],
+        "scenes": [
+          {
+            "caption": "A가 민수의 잔액을 10만 원에서 7만 원으로 고칩니다. 아직 커밋 전입니다.",
+            "now": 5,
+            "mark": [
+              "a1"
+            ]
+          },
+          {
+            "caption": "B가 같은 잔액을 읽습니다. 커밋 전인 7만 원이 보입니다.",
+            "now": 10,
+            "mark": [
+              "b1"
+            ]
+          },
+          {
+            "caption": "A가 롤백합니다. 잔액은 다시 10만 원입니다.",
+            "now": 14,
+            "mark": [
+              "a2"
+            ]
+          },
+          {
+            "caption": "B는 한 번도 확정된 적 없는 7만 원으로 계산을 이어 갑니다.",
+            "now": 20,
+            "mark": [
+              "b2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "격리 수준은 동시에 실행되는 트랜잭션이 서로의 작업을 어디까지 볼 수 있는지 정한 단계입니다. SQL 표준은 생기면 곤란한 읽기 세 가지를 정해 두었습니다. 그중 무엇까지 막느냐에 따라 단계가 넷으로 나뉩니다.",
+        "첫째는 더티 리드(dirty read)입니다. 더티는 더럽다는 뜻으로, 아직 커밋되지 않은 값을 읽는 일을 말합니다. 그림에서 B가 읽은 7만 원은 A가 롤백하는 순간 없던 값이 됩니다. B가 이 값을 화면에 보여 주거나 다른 표에 적었다면 틀린 기록이 남습니다.",
+        "가장 낮은 단계인 `READ UNCOMMITTED` 는 이것을 허용합니다. 바로 위의 `READ COMMITTED` 부터는 커밋된 값만 읽습니다. PostgreSQL 과 MySQL(기본 저장 엔진 InnoDB)은 고치기 전의 값을 따로 남겨 두었다가, 커밋되기 전에는 남에게 그 옛 값을 보여 줍니다. PostgreSQL 은 `READ UNCOMMITTED` 를 골라도 `READ COMMITTED` 처럼 동작해서 더티 리드가 일어나지 않습니다."
+      ],
+      "ask": "더티 리드가 무엇이고 왜 문제인지 설명해 주세요.",
+      "answer": "더티 리드는 다른 트랜잭션이 고쳤지만 아직 커밋하지 않은 값을 읽는 일입니다. 그 트랜잭션이 롤백하면 읽은 값은 한 번도 확정된 적 없는 값이 됩니다. 그 값으로 계산하거나 기록하면 틀린 결과가 남습니다. READ COMMITTED 이상에서는 커밋된 값만 읽어서 생기지 않습니다.",
+      "checks": [
+        "커밋되지 않은 값을 읽는 일이다",
+        "롤백되면 없던 값이 된다고 말했다",
+        "`READ COMMITTED` 부터 막는다"
+      ],
+      "terms": [
+        {
+          "term": "isolation level",
+          "note": "트랜잭션끼리 서로를 얼마나 보는지 정한 단계"
+        },
+        {
+          "term": "dirty read",
+          "note": "커밋되지 않은 값을 읽는 일"
+        },
+        {
+          "term": "uncommitted",
+          "note": "아직 커밋되지 않은"
+        }
+      ]
+    },
+    {
+      "title": "반복 불가능 읽기는 무엇인가요?",
+      "summary": "한 트랜잭션 안에서 같은 행을 다시 읽었는데 값이 바뀌어 있는 일입니다.",
+      "figure": {
+        "kind": "timeline",
+        "alt": "조회 B가 민수의 잔액을 읽으니 10만 원이다. 그사이 송금 A가 잔액을 7만 원으로 고치고 커밋한다. B가 같은 행을 다시 읽자 7만 원이 나와, 한 트랜잭션 안에서 두 번의 답이 다르다.",
+        "lanes": [
+          "송금 A",
+          "조회 B"
+        ],
+        "length": 20,
+        "bars": [
+          {
+            "id": "b1",
+            "lane": "조회 B",
+            "from": 0,
+            "to": 5,
+            "label": "10만 읽음"
+          },
+          {
+            "id": "a1",
+            "lane": "송금 A",
+            "from": 5,
+            "to": 10,
+            "label": "7만으로 고침"
+          },
+          {
+            "id": "a2",
+            "lane": "송금 A",
+            "from": 10,
+            "to": 13,
+            "label": "커밋"
+          },
+          {
+            "id": "b2",
+            "lane": "조회 B",
+            "from": 13,
+            "to": 20,
+            "label": "다시 읽으니 7만"
+          }
+        ],
+        "scenes": [
+          {
+            "caption": "B가 민수의 잔액을 읽습니다. 10만 원입니다.",
+            "now": 5,
+            "mark": [
+              "b1"
+            ]
+          },
+          {
+            "caption": "그사이 A가 같은 잔액을 7만 원으로 고칩니다.",
+            "now": 10,
+            "mark": [
+              "a1"
+            ]
+          },
+          {
+            "caption": "A가 커밋합니다. 이제 확정된 잔액은 7만 원입니다.",
+            "now": 13,
+            "mark": [
+              "a2"
+            ]
+          },
+          {
+            "caption": "B가 같은 행을 다시 읽자 7만 원이 나옵니다.",
+            "now": 20,
+            "mark": [
+              "b2"
+            ]
+          },
+          {
+            "caption": "B는 한 트랜잭션 안에서 같은 행을 두 번 읽고 다른 답을 얻었습니다.",
+            "mark": [
+              "b1",
+              "b2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "반복 불가능 읽기(non-repeatable read)는 한 트랜잭션 안에서 같은 행을 두 번 읽었는데 값이 다른 일입니다. 두 값 모두 커밋된 값이라 더티 리드와는 다릅니다. `READ COMMITTED` 는 문장을 실행할 때마다 그 순간 커밋된 값을 읽기 때문에 이 일이 생길 수 있습니다.",
+        "한 번만 읽고 끝나는 일에는 큰 문제가 없습니다. 곤란한 것은 읽은 값을 서로 맞춰 써야 할 때입니다. 월말 보고서에서 먼저 잔액 합계를 내고 나중에 계좌별 잔액을 읽으면, 그사이 들어온 송금 때문에 합계와 목록이 맞지 않을 수 있습니다.",
+        "`REPEATABLE READ` 부터는 이것을 막습니다. PostgreSQL 은 트랜잭션의 첫 문장을, InnoDB 는 첫 읽기를 실행할 때 데이터의 모습을 한 장 찍어 둡니다. 이것을 스냅숏(snapshot)이라고 하고, 트랜잭션이 끝날 때까지 그 모습만 읽습니다. 그래서 B는 끝까지 10만 원을 읽고, A가 커밋한 7만 원은 B가 새 트랜잭션을 시작해야 보입니다."
+      ],
+      "ask": "반복 불가능 읽기를 더티 리드와 비교해 설명해 주세요.",
+      "answer": "반복 불가능 읽기는 한 트랜잭션에서 같은 행을 두 번 읽는 사이에 다른 트랜잭션이 값을 고치고 커밋해서, 두 번의 값이 달라지는 일입니다. 두 값 모두 커밋된 값이라는 점이 더티 리드와 다릅니다. REPEATABLE READ 에서는 트랜잭션 동안 같은 스냅숏을 읽어서 막습니다.",
+      "checks": [
+        "같은 행을 두 번 읽는 사이 값이 바뀐다",
+        "읽은 두 값 모두 커밋된 값이다",
+        "`REPEATABLE READ` 부터 막는다"
+      ],
+      "terms": [
+        {
+          "term": "non-repeatable read",
+          "note": "같은 행을 다시 읽으면 값이 다른 일"
+        },
+        {
+          "term": "snapshot",
+          "note": "어느 순간의 데이터 모습을 찍어 둔 것"
+        },
+        {
+          "term": "repeatable",
+          "note": "되풀이해도 같은"
+        }
+      ]
+    },
+    {
+      "title": "팬텀 읽기는 무엇인가요?",
+      "summary": "같은 조건으로 다시 찾았는데 없던 행이 나타나는 일입니다. 행의 값이 아니라 개수가 바뀝니다.",
+      "figure": {
+        "kind": "timeline",
+        "alt": "집계 B가 오늘 주문을 세니 3건이다. 그사이 주문 A가 오늘 주문 1건을 넣고 커밋한다. B가 같은 조건으로 다시 세자 4건이 나온다. 있던 3건은 그대로이고 새 행이 하나 늘었다.",
+        "lanes": [
+          "주문 A",
+          "집계 B"
+        ],
+        "length": 20,
+        "bars": [
+          {
+            "id": "b1",
+            "lane": "집계 B",
+            "from": 0,
+            "to": 6,
+            "label": "오늘 주문 3건"
+          },
+          {
+            "id": "a1",
+            "lane": "주문 A",
+            "from": 6,
+            "to": 11,
+            "label": "새 주문 넣기"
+          },
+          {
+            "id": "a2",
+            "lane": "주문 A",
+            "from": 11,
+            "to": 14,
+            "label": "커밋"
+          },
+          {
+            "id": "b2",
+            "lane": "집계 B",
+            "from": 14,
+            "to": 20,
+            "label": "다시 세니 4건"
+          }
+        ],
+        "scenes": [
+          {
+            "caption": "B가 오늘 들어온 주문을 셉니다. 3건입니다.",
+            "now": 6,
+            "mark": [
+              "b1"
+            ]
+          },
+          {
+            "caption": "A가 오늘 주문 1건을 새로 넣습니다.",
+            "now": 11,
+            "mark": [
+              "a1"
+            ]
+          },
+          {
+            "caption": "A가 커밋합니다. 이제 오늘 주문은 4건입니다.",
+            "now": 14,
+            "mark": [
+              "a2"
+            ]
+          },
+          {
+            "caption": "B가 같은 조건으로 다시 세자 4건이 나옵니다.",
+            "now": 20,
+            "mark": [
+              "b2"
+            ]
+          },
+          {
+            "caption": "처음 센 3건은 그대로입니다. 없던 행 하나가 더 잡혔습니다.",
+            "mark": [
+              "b1",
+              "b2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "팬텀(phantom)은 유령이라는 뜻입니다. 같은 조건으로 두 번 찾았는데 처음에 없던 행이 나타나는 일을 팬텀 읽기라고 합니다. 앞 카드에서는 이미 읽은 행의 값이 바뀌었고, 여기서는 조건에 맞는 행의 개수가 바뀝니다. SQL 표준에서는 있던 행이 지워져 사라지는 일을 반복 불가능 읽기로 셉니다.",
+        "행을 잠가서 막는 방식이라면 팬텀은 막기 어렵습니다. 이미 있는 행은 잠글 수 있어도 아직 없는 행은 잠글 수 없기 때문입니다. 그래서 SQL 표준은 `REPEATABLE READ` 에서도 팬텀을 허용하고, 가장 높은 `SERIALIZABLE` 에서만 막도록 정했습니다.",
+        "제품은 표준보다 더 막기도 합니다. PostgreSQL 의 `REPEATABLE READ` 는 스냅숏만 읽어서 팬텀도 보이지 않습니다. InnoDB 의 `REPEATABLE READ` 도 평범한 `SELECT` 에서는 스냅숏을 읽습니다. `FOR UPDATE` 를 붙여 잠그며 읽을 때는 찾은 범위의 행 사이 빈틈까지 잠가 새 행이 못 들어오게 하는데, 이것을 갭 락(gap lock)이라고 합니다."
+      ],
+      "ask": "팬텀 읽기가 무엇이고 반복 불가능 읽기와 어떻게 다른지 설명해 주세요.",
+      "answer": "팬텀 읽기는 같은 조건으로 두 번 조회하는 사이에 다른 트랜잭션이 조건에 맞는 행을 넣고 커밋해서, 처음에 없던 행이 보이는 일입니다. 반복 불가능 읽기는 이미 읽은 행의 값이 바뀌는 것이고, 팬텀은 결과에 들어오는 행의 개수가 바뀌는 것입니다. 표준에서는 SERIALIZABLE 에서만 막습니다.",
+      "checks": [
+        "같은 조건으로 다시 찾으면 없던 행이 보인다",
+        "있던 행의 값은 그대로이고 개수가 바뀐다",
+        "표준에서는 `SERIALIZABLE` 에서만 막는다"
+      ],
+      "terms": [
+        {
+          "term": "phantom read",
+          "note": "다시 찾으면 없던 행이 보이는 일"
+        },
+        {
+          "term": "gap lock",
+          "note": "행과 행 사이의 빈틈을 잠그는 락"
+        },
+        {
+          "term": "range",
+          "note": "조건에 맞는 값이 놓인 구간"
+        }
+      ]
+    },
+    {
+      "title": "네 단계 중 무엇을 고르나요?",
+      "summary": "높을수록 곤란한 읽기는 줄고 기다림과 실패는 늘어납니다. 보통은 DB 의 기본값에서 시작합니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "네 단계를 아래로 갈수록 높게 적은 표. READ UNCOMMITTED는 아무것도 막지 않고, READ COMMITTED는 더티 리드를, REPEATABLE READ는 반복 불가능 읽기까지, SERIALIZABLE은 팬텀까지 막는다. 마지막에 기본값 열을 짚는다. Oracle과 PostgreSQL은 READ COMMITTED, MySQL InnoDB는 REPEATABLE READ가 기본이다. SQLite는 SERIALIZABLE이 기본이다.",
+        "columns": [
+          "단계",
+          "표준이 막는 것",
+          "기본값으로 쓰는 DB"
+        ],
+        "rows": [
+          [
+            "READ UNCOMMITTED",
+            "없음",
+            "없음"
+          ],
+          [
+            "READ COMMITTED",
+            "더티 리드",
+            "Oracle, PostgreSQL"
+          ],
+          [
+            "REPEATABLE READ",
+            "더티 리드, 반복 불가능",
+            "MySQL InnoDB"
+          ],
+          [
+            "SERIALIZABLE",
+            "셋 다",
+            "SQLite"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "가장 낮은 단계는 셋 중 아무것도 막지 않습니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "한 단계 위는 커밋된 값만 읽어 더티 리드를 막습니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "그 위는 반복 불가능 읽기까지 막습니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "맨 위는 팬텀까지 셋을 모두 막습니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "기본값은 제품마다 다릅니다. 쓰는 DB 의 기본값부터 확인합니다.",
+            "mark": [
+              "c2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`SERIALIZABLE` 은 트랜잭션을 하나씩 차례로 실행한 것과 같은 결과를 약속합니다. 그 약속을 지키려고 DB는 더 넓게 잠가 다른 트랜잭션을 기다리게 하거나, 순서가 꼬일 트랜잭션을 실패시킵니다. PostgreSQL 은 이때 오류 코드 `40001` 을 돌려주므로, 프로그램에 트랜잭션을 처음부터 다시 실행하는 코드가 있어야 합니다.",
+        "그래서 대부분은 기본값으로 시작합니다. PostgreSQL 과 Oracle 의 기본값은 `READ COMMITTED`, MySQL InnoDB 의 기본값은 `REPEATABLE READ` 입니다. 한 트랜잭션에서 여러 번 읽은 값을 서로 맞춰 써야 하는 정산이나 보고서라면 그 트랜잭션만 한 단계 올립니다.",
+        "PostgreSQL 에서는 `BEGIN ISOLATION LEVEL REPEATABLE READ;` 로 시작하면 그 트랜잭션에만 적용됩니다. MySQL 에서는 시작하기 전에 `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;` 를 실행하면 다음 트랜잭션 하나가 그 단계로 돕니다. 두 사람이 같은 행을 동시에 고칠 때의 다툼은 락으로 막으며, DB 락 주제에서 따로 다룹니다."
+      ],
+      "ask": "격리 수준 네 단계를 말하고, 실제로 어떻게 고르는지 설명해 주세요.",
+      "answer": "낮은 쪽부터 READ UNCOMMITTED, READ COMMITTED, REPEATABLE READ, SERIALIZABLE 입니다. 위로 갈수록 더티 리드, 반복 불가능 읽기, 팬텀을 차례로 하나씩 더 막습니다. 높을수록 기다리거나 실패하는 트랜잭션이 늘어서 보통은 DB 기본값을 쓰고, 여러 번 읽은 값을 맞춰 써야 하는 트랜잭션만 단계를 올립니다.",
+      "checks": [
+        "네 단계를 낮은 쪽부터 말했다",
+        "높을수록 기다림이나 실패가 늘어난다",
+        "기본값은 제품마다 다르다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "serializable",
+          "note": "차례로 실행한 것과 같은 결과를 내는"
+        },
+        {
+          "term": "default",
+          "note": "따로 정하지 않았을 때 쓰는 값"
+        },
+        {
+          "term": "retry",
+          "note": "실패한 일을 다시 시도하기"
+        }
+      ]
+    }
+  ]
+}
