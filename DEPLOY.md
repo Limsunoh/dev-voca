@@ -434,6 +434,31 @@ railway ssh --service web
 railway ssh --service web "python backend/manage.py load_topics A09 --publish"
 ```
 
+카드 소리(자막을 읽은 mp3)는 Railway 버킷 `devvoca-audio`(싱가포르)에 있고, 폰은 서버를 거쳐
+받는다(`apps/concepts/audio.py`). web 서비스에는 버킷 값을 참조로 걸어 둔다. 값을 복사해 넣지
+않으므로 버킷 열쇠를 바꿔도 다시 넣을 일이 없다.
+
+| 변수 | 값 |
+|---|---|
+| `TOPIC_AUDIO_ENDPOINT` | `${{devvoca-audio.ENDPOINT}}` |
+| `TOPIC_AUDIO_BUCKET` | `${{devvoca-audio.BUCKET}}` |
+| `TOPIC_AUDIO_KEY_ID` | `${{devvoca-audio.ACCESS_KEY_ID}}` |
+| `TOPIC_AUDIO_SECRET` | `${{devvoca-audio.SECRET_ACCESS_KEY}}` |
+
+위 네 값 중 하나라도 비면 주제 상세의 `audio` 가 모두 null 이 되고 앱은 소리 없이 장면을
+넘긴다. 글의 자막이나 speak(소리로만 읽는 말)를 고치면 소리를 다시 만들어야 한다. 안 만들면 그 카드만
+소리가 빠진다. speak 도 글이라, 공개된 주제에 더하거나 고치면 `load_topics <번호> --publish` 로
+다시 넣어야 화면에 남는다.
+소리는 로컬에서 만든다. Azure 키 파일과 ffmpeg 가 있어야 하고, 버킷 열쇠는 화면에 찍지 않게
+파이프로 넘긴다. 먼저 `--no-upload` 로 만들어 작업 폴더 `mp3/` 의 소리를 몇 장 들어 본다(낯선
+말을 잘못 읽는 일이 있다). 괜찮으면 올리고, 고쳐진 `audio.json` 을 커밋해 배포한다.
+
+```
+cd backend
+railway bucket credentials --bucket devvoca-audio --json |
+  python manage.py topic_audio A09 --azure-env <키 파일> --work <작업 폴더>
+```
+
 운영 중인 DB 에 새 단어 묶음(`seed_words_launch` 같은 것)을 더할 때도 단어 시드,
 `seed_word_aliases`, `mark_exam_scope` 순서로 한 번씩 돌린다. 표기와 정처기
 표시는 이미 있는 단어에만 붙어서, 순서가 바뀌면 새 단어에는 빠진 채 화면에 나온다.
