@@ -5,28 +5,44 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from django.utils import timezone
 
 from apps.concepts.models import Topic
 
-from .models import TopicProgress
+from .models import DailyStudy, TopicProgress
 
 
 def pick(user_id: int, count: int) -> list[int]:
     """일일공부 끝에 낼 주제 번호. 공개된 주제가 모자라면 있는 만큼만 준다.
 
-    보다 만 것(최근에 본 것부터), 안 본 것(배우는 순서), 다 본 것(마친 지 오래된 것부터)
-    순이다.
+    일일공부에 한 번 나온 주제는 공개된 주제가 모두 한 번씩 나올 때까지 다시 안 낸다.
+    끝까지 안 봤어도 나온 것으로 센다(보다 만 것은 익히기에서 잇는다). 안 나온 것이
+    먼저고, 다 나왔으면 나온 지 오래된 것부터다.
+
+    아직 안 나온 것끼리는 익히기에서 보다 만 것(최근에 본 것부터), 안 본 것(배우는 순서),
+    다 본 것(마친 지 오래된 것부터) 순이다. 나온 것끼리는 나온 때만으로 갈린다.
     """
     seen = {p.topic_id: p for p in TopicProgress.objects.filter(user_id=user_id)}
+    # 마지막으로 나온 (날, 그날 목록의 자리). 30분 과정에서 한 바퀴가 그날 둘 사이에서
+    # 끝나면, 날만으로는 앞 바퀴의 끝과 새 바퀴의 처음을 가르지 못해 한 주제가 또 나온다.
+    # 예: 그날 [3, 1] 이면 3 은 앞 바퀴의 끝, 1 은 새 바퀴의 처음이다. 아래 정렬이 안 나온
+    # 것을 늘 앞에 놓으므로 자리가 뒤일수록 늦게 나온 것이다. 그 정렬을 바꾸면 여기도 본다.
+    # ponytail: 그 사람의 일일공부를 날마다 한 줄씩 모두 읽는다. 한 해 365줄이라 괜찮다.
+    shown: dict[int, tuple[date, int]] = {}
+    for day, ids in DailyStudy.objects.filter(user_id=user_id).values_list("day", "topics_shown"):
+        for place, topic_id in enumerate(ids):
+            shown[topic_id] = max((day, place), shown.get(topic_id, (day, place)))
 
-    def rank(topic_id: int) -> tuple[int, float]:
+    def rank(topic_id: int) -> tuple[tuple[date, int], int, float]:
+        last_shown = shown.get(topic_id, (date.min, 0))
         progress = seen.get(topic_id)
         if progress is None:
-            return 1, 0.0
+            return last_shown, 1, 0.0
         if progress.done_at is None:
-            return 0, -progress.updated_at.timestamp()
-        return 2, progress.done_at.timestamp()
+            return last_shown, 0, -progress.updated_at.timestamp()
+        return last_shown, 2, progress.done_at.timestamp()
 
     # 정렬이 안정적이라 안 본 것끼리는 배우는 순서(Topic.Meta.ordering)가 그대로 남는다.
     # ponytail: 공개 주제의 번호를 모두 읽는다. 108개라 괜찮다. 수천 개가 되면 쿼리로 고른다.

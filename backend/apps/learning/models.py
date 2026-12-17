@@ -437,6 +437,9 @@ class DailyStudy(models.Model):
     # 개념을 모르는 화면(웹, 옛 앱)으로 푼 판은 늘 비어 있어 지금까지와 똑같이 닫힌다.
     # db_default 는 배포 중 잠깐 남는 옛 서버가 이 칸 없이 넣는 행을 위한 것이다.
     topic_ids = models.JSONField("남은 개념 주제", default=list, db_default=[], blank=True)
+    # 그날 나온 주제. topic_ids 와 같이 채우되 비우지 않는다. 다음 날부터 나온 지 오래된
+    # 주제를 고르는 데 쓴다(topics.pick). TopicProgress 에 적으면 익히기 목록에 "1장째" 가 뜬다.
+    topics_shown = models.JSONField("나온 개념 주제", default=list, db_default=[], blank=True)
 
     # 지금까지 얻은 점수. 맞히면 +1, 틀리면 0 이라 answered 와 별개로 둘
     # 이유는 없어 보이지만, 완주 보너스가 여기 더해진다.
