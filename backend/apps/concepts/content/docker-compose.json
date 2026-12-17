@@ -285,7 +285,8 @@
                 "label": "컨테이너 안",
                 "value": "POSTGRES_PASSWORD=secret"
               }
-            ]
+            ],
+            "speak": "그래서 컨테이너 안의 포스트그레스 패스워드는 secret입니다."
           },
           {
             "caption": "맨 아래 volumes에서 db-data라는 볼륨을 만듭니다.",
@@ -437,7 +438,8 @@
             "mark": [
               11,
               12
-            ]
+            ],
+            "speak": "켜진 db 안에서 피지 이즈 레디로 접속을 받는지 묻습니다."
           },
           {
             "caption": "5초마다 한 번씩 다시 묻습니다.",
@@ -476,7 +478,8 @@
                 "label": "web",
                 "value": "켜지지 않음"
               }
-            ]
+            ],
+            "speak": "잇달아 다섯 번 실패하면 unhealthy가 되고 web은 켜지지 않습니다."
           },
           {
             "caption": "condition 줄이 없으면 db가 켜지자마자 web도 켭니다.",

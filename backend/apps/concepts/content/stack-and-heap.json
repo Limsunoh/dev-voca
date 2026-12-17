@@ -50,7 +50,8 @@
                 "label": "main",
                 "value": "r = ?"
               }
-            ]
+            ],
+            "speak": "프로그램이 시작되면 스택에 메인의 칸이 생깁니다."
           },
           {
             "caption": "sumSq(3, 4)를 부르자 main 위에 sumSq 의 칸이 쌓입니다.",
@@ -66,7 +67,8 @@
                 "label": "main",
                 "value": "r = ?"
               }
-            ]
+            ],
+            "speak": "sumSq(3, 4)를 부르자 메인 위에 sumSq 의 칸이 쌓입니다."
           },
           {
             "caption": "square(a)를 부르면 맨 위에 square 의 칸이 생깁니다. x 는 3입니다.",
@@ -169,7 +171,8 @@
                 "label": "main",
                 "value": "r = 25"
               }
-            ]
+            ],
+            "speak": "sumSq 가 25를 돌려주고 사라집니다. 메인의 r 이 25가 됩니다."
           }
         ]
       },
@@ -388,7 +391,8 @@
                 "label": "main",
                 "value": "a = ?"
               }
-            ]
+            ],
+            "speak": "sum(3)을 부르자 메인 위에 sum 의 칸이 쌓입니다."
           },
           {
             "caption": "sum 이 자기 자신을 부를 때마다 칸이 하나씩 늘어납니다.",
