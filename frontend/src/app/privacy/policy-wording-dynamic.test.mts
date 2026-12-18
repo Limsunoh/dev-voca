@@ -7,7 +7,8 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 일곱 항목이다(v7). 앞 버전 이력은 "이전
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 여덟 항목이다(v7, 12-16·12-18 에 더한
+ *     줄 포함). 앞 버전 이력은 "이전
  *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
@@ -190,8 +191,8 @@ describe("입력칸은 글자만 바뀌었다", () => {
 describe("처리방침 14절", V7_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 일곱 항목 - 아홉 항목뿐이다", () => {
-    assert.equal(lis.length, 9, lis.join("\n"));
+  it("공고일·시행일, 바뀐 내용 여덟 항목 - 열 항목뿐이다", () => {
+    assert.equal(lis.length, 10, lis.join("\n"));
     assert.equal(lis[0], "공고일: 2026년 12월 12일");
     assert.equal(lis[1], "시행일: 2026년 12월 19일");
     assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
@@ -219,6 +220,31 @@ describe("처리방침 14절", V7_ONLY, () => {
     const art6 = text(section(html.terms, "art6"));
     assert.match(art6, /비밀번호가 있는 회원은 계정이 도용되면 비밀번호를 바꾸시기 바랍니다\. 바꾸면 다른 기기의 로그인이 모두 끊깁니다\./);
     assert.match(art6, /비밀번호가 없는 회원은 계정이 도용되면 구글 계정의 비밀번호를 바꾸고 운영자에게 알려 주시기 바랍니다\. 운영자가 모든 기기의 로그인을 끊으며/);
+  });
+
+  // 개념은 v8 로 따로 내지 않고 v7 에 합쳤다(2026-12-18 사용자 결정). 12-16 줄과 같은 꼴이다.
+  it("12-18 에 더한 개념 항목이 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
+    assert.match(lis[9], /^2026년 12월 18일에 더한 내용: Android 앱 2\.1\.0 이상에 "개념"/);
+    assert.match(lis[9], /로그인한 회원의 주제별 마지막으로 본 카드와 다 본 때, 마지막으로 본 때를 저장합니다\(2절 라목\)\.[^(]*게스트가 본 위치는 저장하지 않습니다\./);
+    assert.match(lis[9], /그날 나온 주제와 그 가운데 아직 마치지 않은 주제의 번호를 일일공부 진행 상태와 함께 저장합니다\(2절 라목\)\. 나온 주제의 번호는 모든 주제가 한 번씩 나올 때까지 같은 주제를 다시 내지 않는 데 씁니다\./);
+    assert.match(lis[9], /소리를 껐는지는 폰의 앱 저장 공간에 두고 서비스 서버로 보내지 않으며, 로그아웃이나 계정 삭제 뒤에도 남습니다\(10절\)\./);
+    assert.match(lis[9], /개념 주제를 본 위치도 함께 삭제됩니다\(4절\)\. 이 내용도 위 시행일부터 적용합니다\.$/);
+    const items2 = text(section(html.privacy, "items"));
+    assert.match(items2, /일일공부 진행 상태\(그날 나온 개념 주제와 남은 개념 주제\s*포함\)/);
+    assert.match(items2, /개념 주제마다 마지막으로 본 카드, 다 본 때, 마지막으로 본 때\(Android 앱 2\.1\.0 이상\)/);
+    assert.match(text(section(html.privacy, "destruction")), /Android 앱에서 개념 주제를 본 위치/);
+    assert.match(text(section(html.privacy, "purpose")), /Android 앱의\s*개념\(개발 개념을 카드와 그림으로 배우는 기능\)에서 주제를 본 위치/);
+  });
+});
+
+describe("계정 삭제 안내", () => {
+  it("지워지는 학습 기록에 개념 주제를 본 위치가 있다", () => {
+    assert.match(text(html["delete-account"]), /오답 노트,\s*Android 앱의 개념 주제를 본 위치/);
+  });
+
+  // 처리방침 10절이 "계정을 삭제해도 남는다" 고 적는 것은 이 화면의 남는 것 목록에도 있어야 한다.
+  it("남는 것 목록에 개념 소리 설정이 있다", () => {
+    assert.match(text(html["delete-account"]), /Android 앱에서 개념 그림의 소리를 껐는지: 서버에는 없고 폰에만 남습니다\./);
   });
 });
 
@@ -329,6 +355,20 @@ describe("처리방침 3·4절과 계정 삭제 안내 4절의 기간", () => {
 // ---------------------------------------------------------------------------
 
 describe("처리방침에서 줄이면 안 되는 사실", () => {
+  it("앱이 소리를 껐는지 두는 것을 10절이 적고, 다섯 가지 목록에는 넣지 않는다", () => {
+    const cookies = text(section(html.privacy, "cookies"));
+    assert.match(cookies, /소리를 껐는지도 앱 저장\s*공간에 둡니다/);
+    assert.match(cookies, /서비스 서버로 보내지 않습니다/);
+    assert.match(cookies, /계정을 삭제해도 남고/);
+    assert.match(cookies, /폰 백업과 기기 옮기기에 함께\s*들어가므로/);
+    // 다섯 가지 목록에 끼우지 않는다. 그 다섯은 백업에서 빼지만 소리 설정은 빼지 않는다.
+    const raw = section(html.privacy, "cookies");
+    const five = raw.slice(raw.indexOf("다음 다섯 가지를 둡니다")).match(/<ul[^>]*>([\s\S]*?)<\/ul>/);
+    assert.ok(five, "다섯 가지 목록이 없다");
+    assert.equal(five[1].match(/<li/g)?.length, 5);
+    assert.doesNotMatch(five[1], /소리/);
+  });
+
   it("운영자가 로그인을 끊는 경우를 3절, 4절, 계정 삭제 안내가 같이 적는다", () => {
     assert.match(text(section(html.privacy, "retention")), /계정 삭제 때와 운영자가 로그인을 끊은 때 삭제하고/);
     assert.match(text(section(html.privacy, "destruction")), /지우거나 고치거나 로그인을 끊은 경우 회원 번호와/);
