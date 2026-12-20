@@ -1,0 +1,504 @@
+{
+  "slug": "schema-migration",
+  "code": "A59",
+  "area": "database",
+  "title": "마이그레이션으로 스키마 바꾸기",
+  "summary": "테이블 모양을 바꾸는 일을 파일로 남기고 안전하게 적용하기",
+  "words": [
+    "backfill",
+    "downtime"
+  ],
+  "sources": [
+    "Django 문서: Migrations, django-admin(makemigrations, migrate, showmigrations), Migration Operations(RunSQL, RemoveField), PostgreSQL specific database migration operations(AddIndexConcurrently)",
+    "PostgreSQL 문서: CREATE INDEX(Building Indexes Concurrently), ALTER TABLE, Explicit Locking",
+    "Flyway 문서: Migrations(버전 번호를 붙인 파일 이름), Schema History Table, Validate",
+    "Alembic 문서: Tutorial(alembic_version 표)",
+    "Django 5.2 로 shop 앱을 만들어 확인함: makemigrations 가 0002_order_memo, 0003_order_status 이름을 붙임, showmigrations 의 [X], migrate shop 0002 가 0003 을 되돌림, 같은 번호 파일 둘이면 Conflicting migrations 오류와 makemigrations --merge 안내, reverse_sql 없는 RunSQL 을 되돌리면 IrreversibleError. 그림의 파일은 black 으로 정리한 모양이라 따옴표가 큰따옴표임"
+  ],
+  "cards": [
+    {
+      "title": "마이그레이션 파일은 무엇인가요?",
+      "summary": "DB의 테이블 모양을 바꾸는 일을 파일로 적어, 코드와 함께 저장소에 둡니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Django 마이그레이션 파일 0002_order_memo.py. makemigrations 명령으로 만들어지고, 먼저 실행할 파일로 0001_initial 을 적고, 할 일로 주문 표에 memo 칸 더하기를 적는다. migrate 를 실행하면 DB에 memo 칸이 생기고, 파일을 커밋하면 동료와 운영 서버도 같은 칸을 얻는다.",
+        "name": "shop/migrations/0002_order_memo.py",
+        "lines": [
+          "from django.db import migrations, models",
+          "",
+          "",
+          "class Migration(migrations.Migration):",
+          "    dependencies = [",
+          "        (\"shop\", \"0001_initial\"),",
+          "    ]",
+          "",
+          "    operations = [",
+          "        migrations.AddField(",
+          "            model_name=\"order\",",
+          "            name=\"memo\",",
+          "            field=models.TextField(default=\"\"),",
+          "        ),",
+          "    ]"
+        ],
+        "scenes": [
+          {
+            "caption": "주문 모델에 memo 칸을 더하고 makemigrations 를 실행하자 이 파일이 생겼습니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "실행한 명령",
+                "value": "makemigrations"
+              },
+              {
+                "label": "DB의 주문 표",
+                "value": "memo 칸 없음"
+              }
+            ]
+          },
+          {
+            "caption": "dependencies 에는 먼저 실행할 파일 0001_initial 이 적혀 있습니다.",
+            "mark": [
+              5,
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "실행한 명령",
+                "value": "makemigrations"
+              },
+              {
+                "label": "DB의 주문 표",
+                "value": "memo 칸 없음"
+              }
+            ]
+          },
+          {
+            "caption": "operations 에는 할 일이 적혀 있습니다. 주문 표에 memo 칸을 더합니다.",
+            "mark": [
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "side": [
+              {
+                "label": "실행한 명령",
+                "value": "makemigrations"
+              },
+              {
+                "label": "DB의 주문 표",
+                "value": "memo 칸 없음"
+              }
+            ]
+          },
+          {
+            "caption": "migrate 를 실행하면 파일에 적힌 대로 DB에 memo 칸이 생깁니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "실행한 명령",
+                "value": "migrate"
+              },
+              {
+                "label": "DB의 주문 표",
+                "value": "memo 칸 생김"
+              }
+            ]
+          },
+          {
+            "caption": "파일을 커밋하면 동료와 운영 서버도 migrate 한 번으로 같은 칸을 얻습니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "실행한 명령",
+                "value": "migrate"
+              },
+              {
+                "label": "DB의 주문 표",
+                "value": "memo 칸 생김"
+              },
+              {
+                "label": "동료와 운영 서버",
+                "value": "같은 파일로 같은 칸"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "스키마는 DB에 있는 테이블과 칸의 모양을 말합니다. 기능을 만들다 보면 이 모양을 자주 바꿉니다. 주문 표에 메모 칸을 더하는 일이 그런 예입니다. 내 컴퓨터의 DB에서 `ALTER TABLE` 을 직접 실행하면 내 DB만 바뀝니다. 코드는 Git으로 동료와 운영 서버에 전해지지만, 손으로 바꾼 DB 구조는 따라가지 않습니다.",
+        "마이그레이션은 바꾸는 일을 파일로 적어 두는 방법입니다. 이 파일을 코드와 같은 저장소에 커밋하면, 동료도 운영 서버도 같은 명령 하나로 같은 모양의 DB를 얻습니다. 어떤 칸이 언제 왜 생겼는지도 커밋 기록에 남습니다.",
+        "Django에서는 모델 코드에 칸을 더한 뒤 `python manage.py makemigrations` 를 실행하면 파일이 생깁니다. DB에 반영하는 명령은 `python manage.py migrate` 입니다. Rails, Flyway, Alembic도 이름과 모양만 다를 뿐 같은 일을 합니다. 도구가 만든 파일이라도 커밋하기 전에 사람이 읽습니다. 지우는 칸이 섞여 있지 않은지 특히 살핍니다."
+      ],
+      "ask": "마이그레이션 파일이 무엇이고 왜 쓰는지 설명해 주세요.",
+      "answer": "DB의 테이블과 칸을 바꾸는 일을 적어 둔 파일입니다. 손으로 DB를 바꾸면 내 DB만 바뀌고 동료나 운영 서버에는 전해지지 않습니다. 파일로 적어 코드와 같이 커밋하면 누구나 같은 명령으로 같은 구조를 만들 수 있고, 언제 무엇이 바뀌었는지도 기록에 남습니다.",
+      "checks": [
+        "DB 구조를 바꾸는 일을 파일로 적는다",
+        "손으로 바꾸면 다른 DB에 전해지지 않는다",
+        "코드와 같이 커밋해 같은 명령으로 맞춘다"
+      ],
+      "terms": [
+        {
+          "term": "migration",
+          "note": "DB 구조를 바꾸는 일, 또는 그 일을 적은 파일"
+        },
+        {
+          "term": "schema",
+          "note": "DB에 있는 테이블과 칸의 모양"
+        },
+        {
+          "term": "commit",
+          "note": "바뀐 내용을 저장소에 기록하기"
+        }
+      ]
+    },
+    {
+      "title": "어떤 파일을 실행할지 어떻게 아나요?",
+      "summary": "DB 안의 기록 표에 적용한 파일을 적어 두고, 기록에 없는 파일만 차례로 실행합니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "운영 DB의 django_migrations 표에서 shop 앱 줄만 보인다. 처음에는 0001_initial 과 0002_order_memo 두 줄이다. 저장소에 0003_order_status 가 더 있어서 migrate 가 그것만 실행하고 세 번째 줄을 더한다. 다시 실행하면 할 일이 없다. 이미 적힌 0002 파일을 고쳐도 다시 실행되지 않는다.",
+        "columns": [
+          "app",
+          "name",
+          "applied"
+        ],
+        "rows": [
+          [
+            "shop",
+            "0001_initial",
+            "03-02 10:00"
+          ],
+          [
+            "shop",
+            "0002_order_memo",
+            "03-09 14:20"
+          ],
+          [
+            "shop",
+            "0003_order_status",
+            "03-16 09:05"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "운영 DB의 django_migrations 표입니다. shop 앱 파일 두 개가 적용됐다고 적혀 있습니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r0",
+              "r1"
+            ]
+          },
+          {
+            "caption": "기록은 0002에서 끝납니다. 저장소에는 0003_order_status 파일이 하나 더 있습니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "migrate 는 기록에 없는 0003만 실행하고, 끝나면 이 표에 한 줄을 더합니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "다시 실행하면 기록에 없는 파일이 없어서 아무것도 하지 않습니다.",
+            "rows_shown": 3,
+            "mark": [
+              "c1"
+            ]
+          },
+          {
+            "caption": "기록이 있는 0002 파일을 나중에 고치면, 고친 내용은 실행되지 않습니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r1"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "파일에는 순서가 있습니다. 0003 파일이 0002에서 더한 칸을 고친다면 0002가 먼저 실행돼야 합니다. Django는 파일마다 앞 파일을 `dependencies` 에 적고, Flyway는 `V3__add_status.sql` 처럼 파일 이름 앞의 버전 번호로 순서를 정합니다.",
+        "어디까지 실행했는지는 DB 안의 표에 적습니다. Django는 `django_migrations`, Flyway는 `flyway_schema_history` 라는 표를 씁니다. `migrate` 는 저장소의 파일과 이 기록을 맞대어 기록에 없는 것만 실행합니다. 그래서 배포할 때마다 같은 명령을 실행해도 됩니다. `python manage.py showmigrations` 를 실행하면 적용된 파일 앞에 `[X]` 가 붙어 나옵니다.",
+        "조심할 것은 두 가지입니다. 이미 적용된 파일을 고치면, 기록상 끝난 일이라 다시 실행되지 않습니다. 그러면 내 DB와 운영 DB의 모양이 달라지므로, 고칠 것은 새 파일로 더합니다. Flyway는 파일 내용으로 계산한 체크섬을 적어 두었다가 내용이 바뀌면 실행을 멈춥니다. 또 두 사람이 다른 브랜치에서 각자 0003을 만들면 Django의 `migrate` 가 충돌을 알리고 멈춥니다. 이때는 `makemigrations --merge` 로 둘을 잇는 파일을 만듭니다."
+      ],
+      "ask": "마이그레이션 도구가 어떤 파일을 실행할지 어떻게 정하는지 설명해 주세요.",
+      "answer": "파일마다 순서가 있고, DB 안의 기록 표에 이미 적용한 파일을 적어 둡니다. migrate 명령은 저장소의 파일과 기록을 비교해 기록에 없는 파일만 순서대로 실행하고, 끝나면 기록에 더합니다. 그래서 같은 명령을 여러 번 실행해도 안전합니다. 이미 적용된 파일을 고치면 다시 실행되지 않으니, 고칠 것은 새 파일로 더합니다.",
+      "checks": [
+        "DB 안의 표에 적용한 파일을 기록한다",
+        "기록에 없는 파일만 순서대로 실행한다",
+        "적용된 파일은 고치지 않고 새 파일을 더한다"
+      ],
+      "terms": [
+        {
+          "term": "apply",
+          "note": "마이그레이션을 DB에 실제로 실행하기"
+        },
+        {
+          "term": "dependency",
+          "note": "먼저 있어야 하는 것"
+        },
+        {
+          "term": "checksum",
+          "note": "내용이 바뀌었는지 알려고 계산한 짧은 값"
+        },
+        {
+          "term": "conflict",
+          "note": "두 변경이 서로 부딪치는 일"
+        }
+      ]
+    },
+    {
+      "title": "큰 테이블은 어떻게 바꾸나요?",
+      "summary": "큰 표를 한 번에 고치면 그동안 다른 요청이 멈춥니다. 막지 않는 방법을 쓰거나 작게 나눠 고칩니다.",
+      "figure": {
+        "kind": "timeline",
+        "alt": "PostgreSQL에서 큰 주문 표에 인덱스를 만드는 두 방법을 시간 순서로 놓는다. 그냥 CREATE INDEX 를 쓰면 만드는 동안 새 주문 저장이 기다렸다가 끝난 뒤에야 저장된다. CREATE INDEX CONCURRENTLY 를 쓰면 더 오래 걸리지만 그동안 주문이 그때그때 저장된다.",
+        "lanes": [
+          "인덱스 만들기",
+          "주문 저장"
+        ],
+        "length": 20,
+        "bars": [
+          {
+            "id": "plain",
+            "lane": "인덱스 만들기",
+            "from": 0,
+            "to": 7,
+            "label": "CREATE INDEX"
+          },
+          {
+            "id": "wait",
+            "lane": "주문 저장",
+            "from": 1,
+            "to": 7,
+            "label": "기다림"
+          },
+          {
+            "id": "save1",
+            "lane": "주문 저장",
+            "from": 7,
+            "to": 10,
+            "label": "저장"
+          },
+          {
+            "id": "conc",
+            "lane": "인덱스 만들기",
+            "from": 11,
+            "to": 20,
+            "label": "CONCURRENTLY"
+          },
+          {
+            "id": "save2",
+            "lane": "주문 저장",
+            "from": 12,
+            "to": 15,
+            "label": "저장"
+          },
+          {
+            "id": "save3",
+            "lane": "주문 저장",
+            "from": 16,
+            "to": 19,
+            "label": "저장"
+          }
+        ],
+        "scenes": [
+          {
+            "caption": "PostgreSQL에서 1천만 행이 든 주문 표에 CREATE INDEX 를 실행합니다.",
+            "now": 1,
+            "mark": [
+              "plain"
+            ]
+          },
+          {
+            "caption": "인덱스를 만드는 동안 표에 쓰기가 막혀서, 새 주문 저장이 기다립니다.",
+            "now": 7,
+            "mark": [
+              "wait"
+            ]
+          },
+          {
+            "caption": "인덱스가 다 만들어진 뒤에야 주문이 저장됩니다.",
+            "now": 10,
+            "mark": [
+              "save1"
+            ]
+          },
+          {
+            "caption": "이번에는 CREATE INDEX CONCURRENTLY 로 같은 인덱스를 만듭니다.",
+            "now": 12,
+            "mark": [
+              "conc"
+            ]
+          },
+          {
+            "caption": "쓰기를 막지 않아서, 만드는 중에도 주문이 그때그때 저장됩니다.",
+            "now": 19,
+            "mark": [
+              "save2",
+              "save3"
+            ]
+          },
+          {
+            "caption": "대신 표를 두 번 훑어서 끝나기까지 더 오래 걸립니다.",
+            "now": 20,
+            "mark": [
+              "conc"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "행이 100개인 내 DB에서는 무엇을 바꾸든 금방 끝납니다. 운영 DB의 주문 표가 1천만 행이면 사정이 다릅니다. 모든 행을 읽거나 다시 써야 하는 변경은 몇 분씩 걸리고, 그동안 표를 잠가 둘 수 있습니다. 잠근 동안 그 표를 쓰는 요청은 줄줄이 기다리고, 사용자에게는 서비스가 멈춘 것처럼 보입니다. 이렇게 멈춘 시간을 다운타임이라고 합니다.",
+        "PostgreSQL을 예로 들면, 그냥 `CREATE INDEX` 는 다 만들 때까지 그 표의 쓰기를 막습니다. 읽기는 됩니다. 칸의 타입을 바꾸는 변경은 대개 표 전체를 새로 쓰고, 그동안 읽기까지 막습니다. 인덱스는 `CREATE INDEX CONCURRENTLY` 로 만들면 쓰기를 막지 않습니다. 이 명령은 트랜잭션 안에서 실행할 수 없어서, Django에서는 `AddIndexConcurrently` 를 쓰고 파일에 `atomic = False` 를 적습니다.",
+        "옛 행에 새 값을 채우는 일도 나눕니다. 이 일을 백필이라고 부릅니다. `UPDATE` 한 문장으로 1천만 행을 고치면 트랜잭션 하나가 길게 열려, 그 행들을 고치려는 다른 요청이 끝날 때까지 기다립니다. 1만 행씩 고치고 커밋하기를 되풀이하면 한 번에 잡는 행이 적어 기다림이 짧습니다. 바꾸기 전에는 운영과 비슷한 크기의 데이터로 걸리는 시간을 재어 둡니다."
+      ],
+      "ask": "큰 테이블의 스키마를 바꿀 때 무엇을 조심해야 하는지 설명해 주세요.",
+      "answer": "행이 많은 표는 모든 행을 읽거나 다시 쓰는 변경이 오래 걸리고, 그동안 표가 잠겨 다른 요청이 기다릴 수 있습니다. 그래서 PostgreSQL이라면 인덱스를 CONCURRENTLY 로 만들어 쓰기를 막지 않게 하고, 옛 행에 값을 채울 때는 1만 행씩 나눠 커밋합니다. 운영과 비슷한 크기의 데이터로 시간을 미리 재 두는 것도 좋습니다.",
+      "checks": [
+        "큰 표를 고치는 동안 잠금 때문에 요청이 기다린다",
+        "쓰기를 막지 않는 방법(`CONCURRENTLY`)을 말했다",
+        "값 채우기는 작게 나눠 커밋한다"
+      ],
+      "terms": [
+        {
+          "term": "lock",
+          "note": "다른 작업이 끼어들지 못하게 잡아 두기"
+        },
+        {
+          "term": "index",
+          "note": "빨리 찾으려고 따로 만들어 둔 목록"
+        },
+        {
+          "term": "concurrently",
+          "note": "다른 일과 동시에"
+        },
+        {
+          "term": "batch",
+          "note": "여러 개를 한 묶음으로 처리하는 단위"
+        }
+      ]
+    },
+    {
+      "title": "잘못 바꿨으면 어떻게 되돌리나요?",
+      "summary": "되돌리는 명령이 있어도 지운 값은 돌아오지 않습니다. 그래서 칸을 지우는 일은 맨 나중에 따로 합니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "users 표의 name 칸을 full_name 으로 바꾸는 배포를 다섯 줄로 놓은 표. 처음에는 name 만 있다. 1차에 full_name 을 더하고 코드가 두 칸에 쓴다. 옛 행을 채운 뒤 2차에 full_name 을 읽고, 3차에 name 에 쓰기를 멈추고, 4차에 name 칸을 지운다. 4차 전까지는 코드만 앞 버전으로 돌려도 돌아간다.",
+        "columns": [
+          "배포",
+          "표에 있는 칸",
+          "코드"
+        ],
+        "rows": [
+          [
+            "처음",
+            "name",
+            "name 읽고 씀"
+          ],
+          [
+            "1차",
+            "name, full_name",
+            "둘에 쓰고 name 읽기"
+          ],
+          [
+            "2차",
+            "name, full_name",
+            "둘에 쓰고 full_name 읽기"
+          ],
+          [
+            "3차",
+            "name, full_name",
+            "full_name 만 씀"
+          ],
+          [
+            "4차",
+            "full_name",
+            "full_name 만 씀"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "처음 users 표에는 name 칸이 있습니다. 이 칸의 이름을 full_name 으로 바꾸려 합니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "1차 배포에서 full_name 칸을 더하고, 코드는 두 칸에 같이 씁니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "문제가 나면 코드만 처음 버전으로 돌립니다. name 칸이 남아 있어 그대로 돕니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1c1"
+            ]
+          },
+          {
+            "caption": "옛 행을 채운 뒤 2차 배포에서 full_name 을 읽게 합니다. name 에도 계속 씁니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "3차 배포에서 name 에 쓰기를 멈춥니다. 칸은 아직 남겨 둡니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "모두 잘 돌면 4차 배포에서 name 칸을 지웁니다. 이 단계만은 되돌려도 값이 돌아오지 않습니다.",
+            "rows_shown": 5,
+            "mark": [
+              "r4"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "Django는 대부분의 변경을 거꾸로 하는 방법을 압니다. 칸 더하기를 거꾸로 하면 칸 지우기입니다. `python manage.py migrate shop 0002` 를 실행하면 0003을 거꾸로 실행해 0002 직후의 모양으로 돌아가고, 기록 표에서 0003 줄도 지웁니다. 직접 적은 SQL인 `RunSQL` 은 거꾸로 할 SQL을 `reverse_sql` 로 함께 적어야 합니다. 없으면 되돌리려 할 때 `IrreversibleError` 가 납니다.",
+        "되돌린다고 데이터까지 돌아오지는 않습니다. 앞의 예에서 0003을 되돌리면 `status` 칸이 지워지고, 그 칸에 쌓인 값도 함께 사라집니다. 칸 지우기를 거꾸로 하면 같은 이름의 칸이 다시 생길 뿐 옛 값은 없습니다. 그래서 운영에서 이미 실행한 마이그레이션이 잘못됐다면, 고치는 새 파일을 더해 앞으로 가는 경우가 많습니다. 이것을 롤 포워드(roll forward)라고 합니다.",
+        "배포는 코드만 되돌려도 돌아가게 나눕니다. `name` 칸을 `full_name` 으로 바꾼다면, 먼저 새 칸을 더하고 코드가 두 칸에 같이 쓰게 합니다. 옛 행을 채운 뒤 새 칸을 읽게 하고, 옛 칸에 쓰기를 멈춘 다음, 마지막에 옛 칸을 지웁니다. 어느 단계에서 코드를 앞 버전으로 돌려도 그 코드가 쓰는 칸이 표에 남아 있습니다. 넓혔다가 나중에 좁힌다고 해서 expand and contract 라고 부릅니다."
+      ],
+      "ask": "운영 DB에 적용한 마이그레이션을 되돌릴 때 무엇을 조심해야 하는지 설명해 주세요.",
+      "answer": "Django의 migrate 처럼 거꾸로 실행하는 명령이 있지만, 지운 칸의 값까지 돌아오지는 않습니다. 직접 쓴 SQL은 되돌리는 SQL을 따로 적지 않으면 되돌릴 수 없습니다. 그래서 운영에서는 고치는 새 마이그레이션을 더해 앞으로 가는 경우가 많습니다. 칸 이름을 바꿀 때도 새 칸을 더하고 옮긴 뒤, 옛 칸은 코드가 안 쓰게 된 다음 맨 나중에 지웁니다.",
+      "checks": [
+        "거꾸로 실행해도 지운 값은 돌아오지 않는다",
+        "고치는 새 파일을 더해 앞으로 간다",
+        "옛 칸은 코드가 안 쓰게 된 뒤 맨 나중에 지운다"
+      ],
+      "terms": [
+        {
+          "term": "reverse",
+          "note": "거꾸로 실행해 되돌리기"
+        },
+        {
+          "term": "irreversible",
+          "note": "되돌릴 수 없는"
+        },
+        {
+          "term": "roll forward",
+          "note": "되돌리지 않고 고치는 변경을 더해 나아가기"
+        },
+        {
+          "term": "expand and contract",
+          "note": "새 것을 더하고 옮긴 뒤 옛 것을 지우는 방식"
+        }
+      ]
+    }
+  ]
+}
