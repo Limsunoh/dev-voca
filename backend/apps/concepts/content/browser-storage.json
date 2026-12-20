@@ -1,0 +1,487 @@
+{
+  "slug": "browser-storage",
+  "code": "B51",
+  "area": "web",
+  "title": "브라우저 저장소",
+  "summary": "탭마다, 사이트마다 브라우저에 값을 남기는 여러 방법",
+  "words": [
+    "asynchronous",
+    "serialize"
+  ],
+  "sources": [
+    "HTML Living Standard: Web storage 절(localStorage, sessionStorage, storage 이벤트)",
+    "W3C Indexed Database API 3.0",
+    "MDN Web Docs: Storage quotas and eviction criteria(저장 한도와 지우는 기준, Web Storage 는 출처마다 localStorage 5MiB 와 sessionStorage 5MiB)",
+    "MDN Web Docs: StorageManager.persist()",
+    "WebKit 블로그: Full Third-Party Cookie Blocking and More(스크립트로 쓴 저장소를 지우는 기준)",
+    "RFC 6265 HTTP State Management Mechanism 4.1절(Set-Cookie), 5.4절(Cookie 헤더), 6.1절(크기 한도)",
+    "MDN Web Docs: Set-Cookie(HttpOnly, Secure, SameSite 의 Strict 와 Lax, Domain)",
+    "OWASP HTML5 Security Cheat Sheet: Local Storage",
+    "그림의 cart.js 는 크롬에서 로컬 페이지로 돌려 콘솔이 open 요청 보냄, 저장함 순으로 찍히고 cart 에 {id: 7, name: 펜, qty: 2} 가 들어가는 것을 확인함"
+  ],
+  "cards": [
+    {
+      "title": "localStorage와 sessionStorage는 무엇인가요?",
+      "summary": "둘 다 글자로 된 키와 값을 저장합니다. localStorage는 지울 때까지, sessionStorage는 탭을 닫을 때까지 남습니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "같은 사이트를 연 탭 두 개와 두 저장소를 표로 보인다. 처음에는 모두 비었다. 탭 1이 sessionStorage에 적은 step 값은 탭 2에 안 보이고, localStorage에 적은 theme 값은 탭 2에도 보인다. 탭 1을 닫았다가 새로 열면 sessionStorage는 비어 있고 localStorage 값은 남아 있다.",
+        "columns": [
+          "저장소",
+          "탭 1",
+          "탭 2"
+        ],
+        "rows": [
+          [
+            "sessionStorage",
+            "비었음",
+            "비었음"
+          ],
+          [
+            "localStorage",
+            "비었음",
+            "비었음"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "같은 사이트를 탭 두 개로 열었습니다. 두 저장소 모두 비어 있습니다.",
+            "mark": [
+              "c1",
+              "c2"
+            ]
+          },
+          {
+            "caption": "첫째 탭이 sessionStorage에 step 값을 적습니다. 둘째 탭에서는 보이지 않습니다.",
+            "set": {
+              "r0c1": "step: 2"
+            },
+            "mark": [
+              "r0c1",
+              "r0c2"
+            ]
+          },
+          {
+            "caption": "첫째 탭이 localStorage에 theme 값을 적습니다. 둘째 탭에서도 같은 값을 읽습니다.",
+            "set": {
+              "r1c1": "theme: dark",
+              "r1c2": "theme: dark"
+            },
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "첫째 탭을 닫습니다. 그 탭의 sessionStorage 값은 함께 사라집니다.",
+            "set": {
+              "r0c1": "탭 닫힘",
+              "r1c1": "탭 닫힘"
+            },
+            "mark": [
+              "c1"
+            ]
+          },
+          {
+            "caption": "첫째 탭을 새로 엽니다. sessionStorage는 비어 있고 localStorage 값은 그대로입니다.",
+            "set": {
+              "r0c1": "비었음",
+              "r1c1": "theme: dark"
+            },
+            "mark": [
+              "r0c1",
+              "r1c1"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "localStorage와 sessionStorage는 브라우저가 사이트마다 내주는 작은 저장 공간입니다. 둘을 묶어 Web Storage라고 부릅니다. `localStorage.setItem(\"theme\", \"dark\")` 로 적고 `localStorage.getItem(\"theme\")` 로 읽습니다. 값은 늘 문자열이라 숫자 2를 넣어도 `\"2\"` 로 나옵니다. 객체는 `JSON.stringify` 로 글자로 바꿔 넣고, 꺼낼 때 `JSON.parse` 로 되돌립니다.",
+        "둘은 보이는 범위와 남는 기간이 다릅니다. localStorage는 같은 출처의 모든 탭이 같이 쓰고, 보통 지우기 전까지 브라우저를 껐다 켜도 남습니다. sessionStorage는 탭마다 따로 있고, 보통 그 탭을 닫으면 사라집니다. 출처는 스킴, 호스트, 포트를 합친 것입니다. `http://example.com` 과 `https://example.com` 은 출처가 달라 서로의 값을 읽지 못합니다.",
+        "그래서 화면 테마처럼 다음에 와도 쓸 값은 localStorage에 둡니다. 회원 가입이 몇 단계까지 왔는지처럼 그 탭에서만 뜻이 있는 값은 sessionStorage가 맞습니다. 크기는 대부분의 브라우저에서 출처마다 5MB 안팎이고, 넘치면 `setItem` 이 오류를 냅니다. 읽고 쓰는 동안 다른 일이 멈추는 방식이라 큰 데이터를 자주 다루기에는 맞지 않습니다."
+      ],
+      "ask": "localStorage와 sessionStorage의 차이를 설명해 주세요.",
+      "answer": "둘 다 브라우저에 문자열 키와 값을 저장하는 Web Storage입니다. localStorage는 같은 출처의 모든 탭이 같이 쓰고, 지우기 전까지 브라우저를 다시 켜도 남습니다. sessionStorage는 탭마다 따로 있고 그 탭을 닫으면 사라집니다. 그래서 테마 같은 값은 localStorage에, 그 탭에서만 쓰는 값은 sessionStorage에 둡니다.",
+      "checks": [
+        "값을 문자열 키와 값으로 저장한다",
+        "localStorage는 모든 탭이 같이 쓰고 지울 때까지 남는다",
+        "sessionStorage는 탭마다 따로이고 탭을 닫으면 사라진다"
+      ],
+      "terms": [
+        {
+          "term": "web storage",
+          "note": "localStorage와 sessionStorage를 함께 부르는 이름"
+        },
+        {
+          "term": "origin",
+          "note": "스킴, 호스트, 포트를 합친 사이트의 구분"
+        },
+        {
+          "term": "quota",
+          "note": "저장할 수 있게 정해 둔 양"
+        }
+      ]
+    },
+    {
+      "title": "IndexedDB는 언제 쓰나요?",
+      "summary": "객체와 파일까지 많이 담는 브라우저 안의 DB입니다. 요청을 보내 두고 결과는 나중에 받습니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "장바구니 물건을 IndexedDB에 넣는 자바스크립트 열한 줄. shop DB를 열어 달라고 요청한 뒤 기다리지 않고 마지막 줄이 먼저 open 요청 보냄을 찍는다. 이어서 cart 저장소를 만들고, 트랜잭션을 열어 id 7인 펜 2개를 넣고, 끝나면 저장함을 찍는다. 옆에는 cart 저장소의 내용과 콘솔 출력이 바뀌어 간다.",
+        "name": "cart.js",
+        "lines": [
+          "const req = indexedDB.open(\"shop\", 1);",
+          "req.onupgradeneeded = () => {",
+          "  req.result.createObjectStore(\"cart\", { keyPath: \"id\" });",
+          "};",
+          "req.onsuccess = () => {",
+          "  const db = req.result;",
+          "  const tx = db.transaction(\"cart\", \"readwrite\");",
+          "  tx.objectStore(\"cart\").put({ id: 7, name: \"펜\", qty: 2 });",
+          "  tx.oncomplete = () => console.log(\"저장함\");",
+          "};",
+          "console.log(\"open 요청 보냄\");"
+        ],
+        "scenes": [
+          {
+            "caption": "shop이라는 DB를 열어 달라고 요청합니다. 결과는 나중에 옵니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "아직 없음"
+              },
+              {
+                "label": "콘솔",
+                "value": "비었음"
+              }
+            ]
+          },
+          {
+            "caption": "결과를 기다리지 않고 넘어가서 마지막 줄이 먼저 찍힙니다.",
+            "mark": [
+              11
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "아직 없음"
+              },
+              {
+                "label": "콘솔",
+                "value": "open 요청 보냄"
+              }
+            ]
+          },
+          {
+            "caption": "처음 만드는 DB라 cart 저장소를 만듭니다. id 칸이 키입니다.",
+            "mark": [
+              2,
+              3,
+              4
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "비었음, 키는 id"
+              },
+              {
+                "label": "콘솔",
+                "value": "open 요청 보냄"
+              }
+            ]
+          },
+          {
+            "caption": "DB가 열리면 cart에 쓰는 트랜잭션을 시작합니다.",
+            "mark": [
+              5,
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "비었음, 키는 id"
+              },
+              {
+                "label": "콘솔",
+                "value": "open 요청 보냄"
+              }
+            ]
+          },
+          {
+            "caption": "물건 하나를 객체 그대로 넣습니다. 글자로 바꾸지 않아도 됩니다.",
+            "mark": [
+              8
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "id 7: 펜 2개"
+              },
+              {
+                "label": "콘솔",
+                "value": "open 요청 보냄"
+              }
+            ]
+          },
+          {
+            "caption": "트랜잭션이 끝나면 저장함이 찍힙니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "cart",
+                "value": "id 7: 펜 2개"
+              },
+              {
+                "label": "콘솔",
+                "value": "open 요청 보냄, 저장함"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "IndexedDB는 브라우저 안의 작은 DB입니다. 문자열만 받는 localStorage와 달리 객체, 배열, 파일을 그대로 넣습니다. 값은 오브젝트 스토어라는 통에 키와 함께 들어갑니다. 인덱스를 만들면 키가 아닌 칸으로도 빨리 찾을 수 있고, 여러 작업을 트랜잭션으로 묶어 모두 되거나 모두 안 되게 합니다.",
+        "모든 작업은 비동기입니다. 요청을 보내 두고 결과는 나중에 이벤트로 받습니다. 그래서 그림에서는 마지막 줄의 `open 요청 보냄` 이 `저장함` 보다 먼저 찍힙니다. 큰 데이터를 다뤄도 화면이 멈추지 않는 대신 코드가 길어집니다. 직접 쓰기 번거로워 `idb`, `Dexie` 같은 라이브러리로 감싸 쓰는 일이 많습니다. localStorage와 달리 서비스 워커 안에서도 쓸 수 있습니다.",
+        "담을 수 있는 양은 localStorage보다 훨씬 크고, 한도는 브라우저와 디스크 여유 공간에 따라 정해집니다. 다만 디스크가 모자라면 브라우저가 오래 안 쓴 사이트의 데이터부터 지울 수 있습니다. Safari는 한동안 들르지 않은 사이트의 저장소를 지우기도 하는데, localStorage도 마찬가지입니다. 그래서 원본은 서버에 두고, 오프라인에서 읽을 사본을 담는 곳으로 씁니다."
+      ],
+      "ask": "IndexedDB는 localStorage와 무엇이 다르고 언제 쓰나요?",
+      "answer": "IndexedDB는 브라우저 안의 DB로, 문자열만 넣는 localStorage와 달리 객체나 파일을 그대로 많이 담습니다. 인덱스와 트랜잭션이 있고, 모든 작업이 비동기라 큰 데이터를 다뤄도 화면이 멈추지 않습니다. 오프라인에서 읽을 메일이나 문서처럼 크고 구조가 있는 데이터를 둘 때 씁니다. 다만 브라우저가 지울 수도 있어서 원본은 서버에 둡니다.",
+      "checks": [
+        "객체와 파일을 그대로 많이 담는다",
+        "작업이 비동기라 화면을 멈추지 않는다",
+        "브라우저가 지울 수 있다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "object store",
+          "note": "IndexedDB에서 값을 키와 함께 담는 통"
+        },
+        {
+          "term": "index",
+          "note": "키가 아닌 칸으로 빨리 찾게 만든 목록"
+        },
+        {
+          "term": "transaction",
+          "note": "여러 작업을 모두 되거나 모두 안 되게 묶은 단위"
+        },
+        {
+          "term": "eviction",
+          "note": "자리가 모자라 저장된 데이터를 내보내는 일"
+        }
+      ]
+    },
+    {
+      "title": "쿠키와는 무엇이 다른가요?",
+      "summary": "쿠키는 요청마다 서버로 같이 가고, 저장소 값은 코드가 넣어야 갑니다. 그래서 크기와 쓰임이 갈립니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "쿠키와 localStorage를 다섯 줄로 비교한 표. 쿠키는 요청마다 서버로 같이 가고, 하나에 약 4KB이고, 만료일까지 남고, HttpOnly면 스크립트가 못 읽고, 하위 도메인까지 보낼 수 있다. localStorage는 코드가 넣어야 서버로 가고, 출처마다 약 5MB이고, 지울 때까지 남고, 언제나 읽히고, 출처마다 따로다.",
+        "columns": [
+          "구분",
+          "쿠키",
+          "localStorage"
+        ],
+        "rows": [
+          [
+            "서버로",
+            "요청마다 같이 감",
+            "코드가 넣어야 감"
+          ],
+          [
+            "크기",
+            "하나에 약 4KB",
+            "출처마다 약 5MB"
+          ],
+          [
+            "남는 때",
+            "만료일까지",
+            "지울 때까지"
+          ],
+          [
+            "스크립트 읽기",
+            "HttpOnly면 못 읽음",
+            "언제나 읽음"
+          ],
+          [
+            "닿는 범위",
+            "하위 도메인까지",
+            "출처마다 따로"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "쿠키는 요청마다 브라우저가 서버로 같이 보냅니다. localStorage 값은 코드가 넣어야 갑니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "쿠키는 하나에 4킬로바이트쯤이고, localStorage는 출처마다 5메가바이트쯤입니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "만료일을 정한 쿠키는 그날까지, localStorage는 지울 때까지 남습니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "HttpOnly를 붙인 쿠키는 스크립트가 읽지 못합니다. localStorage는 늘 읽힙니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "쿠키는 하위 도메인까지 보낼 수 있고, localStorage는 출처마다 따로입니다.",
+            "rows_shown": 5,
+            "mark": [
+              "r4"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "쿠키도 브라우저에 값을 남깁니다. 가장 큰 차이는 서버로 가느냐입니다. 쿠키는 그 사이트로 가는 요청마다 `Cookie` 헤더에 실려 저절로 갑니다. localStorage 값은 자바스크립트가 꺼내 요청에 넣지 않으면 서버가 모릅니다. 그래서 서버가 알아야 하는 값은 쿠키에, 화면에서만 쓰는 값은 저장소에 둡니다.",
+        "저절로 가는 만큼 무게도 따라갑니다. 300바이트짜리 쿠키 10개를 두면 같은 사이트의 이미지 하나를 받을 때도 300 × 10 = 3,000바이트가 함께 올라갑니다. 브라우저는 보통 쿠키 하나에 4KB쯤까지만 받아 주니, 큰 값은 처음부터 쿠키에 맞지 않습니다.",
+        "쿠키는 서버가 `Set-Cookie` 헤더로 만들고, 속성으로 다루는 법을 정합니다. `HttpOnly` 를 붙이면 자바스크립트가 못 읽고, `Domain=example.com` 을 적으면 `shop.example.com` 같은 하위 도메인에도 갑니다. 만료일을 안 적은 쿠키는 보통 브라우저를 닫으면 사라집니다. 저장소에는 이런 속성이 없어서, 같은 출처의 자바스크립트라면 누구든 읽고 쓸 수 있습니다."
+      ],
+      "ask": "쿠키와 localStorage의 차이를 설명해 주세요.",
+      "answer": "쿠키는 그 사이트로 가는 요청마다 저절로 서버에 실려 가고, localStorage 값은 자바스크립트가 직접 넣어야 갑니다. 쿠키는 하나에 4KB쯤으로 작고 모든 요청을 무겁게 하므로 작은 값만 둡니다. 쿠키는 HttpOnly나 만료일 같은 속성을 서버가 정할 수 있지만, localStorage에는 그런 속성이 없어 같은 출처의 스크립트가 언제나 읽습니다.",
+      "checks": [
+        "쿠키는 요청마다 서버로 저절로 간다",
+        "쿠키는 작고 모든 요청을 무겁게 한다",
+        "HttpOnly 같은 속성은 쿠키에만 있다"
+      ],
+      "terms": [
+        {
+          "term": "cookie",
+          "note": "요청마다 서버로 같이 가는 작은 값"
+        },
+        {
+          "term": "header",
+          "note": "요청이나 응답 앞에 붙는 정보 줄"
+        },
+        {
+          "term": "expiration",
+          "note": "값이 끝나는 때, 만료"
+        },
+        {
+          "term": "subdomain",
+          "note": "shop.example.com처럼 도메인 앞에 이름을 더한 주소"
+        }
+      ]
+    },
+    {
+      "title": "로그인 토큰은 어디에 두나요?",
+      "summary": "스크립트가 읽을 수 있는 곳에 둔 토큰은 밖으로 빼낼 수 있습니다. 그래서 보통 스크립트가 못 읽는 쿠키에 둡니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "악성 스크립트, 브라우저, 공격자 서버가 주고받는다. 악성 스크립트가 localStorage의 토큰을 달라고 하자 브라우저가 내어 주고, 스크립트는 그 토큰을 공격자 서버로 보낸다. 토큰을 HttpOnly 쿠키에 두었을 때는 스크립트가 쿠키를 읽으려 해도 토큰이 보이지 않는다.",
+        "actors": [
+          "악성 스크립트",
+          "브라우저",
+          "공격자 서버"
+        ],
+        "scenes": [
+          {
+            "caption": "남이 심은 스크립트가 우리 페이지에서 돕니다. 이런 공격을 사이트 간 스크립팅, XSS라고 합니다.",
+            "mark": [
+              "악성 스크립트"
+            ]
+          },
+          {
+            "caption": "스크립트가 localStorage에 있는 로그인 토큰을 꺼내려 합니다.",
+            "send": [
+              {
+                "from": "악성 스크립트",
+                "to": "브라우저",
+                "label": "localStorage 토큰 읽기"
+              }
+            ]
+          },
+          {
+            "caption": "같은 출처에서 도는 코드라서 브라우저는 그대로 내어 줍니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "악성 스크립트",
+                "label": "토큰: eyJhbGci…"
+              }
+            ]
+          },
+          {
+            "caption": "토큰이 밖으로 나갔습니다. 공격자는 만료 전까지 이 사람인 척 요청합니다.",
+            "send": [
+              {
+                "from": "악성 스크립트",
+                "to": "공격자 서버",
+                "label": "빼낸 토큰"
+              }
+            ]
+          },
+          {
+            "caption": "이번에는 토큰을 HttpOnly 쿠키에 두었습니다. 스크립트가 쿠키를 읽으려 합니다.",
+            "send": [
+              {
+                "from": "악성 스크립트",
+                "to": "브라우저",
+                "label": "document.cookie 읽기"
+              }
+            ]
+          },
+          {
+            "caption": "HttpOnly 쿠키는 스크립트에 보이지 않습니다. 빼낼 토큰이 없습니다.",
+            "send": [
+              {
+                "from": "브라우저",
+                "to": "악성 스크립트",
+                "label": "토큰 쿠키는 안 보임"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "로그인 토큰을 둘 곳은 누가 읽을 수 있느냐로 고릅니다. localStorage와 sessionStorage, `HttpOnly` 가 없는 쿠키는 그 페이지의 자바스크립트가 모두 읽습니다. 남의 스크립트가 우리 페이지에서 돌게 되는 XSS(Cross-Site Scripting) 구멍이 하나만 있어도 토큰이 밖으로 나갑니다. 빼낸 토큰은 만료될 때까지 공격자의 컴퓨터에서도 통합니다.",
+        "그래서 로그인을 이어 주는 값은 보통 `HttpOnly`, `Secure`, `SameSite` 를 붙인 쿠키에 둡니다. 스크립트가 못 읽으니 빼낼 수도 없습니다. `Secure` 는 암호화한 연결인 HTTPS 에서만 쿠키를 보내게 합니다. `SameSite` 는 다른 사이트에서 시작된 요청에 쿠키를 실을지 정하는데, `Strict` 면 싣지 않고 `Lax` 면 링크를 눌러 넘어오는 이동에만 싣습니다. 쿠키는 다른 사이트가 몰래 요청을 보내게 하는 CSRF(Cross-Site Request Forgery)를 따로 조심해야 하는데, `SameSite` 가 그런 요청을 많이 막습니다. 다만 쿠키가 XSS까지 막지는 않습니다. 페이지가 열려 있는 동안 악성 스크립트는 그 브라우저에서 요청을 보낼 수 있고, 쿠키는 그 요청에도 실립니다.",
+        "쿠키만으로 다루기 어려운 구조에서는 토큰을 둘로 나누는 방법도 흔합니다. 짧게 쓰는 접근 토큰(access token)은 자바스크립트 변수에만 두고, 새 접근 토큰을 받는 갱신 토큰(refresh token)은 `HttpOnly` 쿠키에 둡니다. 새로 고침으로 변수가 비면 갱신 토큰으로 다시 받습니다."
+      ],
+      "ask": "로그인 토큰을 localStorage에 두면 어떤 위험이 있고, 어디에 두는 것이 좋은지 설명해 주세요.",
+      "answer": "localStorage는 그 페이지의 자바스크립트가 모두 읽을 수 있어서, XSS 구멍이 하나만 있어도 토큰을 밖으로 빼낼 수 있습니다. 그래서 로그인 토큰은 보통 HttpOnly, Secure, SameSite를 붙인 쿠키에 둡니다. 스크립트가 못 읽으니 빼낼 수 없고, 다른 사이트의 요청은 SameSite가 많이 막아 줍니다. 다만 쿠키가 XSS 자체를 막지는 않으니 그 대비는 따로 해야 합니다.",
+      "checks": [
+        "localStorage는 페이지의 스크립트가 모두 읽는다",
+        "HttpOnly 쿠키는 스크립트가 읽지 못한다",
+        "쿠키도 XSS 자체를 막아 주지는 않는다"
+      ],
+      "terms": [
+        {
+          "term": "XSS",
+          "note": "남의 스크립트가 우리 페이지에서 돌게 되는 공격"
+        },
+        {
+          "term": "CSRF",
+          "note": "다른 사이트가 사용자 몰래 요청을 보내게 하는 공격"
+        },
+        {
+          "term": "access token",
+          "note": "요청할 때 내미는, 짧게 쓰는 토큰"
+        },
+        {
+          "term": "refresh token",
+          "note": "새 접근 토큰을 받을 때 쓰는 토큰"
+        }
+      ]
+    }
+  ]
+}

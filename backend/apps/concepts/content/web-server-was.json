@@ -1,0 +1,613 @@
+{
+  "slug": "web-server-was",
+  "code": "B50",
+  "area": "web",
+  "title": "웹 서버와 WAS",
+  "summary": "파일을 주는 서버와 코드를 돌리는 서버는 왜 따로 있을까",
+  "words": [
+    "interface"
+  ],
+  "sources": [
+    "Nginx 문서: ngx_http_core_module(root, location), ngx_http_proxy_module(proxy_pass, proxy_buffering 기본 on)",
+    "PEP 3333: Python Web Server Gateway Interface v1.0.1",
+    "Gunicorn 문서: Settings(bind 기본 127.0.0.1:8000, PORT 가 있으면 0.0.0.0:PORT / workers 기본 1 / worker_class 기본 sync), Deploying Gunicorn(프록시 뒤에 두라는 권고). gunicorn 26.0.0 의 config.py 로 기본값 확인",
+    "Django 문서: How to deploy with WSGI, How to use Django with Gunicorn",
+    "ASGI 명세 문서(asgi.readthedocs.io)",
+    "Apache Tomcat 문서",
+    "그림의 WSGI 코드는 파이썬 wsgiref 서버로 띄워 GET /menu 에 200, text/plain, you asked /menu 를 확인함(Gunicorn 은 Windows 에서 안 돌아 대신 씀)"
+  ],
+  "cards": [
+    {
+      "title": "웹 서버는 무엇을 주나요?",
+      "summary": "주소의 경로를 정해 둔 폴더에서 찾아, 파일을 고치지 않고 그대로 보냅니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "위에서부터 브라우저, Nginx, /var/www 폴더가 이어지고, 그 아래에 img 폴더와 css 폴더, 다시 그 아래에 logo.png 와 main.css 파일이 있다. /img/logo.png 요청을 따라 root 폴더에서 img 폴더, logo.png 로 내려간다. 마지막에 브라우저와 Nginx 사이 선의 글자가 GET 에서 200 OK 로 바뀐다.",
+        "nodes": [
+          {
+            "id": "b",
+            "label": "브라우저",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "n",
+            "label": "Nginx",
+            "x": 50,
+            "y": 22
+          },
+          {
+            "id": "root",
+            "label": "/var/www",
+            "x": 50,
+            "y": 44
+          },
+          {
+            "id": "img",
+            "label": "img",
+            "x": 28,
+            "y": 66
+          },
+          {
+            "id": "css",
+            "label": "css",
+            "x": 72,
+            "y": 66
+          },
+          {
+            "id": "logo",
+            "label": "logo.png",
+            "x": 28,
+            "y": 88
+          },
+          {
+            "id": "main",
+            "label": "main.css",
+            "x": 72,
+            "y": 88
+          }
+        ],
+        "edges": [
+          {
+            "id": "b-n",
+            "from": "b",
+            "to": "n",
+            "label": "GET"
+          },
+          {
+            "id": "n-root",
+            "from": "n",
+            "to": "root",
+            "label": "root"
+          },
+          {
+            "id": "root-img",
+            "from": "root",
+            "to": "img"
+          },
+          {
+            "id": "root-css",
+            "from": "root",
+            "to": "css"
+          },
+          {
+            "id": "img-logo",
+            "from": "img",
+            "to": "logo"
+          },
+          {
+            "id": "css-main",
+            "from": "css",
+            "to": "main"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "브라우저가 로고 그림 파일을 달라고 웹 서버에 요청합니다.",
+            "mark": [
+              "b",
+              "b-n"
+            ]
+          },
+          {
+            "caption": "웹 서버는 설정에 root로 적어 둔 폴더에서 찾기 시작합니다.",
+            "mark": [
+              "n",
+              "root",
+              "n-root"
+            ]
+          },
+          {
+            "caption": "주소의 경로를 따라 img 폴더로 내려갑니다.",
+            "mark": [
+              "img",
+              "root-img"
+            ]
+          },
+          {
+            "caption": "그 안에서 logo.png 를 찾았습니다.",
+            "mark": [
+              "logo",
+              "img-logo"
+            ]
+          },
+          {
+            "caption": "파일을 고치지 않고 그대로 보냅니다. 상태 코드는 200입니다.",
+            "mark": [
+              "b",
+              "b-n"
+            ],
+            "set": {
+              "b-n": "200 OK"
+            }
+          }
+        ]
+      },
+      "body": [
+        "웹 페이지를 열면 브라우저는 여러 파일을 받습니다. 로고 그림, 글꼴, 화면 모양을 정한 CSS(Cascading Style Sheets) 파일, 자바스크립트 파일이 그렇습니다. 이런 파일은 누가 언제 받아도 내용이 같아서 정적 파일이라고 부릅니다.",
+        "웹 서버는 요청 주소의 경로를 설정에 적힌 폴더 뒤에 붙여 파일을 찾습니다. Nginx에 `root /var/www;` 라고 적어 두면, `/img/logo.png` 요청이 왔을 때 `/var/www/img/logo.png` 파일을 읽습니다. 찾으면 상태 코드 200과 함께 그대로 보내고, 없으면 404를 보냅니다. 응답의 `Content-Type` 헤더는 확장자로 정해서, `.png` 는 `image/png` 가 됩니다.",
+        "하는 일이 단순해서 빠릅니다. 코드를 실행하지 않고 파일을 읽어 보내기만 하니, 요청 하나에 드는 일이 적습니다. 자주 읽는 파일은 운영체제가 메모리에 올려 두므로 디스크까지 가지 않을 때도 많습니다. 웹 서버 프로그램으로는 Nginx와 Apache가 널리 쓰입니다."
+      ],
+      "ask": "웹 서버가 정적 파일을 보내는 과정을 설명해 주세요.",
+      "answer": "웹 서버는 요청 주소의 경로를 설정에 적어 둔 폴더 뒤에 붙여 파일을 찾습니다. 파일이 있으면 내용을 고치지 않고 상태 코드 200과 함께 보내고, 없으면 404를 보냅니다. 응답의 종류는 확장자를 보고 정합니다. 코드를 실행하지 않으니 빠르고, Nginx와 Apache가 대표적입니다.",
+      "checks": [
+        "주소의 경로로 폴더 안의 파일을 찾는다",
+        "파일을 고치지 않고 그대로 보낸다",
+        "파일이 없으면 404를 보낸다"
+      ],
+      "terms": [
+        {
+          "term": "web server",
+          "note": "파일을 찾아 HTTP로 보내 주는 서버"
+        },
+        {
+          "term": "static file",
+          "note": "누가 언제 받아도 내용이 같은 파일"
+        },
+        {
+          "term": "content type",
+          "note": "본문이 어떤 종류의 데이터인지 알리는 값"
+        }
+      ]
+    },
+    {
+      "title": "WAS는 무엇을 하나요?",
+      "summary": "요청이 올 때마다 코드를 실행해서, 묻는 사람에 맞는 응답을 그때 만듭니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "위에 민수, 가운데 WAS, 아래 DB가 선으로 이어져 있다. 민수가 /orders 를 요청하면 WAS가 코드를 실행해 DB에서 주문 2건을 받아 민수에게 보낸다. 나중에 지영이 나타나 같은 주소를 요청하고, 주문 5건이 담긴 다른 응답을 받는다.",
+        "nodes": [
+          {
+            "id": "m",
+            "label": "민수",
+            "x": 25,
+            "y": 0
+          },
+          {
+            "id": "j",
+            "label": "지영",
+            "x": 75,
+            "y": 0
+          },
+          {
+            "id": "w",
+            "label": "WAS",
+            "x": 50,
+            "y": 35
+          },
+          {
+            "id": "d",
+            "label": "DB",
+            "x": 50,
+            "y": 70
+          }
+        ],
+        "edges": [
+          {
+            "id": "m-w",
+            "from": "m",
+            "to": "w",
+            "label": "/orders"
+          },
+          {
+            "id": "j-w",
+            "from": "j",
+            "to": "w",
+            "label": "/orders"
+          },
+          {
+            "id": "w-d",
+            "from": "w",
+            "to": "d",
+            "label": "SELECT"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "민수가 주문 목록 주소를 요청합니다. 받는 쪽은 웹 애플리케이션 서버인 WAS입니다.",
+            "hide": [
+              "j"
+            ],
+            "mark": [
+              "m",
+              "m-w",
+              "w"
+            ]
+          },
+          {
+            "caption": "WAS는 이 주소에 맞는 코드를 실행합니다. 코드가 DB에 민수의 주문을 묻습니다.",
+            "mark": [
+              "w",
+              "w-d"
+            ]
+          },
+          {
+            "caption": "DB가 민수의 주문 2건을 돌려줍니다.",
+            "mark": [
+              "d",
+              "w-d"
+            ],
+            "set": {
+              "w-d": "2건"
+            }
+          },
+          {
+            "caption": "코드가 2건을 담은 응답을 만들어 민수에게 보냅니다.",
+            "mark": [
+              "m",
+              "m-w"
+            ],
+            "set": {
+              "m-w": "주문 2건"
+            }
+          },
+          {
+            "caption": "지영도 같은 주문 목록 주소를 요청합니다.",
+            "show": [
+              "j"
+            ],
+            "mark": [
+              "j",
+              "j-w"
+            ]
+          },
+          {
+            "caption": "코드가 다시 돌아 지영의 주문 5건을 보냅니다. 같은 주소라도 답이 다릅니다.",
+            "mark": [
+              "j-w",
+              "m-w"
+            ],
+            "set": {
+              "w-d": "5건",
+              "j-w": "주문 5건"
+            }
+          }
+        ]
+      },
+      "body": [
+        "주문 목록이나 검색 결과는 누가 언제 묻느냐에 따라 내용이 다릅니다. 사람마다 파일을 미리 만들어 둘 수는 없으니, 요청이 올 때마다 코드를 실행해서 응답을 만듭니다. 이렇게 그때그때 만드는 응답을 동적 응답이라고 합니다.",
+        "이 코드를 실행해 주는 서버가 WAS(Web Application Server)입니다. WAS는 받은 요청을 개발자가 짠 코드에 넘깁니다. 코드는 DB를 읽어 HTML(웹 페이지의 내용을 적는 글)이나 JSON을 만들고, WAS가 이것을 HTTP 응답에 담아 돌려줍니다. 그림에서 민수와 지영이 같은 `/orders` 를 물어도 2건과 5건이라는 다른 답을 받는 이유입니다.",
+        "WAS라는 줄임말은 주로 우리나라에서 쓰고, 영어 문서에서는 보통 application server 라고 합니다. Java에서는 Tomcat이 대표적입니다. 파이썬에서는 Gunicorn 같은 서버가, 웹 앱의 뼈대를 미리 갖춘 프레임워크인 Django 로 짠 코드를 불러 실행합니다. 둘의 경계가 칼로 자른 듯하지는 않습니다. Tomcat도 파일을 줄 수 있고, 웹 서버도 모듈을 붙이면 코드를 돌릴 수 있습니다."
+      ],
+      "ask": "웹 서버와 WAS의 차이를 설명해 주세요.",
+      "answer": "웹 서버는 미리 만들어 둔 파일을 찾아 그대로 보내는 서버입니다. WAS는 요청이 올 때마다 코드를 실행하고, 필요하면 DB를 읽어 그 사람에게 맞는 응답을 만듭니다. 그래서 같은 주소라도 묻는 사람에 따라 답이 다릅니다. Java의 Tomcat, 파이썬의 Gunicorn이 이런 일을 합니다.",
+      "checks": [
+        "웹 서버는 있는 파일을 그대로 준다",
+        "WAS는 요청마다 코드를 실행한다",
+        "같은 주소라도 응답이 달라지는 예를 들었다"
+      ],
+      "terms": [
+        {
+          "term": "WAS",
+          "note": "요청마다 코드를 실행해 응답을 만드는 서버"
+        },
+        {
+          "term": "application server",
+          "note": "WAS를 영어 문서에서 흔히 부르는 이름"
+        },
+        {
+          "term": "dynamic",
+          "note": "요청에 따라 그때그때 달라지는"
+        },
+        {
+          "term": "HTML",
+          "note": "웹 페이지의 내용을 적는 글"
+        }
+      ]
+    },
+    {
+      "title": "서버는 파이썬 코드를 어떻게 부르나요?",
+      "summary": "약속한 모양의 함수 하나로 잇습니다. 서버가 요청 정보를 담아 그 함수를 부르고, 함수는 응답을 돌려줍니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "hello.py 의 일곱 줄 코드. Gunicorn이 GET /menu 요청으로 app 함수를 부르면, environ에서 경로 /menu 를 꺼내고, 본문 you asked /menu 를 만들고, start_response 로 200 OK 와 헤더를 알린 뒤 본문을 돌려준다. 옆 칸에 요청, 경로, 본문, 상태가 차례로 쌓인다.",
+        "name": "hello.py",
+        "lines": [
+          "def app(environ, start_response):",
+          "    path = environ[\"PATH_INFO\"]",
+          "    body = f\"you asked {path}\".encode()",
+          "    start_response(\"200 OK\", [",
+          "        (\"Content-Type\", \"text/plain\"),",
+          "    ])",
+          "    return [body]"
+        ],
+        "scenes": [
+          {
+            "caption": "Gunicorn이 요청을 받아, 서버와 파이썬을 잇는 약속인 WSGI대로 app을 부릅니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "GET /menu"
+              }
+            ]
+          },
+          {
+            "caption": "environ 사전에서 요청한 경로를 꺼냅니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "GET /menu"
+              },
+              {
+                "label": "경로",
+                "value": "/menu"
+              }
+            ]
+          },
+          {
+            "caption": "돌려줄 본문을 글자에서 바이트로 바꿔 만듭니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "GET /menu"
+              },
+              {
+                "label": "경로",
+                "value": "/menu"
+              },
+              {
+                "label": "본문",
+                "value": "you asked /menu"
+              }
+            ]
+          },
+          {
+            "caption": "start_response 로 상태와 헤더를 알립니다. 상태는 200 OK 입니다.",
+            "mark": [
+              4,
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "요청",
+                "value": "GET /menu"
+              },
+              {
+                "label": "경로",
+                "value": "/menu"
+              },
+              {
+                "label": "본문",
+                "value": "you asked /menu"
+              },
+              {
+                "label": "상태",
+                "value": "200 OK"
+              }
+            ]
+          },
+          {
+            "caption": "본문을 목록에 담아 돌려줍니다. Gunicorn이 이것을 HTTP 응답으로 바꿔 보냅니다.",
+            "mark": [
+              7
+            ]
+          }
+        ]
+      },
+      "body": [
+        "Gunicorn은 HTTP 요청을 읽을 줄 알지만 내 코드가 무엇을 하는지는 모릅니다. Django는 그 반대입니다. 둘이 만나려면 서로 지킬 약속이 필요한데, 이런 약속을 인터페이스라고 합니다. 파이썬 웹에서는 WSGI(Web Server Gateway Interface)가 그 약속입니다. 약속을 지키기만 하면 어느 서버와 어느 프레임워크든 짝지을 수 있습니다.",
+        "약속의 모양은 간단합니다. 앱은 인자 두 개를 받는 함수입니다. 첫째 `environ` 은 요청 정보를 이름과 값으로 담은 사전(`dict`)으로, 경로는 `PATH_INFO`, 메서드는 `REQUEST_METHOD` 에 들어 있습니다. 둘째 `start_response` 는 상태와 헤더를 알리는 함수입니다. 앱은 이 함수를 부른 뒤 본문을 바이트 목록으로 돌려줍니다.",
+        "그림의 코드를 `hello.py` 로 저장하고 `gunicorn hello:app` 으로 켜면, Gunicorn은 `PORT` 환경 변수가 없으면 `127.0.0.1:8000` 으로 요청을 받습니다. 이때 `curl 127.0.0.1:8000/menu` 를 실행하면 `you asked /menu` 가 나옵니다. Django 프로젝트의 `wsgi.py` 에 있는 `application` 도 이 모양으로 불리는 객체입니다. 비동기 코드를 쓰는 프레임워크는 ASGI(Asynchronous Server Gateway Interface)라는 비슷한 약속을 따릅니다."
+      ],
+      "ask": "WSGI가 무엇이고 왜 필요한지 설명해 주세요.",
+      "answer": "WSGI는 파이썬에서 웹 서버와 애플리케이션 코드를 잇는 약속입니다. 앱은 요청 정보가 담긴 `environ` 과 `start_response` 함수를 받는 함수 하나이고, 상태와 헤더를 알린 뒤 본문을 돌려줍니다. 이 약속이 있어서 Gunicorn 같은 서버와 Django 같은 프레임워크를 서로 바꿔 가며 짝지을 수 있습니다.",
+      "checks": [
+        "서버와 파이썬 코드를 잇는 약속이다",
+        "앱은 environ과 start_response를 받는 함수다",
+        "서버와 프레임워크를 바꿔 짝지을 수 있다"
+      ],
+      "terms": [
+        {
+          "term": "WSGI",
+          "note": "파이썬 웹 서버와 앱 코드를 잇는 약속"
+        },
+        {
+          "term": "framework",
+          "note": "앱의 뼈대와 흔한 기능을 갖춘 도구"
+        },
+        {
+          "term": "ASGI",
+          "note": "비동기 파이썬 코드를 위한 같은 종류의 약속"
+        }
+      ]
+    },
+    {
+      "title": "왜 둘을 나눠 두나요?",
+      "summary": "앞의 웹 서버가 파일, 암호화, 느린 연결을 맡고, 뒤의 서버는 코드 실행에만 힘을 씁니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "위에 브라우저, 그 아래 Nginx, 그 아래 파일과 WAS 1, 맨 아래 DB가 있다. 요청을 Nginx가 먼저 받아 암호를 풀고, /static/ 주소는 파일을 바로 주고, 나머지는 WAS 1에 넘긴다. WAS 1의 응답은 Nginx가 받아 두었다가 천천히 보낸다. 나중에 WAS 2가 나타나 요청을 나눠 받고, 두 WAS가 같은 DB를 쓴다.",
+        "nodes": [
+          {
+            "id": "b",
+            "label": "브라우저",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "n",
+            "label": "Nginx",
+            "x": 50,
+            "y": 25
+          },
+          {
+            "id": "f",
+            "label": "파일",
+            "x": 15,
+            "y": 50
+          },
+          {
+            "id": "g1",
+            "label": "WAS 1",
+            "x": 50,
+            "y": 50
+          },
+          {
+            "id": "g2",
+            "label": "WAS 2",
+            "x": 85,
+            "y": 50
+          },
+          {
+            "id": "d",
+            "label": "DB",
+            "x": 67,
+            "y": 75
+          }
+        ],
+        "edges": [
+          {
+            "id": "b-n",
+            "from": "b",
+            "to": "n",
+            "label": "HTTPS"
+          },
+          {
+            "id": "n-f",
+            "from": "n",
+            "to": "f",
+            "label": "/static/"
+          },
+          {
+            "id": "n-g1",
+            "from": "n",
+            "to": "g1",
+            "label": "나머지"
+          },
+          {
+            "id": "n-g2",
+            "from": "n",
+            "to": "g2",
+            "label": "나머지"
+          },
+          {
+            "id": "g1-d",
+            "from": "g1",
+            "to": "d"
+          },
+          {
+            "id": "g2-d",
+            "from": "g2",
+            "to": "d"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "요청은 앞에 선 웹 서버가 먼저 받습니다. 암호화한 HTTP인 HTTPS도 여기서 풉니다.",
+            "hide": [
+              "g2"
+            ],
+            "mark": [
+              "b",
+              "n",
+              "b-n"
+            ]
+          },
+          {
+            "caption": "정적 파일 주소로 오는 요청은 웹 서버가 파일을 바로 줍니다. WAS까지 가지 않습니다.",
+            "mark": [
+              "f",
+              "n-f"
+            ]
+          },
+          {
+            "caption": "나머지 요청은 뒤에 있는 첫째 WAS 에 넘깁니다.",
+            "mark": [
+              "g1",
+              "n-g1"
+            ]
+          },
+          {
+            "caption": "첫째 WAS 가 만든 응답은 웹 서버가 받아 두었다가, 느린 사용자에게 천천히 보냅니다.",
+            "mark": [
+              "n",
+              "n-g1",
+              "b-n"
+            ]
+          },
+          {
+            "caption": "사용자가 늘면 WAS 를 한 대 더 켭니다. 웹 서버가 두 WAS에 요청을 나눠 줍니다.",
+            "show": [
+              "g2"
+            ],
+            "mark": [
+              "g2",
+              "n-g2"
+            ]
+          },
+          {
+            "caption": "두 WAS는 같은 DB를 씁니다. 그래서 어느 쪽이 받아도 같은 데이터를 읽습니다.",
+            "mark": [
+              "d",
+              "g1-d",
+              "g2-d"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "실제 서비스에서는 둘을 함께 두는 경우가 많습니다. 파이썬이라면 앞에 Nginx, 뒤에 Gunicorn을 세우는 모양이 흔합니다. Nginx는 `/static/` 처럼 정해 둔 주소는 파일을 직접 주고, 나머지는 `proxy_pass` 로 Gunicorn에 넘깁니다. 이렇게 요청을 대신 받아 뒤로 넘기는 서버를 리버스 프록시라고 하며, 따로 다루는 주제가 있습니다.",
+        "나누면 저마다 잘하는 일을 맡습니다. Gunicorn의 기본 워커는 한 번에 요청 하나만 처리합니다. 워커는 요청을 받아 처리하는 일꾼 프로세스입니다. 휴대폰 회선이 느린 사람에게 응답을 보내는 동안 워커가 붙잡혀 있으면, 다른 요청은 줄을 서서 기다립니다. Nginx는 기본 설정에서 응답을 먼저 다 받아 두었다가 천천히 보내 주므로, 워커는 곧장 다음 요청으로 넘어갑니다. Gunicorn 문서가 앞에 프록시를 두라고 권하는 까닭입니다.",
+        "HTTPS(암호화한 HTTP)의 인증서를 다루고 암호를 푸는 일도 Nginx가 맡으면, WAS 쪽 코드는 암호화를 몰라도 됩니다. WAS를 두 대로 늘릴 때 요청을 나눠 주는 일도 Nginx가 할 수 있습니다. 다만 서버가 하나 더 늘어나는 만큼 고칠 설정과 확인할 로그도 늘어납니다."
+      ],
+      "ask": "웹 서버를 WAS 앞에 두는 이유를 설명해 주세요.",
+      "answer": "앞의 웹 서버가 정적 파일을 직접 주고, HTTPS 암호를 풀고, 느린 사용자에게 응답을 천천히 보내는 일을 맡습니다. 그러면 WAS의 워커는 코드 실행이 끝나자마자 다음 요청을 받을 수 있습니다. WAS를 여러 대로 늘릴 때 요청을 나눠 주는 일도 앞의 웹 서버가 합니다.",
+      "checks": [
+        "정적 파일은 앞의 웹 서버가 직접 준다",
+        "느린 연결을 웹 서버가 대신 받아 워커를 풀어 준다",
+        "HTTPS와 요청 나누기를 앞에서 맡는다"
+      ],
+      "terms": [
+        {
+          "term": "reverse proxy",
+          "note": "요청을 대신 받아 뒤의 서버로 넘기는 서버"
+        },
+        {
+          "term": "worker",
+          "note": "요청을 받아 처리하는 일꾼 프로세스"
+        },
+        {
+          "term": "buffering",
+          "note": "데이터를 잠시 다 받아 두었다가 보내기"
+        },
+        {
+          "term": "HTTPS",
+          "note": "암호화해서 주고받는 HTTP"
+        }
+      ]
+    }
+  ]
+}
