@@ -45,7 +45,7 @@ def pick(user_id: int, count: int) -> list[int]:
         return last_shown, 2, progress.done_at.timestamp()
 
     # 정렬이 안정적이라 안 본 것끼리는 배우는 순서(Topic.Meta.ordering)가 그대로 남는다.
-    # ponytail: 공개 주제의 번호를 모두 읽는다. 108개라 괜찮다. 수천 개가 되면 쿼리로 고른다.
+    # ponytail: 공개 주제의 번호를 모두 읽는다. 수백 개라 괜찮다. 수천 개가 되면 쿼리로 고른다.
     ids = Topic.objects.visible().values_list("pk", flat=True)
     return sorted(ids, key=rank)[:count]
 

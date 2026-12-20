@@ -72,7 +72,8 @@
                 "label": "오류",
                 "value": "TypeError: object of type 'int' has no len()"
               }
-            ]
+            ],
+            "speak": "함수 안 2번 줄의 렌 함수에 닿아서야, 숫자에는 길이가 없다는 오류가 납니다."
           },
           {
             "caption": "정적 타입인 Java로 같은 함수를 만들었다면 이 호출은 실행하기 전 컴파일에서 막힙니다.",
@@ -166,14 +167,16 @@
             "rows_shown": 1,
             "mark": [
               "r0"
-            ]
+            ],
+            "speak": "글자 3과 숫자 1, 둘을 더합니다. Python은 오류를 내고, 자바스크립트에서는 글자 31이 나옵니다."
           },
           {
             "caption": "빼기에서는 JavaScript가 거꾸로 글자를 숫자로 바꿔 2를 만듭니다.",
             "rows_shown": 2,
             "mark": [
               "r1"
-            ]
+            ],
+            "speak": "빼기에서는 자바스크립트가 거꾸로 글자를 숫자로 바꿔, 숫자 2가 나옵니다."
           },
           {
             "caption": "타입이 다른 둘을 비교하면 Python은 다르다고, JavaScript는 같다고 답합니다.",
@@ -274,7 +277,8 @@
                 "label": "mypy shorten.py",
                 "value": "shorten.py:7: error: ... \"int\"; expected \"str\""
               }
-            ]
+            ],
+            "speak": "실행하기 전에 마이파이라는 검사 도구를 돌리면, 7번 줄의 2024가 글자가 아니라고 알려 줍니다."
           },
           {
             "caption": "6번 줄처럼 힌트에 맞게 부른 곳에는 아무 말도 하지 않습니다.",
