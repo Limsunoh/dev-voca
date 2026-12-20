@@ -354,8 +354,9 @@ class SchemaTest(SimpleTestCase):
     def test_order(self):
         codes = ["A01", "A02", "A03", "B01", "B02", "B03", "C01", "C02", "C03", "A04"]
         self.assertEqual([schema.order_of(c) for c in codes], list(range(1, 11)))
-        everything = {schema.order_of(f"{s}{n:02}") for s in "ABC" for n in range(1, 37)}
-        self.assertEqual(everything, set(range(1, 109)))
+        # 번호가 A01~C99 로 꽉 차도 순서가 겹치거나 빠지지 않는다.
+        everything = {schema.order_of(f"{s}{n:02}") for s in "ABC" for n in range(1, 100)}
+        self.assertEqual(everything, set(range(1, 298)))
 
 
     def test_names_across_files(self):

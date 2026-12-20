@@ -56,6 +56,42 @@ A33 | slow-server | system | 서버가 느릴 때 어디부터 볼까 | 평균�
 A34 | scaling | system | 스케일 업과 스케일 아웃 | 큰 서버, 여러 서버, 상태를 밖으로 빼기 | 3 | boxes
 A35 | cap-theorem | system | CAP 정리와 최종 일관성 | 세 글자의 뜻, 연결이 끊긴 날, 늦게 맞춰지는 값 | 3 | graph
 A36 | cron-batch | system | 크론과 배치 작업 | 다섯 칸 읽기, 겹쳐 도는 문제, 실패를 아는 법 | 3 | code
+A37 | process-states | computer | 프로세스의 상태와 PCB | 준비·실행·대기, 상태가 바뀌는 때, PCB에 적는 것 | 3 | graph
+A38 | ipc | computer | 프로세스끼리 주고받는 법 | 파이프, 공유 메모리, 메시지와 소켓, 고르는 법 | 4 | exchange
+A39 | memory-allocation | computer | 메모리 할당과 단편화 | 최초·최적·최악 적합, 외부 단편화, 내부 단편화, 압축 | 4 | boxes
+A40 | paging-segmentation | computer | 페이징과 세그먼테이션 | 같은 크기로 자르기, 뜻대로 자르기, 세그먼트 표로 주소 찾기, 섞어 쓰기 | 4 | boxes
+A41 | disk-scheduling | computer | 디스크 스케줄링 | FCFS, SSTF, SCAN과 C-SCAN, 이동 거리 계산 | 4 | boxes
+A42 | compile-and-link | computer | 코드가 실행 파일이 되기까지 | 전처리와 컴파일, 어셈블과 링크, 정적·동적 라이브러리 | 3 | graph
+A43 | compiler-interpreter-jit | computer | 컴파일러, 인터프리터, JIT | 미리 번역, 한 줄씩, 실행 중 번역, 언어마다 다른 방식 | 4 | timeline
+A44 | garbage-collection | computer | 가비지 컬렉션 | 안 쓰는 메모리 찾기, 참조 세기, 표시하고 치우기, 세대별과 멈춤 | 4 | graph
+A45 | c-pointers | computer | C 포인터는 무엇을 가리킬까 | 주소와 값, *와 &, 배열과 포인터, 함수에 넘기기 | 4 | boxes
+A46 | bit-operations | computer | 비트 연산 | AND·OR·XOR, 시프트, 권한 묶어 두기, 자주 쓰는 요령 | 4 | table
+A47 | static-dynamic-typing | computer | 정적 타입과 동적 타입 | 언제 타입을 보나, 강한 타입과 약한 타입, 타입 힌트 | 3 | code
+A48 | text-encoding-bugs | computer | 한글이 깨질 때 | 인코딩이 다를 때, BOM과 엑셀에서 연 CSV, 고치는 순서 | 3 | table
+A49 | time-and-timezones | computer | 시간과 시간대 저장하기 | UTC로 적기, 시간대와 서머타임, 유닉스 시간, 흔한 버그 | 4 | table
+A50 | er-diagram | database | E-R 다이어그램 | 개체와 속성, 관계와 카디널리티, 테이블로 옮기기 | 3 | graph
+A51 | relational-algebra | database | 관계대수 | 셀렉트와 프로젝트, 조인, 합집합과 차집합, SQL로 옮기기 | 4 | table
+A52 | subquery | database | 서브쿼리 | WHERE 안의 쿼리, FROM 안의 쿼리, 상관 서브쿼리, JOIN으로 바꾸기 | 4 | code
+A53 | safe-update-delete | database | UPDATE와 DELETE를 안전하게 | WHERE를 빠뜨리면, 먼저 SELECT로 세기, 트랜잭션으로 감싸기, 지우지 않고 표시하기 | 4 | code
+A54 | window-functions | database | 윈도 함수 | 묶지 않고 계산, ROW_NUMBER와 RANK, 누적 합, 앞뒤 행 | 4 | table
+A55 | sql-null | database | NULL은 왜 헷갈릴까 | 모르는 값과 IS NULL, 집계와 NULL, COALESCE로 바꾸기 | 3 | table
+A56 | views-procedures-triggers | database | 뷰, 저장 프로시저, 트리거 | 저장해 둔 쿼리, DB 안의 함수, 저절로 도는 일, 쓸 때 조심할 것 | 4 | code
+A57 | mvcc | database | MVCC: 읽기가 쓰기를 안 기다리는 법 | 여러 버전 두기, 스냅숏, 오래된 버전 치우기 | 3 | timeline
+A58 | text-search | database | 글자 검색: LIKE와 전문 검색 | LIKE가 인덱스를 못 쓸 때, 낱말로 쪼개 색인하기, 한국어 검색이 어려운 이유 | 3 | table
+A59 | schema-migration | database | 마이그레이션으로 스키마 바꾸기 | 마이그레이션 파일, 순서와 기록, 큰 테이블 바꾸기, 되돌리기 | 4 | code
+A60 | orm | database | ORM은 무엇을 해 줄까 | 객체와 행, 쿼리 만들기, 바꾼 값이 저장되는 때, 직접 SQL을 쓸 때 | 4 | code
+A61 | primary-key-choice | database | 기본키: 자동 증가와 UUID | 자동 증가 번호와 드러나는 문제, UUID, 고르는 법 | 3 | table
+A62 | timeout-retry | system | 타임아웃과 다시 시도 | 기다릴 한도 정하기, 끊긴 요청은 처리됐을까, 간격을 벌려 다시 보내기, 여러 겹의 타임아웃 | 4 | timeline
+A63 | distributed-transactions | system | 여러 서비스에 걸친 트랜잭션 | 한 DB면 쉬운 일, 2단계 커밋, 사가와 되돌리는 일 | 3 | timeline
+A64 | circuit-breaker | system | 서킷 브레이커 | 계속 실패하는 곳, 열림과 닫힘, 반쯤 열기, 대신 줄 응답 | 4 | graph
+A65 | monolith-microservices | system | 모놀리스와 마이크로서비스 | 한 덩어리, 나눠 두기, 나누면 생기는 일, 언제 나누나 | 4 | graph
+A66 | api-gateway | system | API 게이트웨이 | 들어오는 문 하나, 인증과 제한, 길 나누기 | 3 | graph
+A67 | observability | system | 로그, 메트릭, 트레이스 | 세 가지 기록, 무엇을 남기나, 요청 따라가기, 알림 정하기 | 4 | timeline
+A68 | incident-response | system | 장애가 났을 때 | 먼저 막기, 되돌리기, 원인 찾기, 회고 | 4 | timeline
+A69 | distributed-lock | system | 분산 락 | 서버가 여럿일 때, Redis로 잠그기, 만료와 주인 확인 | 3 | timeline
+A70 | webhooks | system | 웹훅 | 묻는 대신 알려 주기, 서명 확인, 다시 보내기와 중복 | 3 | exchange
+A71 | event-driven | system | 이벤트 기반 설계 | 일어난 일 알리기, 구독, 명령과 이벤트, 따라가기 어려운 점 | 4 | graph
+A72 | consistent-hashing | system | 일관된 해싱 | 원 위에 놓기, 서버가 늘고 줄 때, 가상 노드 | 3 | graph
 B01 | osi-tcpip | network | OSI 7계층과 TCP/IP | 왜 나눴나, 택배 포장, 계층별 일, 4계층과 짝짓기 | 4 | boxes
 B02 | ip-subnet | network | IP 주소와 서브넷 | 주소의 두 부분, 마스크, 계산해 보기, CIDR | 4 | boxes
 B03 | private-ip-nat | network | 사설 IP와 NAT | 집 안 주소, 주소 바꿔 쓰기, 밖에서 못 들어오는 이유 | 3 | exchange
@@ -92,6 +128,42 @@ B33 | xss | security | XSS | 남의 화면에서 도는 글, 저장형과 반사
 B34 | csrf | security | CSRF | 나도 모르게 보낸 요청, 토큰, SameSite | 3 | exchange
 B35 | secret-management | security | 비밀값 관리 | .env, 이미 올렸을 때 할 일, 키 바꾸기 | 3 | code
 B36 | rate-limit | security | 요청 제한 | 몰려오는 요청, 토큰 버킷, 429 를 받았을 때 | 3 | boxes
+B37 | ipv6 | network | IPv6 | 주소가 모자라서, 주소 읽기와 줄여 쓰기, IPv4와 같이 쓰기 | 3 | boxes
+B38 | mtu-fragmentation | network | MTU와 패킷 쪼개기 | 한 번에 보낼 수 있는 크기, IP가 쪼개고 다시 붙이기, 쪼개지 말라는 표시 | 3 | boxes
+B39 | hub-switch-router | network | 허브, 스위치, 라우터 | 같은 망 안에서, MAC 주소 표, 다른 망으로, 계층별 장비 | 4 | graph
+B40 | vlan | network | VLAN: 스위치 하나로 망 나누기 | 한 스위치에 여러 망, 포트와 태그, 쓰이는 곳 | 3 | graph
+B41 | unicast-broadcast-multicast | network | 유니캐스트, 브로드캐스트, 멀티캐스트 | 한 곳에, 모두에게, 원하는 곳에 | 3 | graph
+B42 | vpn | network | VPN | 남의 길 위의 내 길, 터널과 암호화, 회사 망 들어가기, 흔한 오해 | 4 | exchange
+B43 | email-protocols | network | 메일은 어떻게 갈까 | SMTP로 보내기, POP3와 IMAP, 스팸 막는 SPF와 DKIM | 3 | exchange
+B44 | ssh | network | SSH로 서버에 들어가기 | 암호화된 원격 접속, 키 쌍 만들기, known_hosts, 포트 넘기기 | 4 | exchange
+B45 | ip-classes | network | IP 주소 클래스와 특별한 주소 | A·B·C 클래스 가르기, 클래스로 나누면 남는 주소, 특별한 주소 대역 표 | 3 | table
+B46 | circuit-packet-switching | network | 회선 교환과 패킷 교환 | 길을 잡아 두기, 쪼개 보내기, 가상 회선과 데이터그램 | 3 | timeline
+B47 | network-topology | network | 네트워크를 잇는 모양 | 버스, 스타, 링, 메시와 고장에 강한 모양 | 4 | graph
+B48 | wireless-lan | network | 무선 LAN은 어떻게 나눠 쓸까 | 채널, CSMA/CD와 CSMA/CA, 유선과 다른 점 | 3 | timeline
+B49 | url-anatomy | web | URL 뜯어보기 | 스킴과 호스트, 경로와 쿼리, 퍼센트 인코딩, 프래그먼트 | 4 | code
+B50 | web-server-was | web | 웹 서버와 WAS | 파일 주기, 코드 돌리기, 둘을 잇는 WSGI, 나눠 두는 이유 | 4 | graph
+B51 | browser-storage | web | 브라우저 저장소 | localStorage와 sessionStorage, IndexedDB, 쿠키와 무엇이 다른가, 토큰은 어디에 두나 | 4 | table
+B52 | file-upload | web | 파일 올리기 | multipart, 큰 파일 나눠 올리기, 저장소로 바로 올리기, 검사할 것 | 4 | exchange
+B53 | graphql | web | GraphQL | 필요한 것만 묻기, 스키마, REST와 비교, 생기는 문제 | 4 | code
+B54 | grpc | web | gRPC와 프로토콜 버퍼 | 함수 부르듯 부르기, 정의 파일, 빠른 이유 | 3 | code
+B55 | api-versioning | web | API를 바꿀 때 | 깨지는 변경, 더하기만 하기, 버전 붙이기, 옛 버전 끄기 | 4 | code
+B56 | service-worker-pwa | web | 서비스 워커와 PWA | 브라우저 뒤의 일꾼, 오프라인 캐시, 웹 푸시, 앱처럼 깔기 | 4 | exchange
+B57 | web-performance | web | 웹 화면이 느릴 때 | 첫 화면 지표, 큰 이미지와 글꼴, 자바스크립트 줄이기, 재는 법 | 4 | timeline
+B58 | web-accessibility | web | 웹 접근성 | 화면 읽기 프로그램, 대체 글, 키보드로 쓰기, 색 대비 | 4 | code
+B59 | security-headers | web | 보안 헤더 | HTTPS만 쓰게 하는 HSTS, 남의 화면에 끼우기 막기, 그 밖의 헤더와 확인하는 법 | 3 | code
+B60 | spa-routing | web | SPA와 화면 주소 | 한 페이지 앱과 주소만 바꾸기, 새로 고침하면 404, 서버 설정으로 고치기 | 3 | exchange
+B61 | owasp-top10 | security | OWASP Top 10 | 무엇을 모은 목록인가, 자주 나오는 것, 내 코드에 대어 보기 | 3 | table
+B62 | access-control-models | security | 접근 통제: DAC, MAC, RBAC | 주인이 정하는 DAC, 등급으로 정하는 MAC, 셋을 견주기 | 3 | table
+B63 | dos-ddos | security | DoS와 DDoS | 한 곳에서 몰기, 여러 곳에서 몰기, 대표 공격, 막는 법 | 4 | graph
+B64 | sniffing-spoofing | security | 스니핑과 스푸핑 | 엿듣기, 남인 척하기, ARP 스푸핑, 막는 법 | 4 | exchange
+B65 | session-hijacking | security | 세션 탈취 | 세션 번호 빼앗기, 세션 고정, 로그인 뒤 번호 바꾸기 | 3 | exchange
+B66 | two-factor-otp | security | 2단계 인증과 OTP | 아는 것과 가진 것, 시간 기반 OTP, 문자 인증의 약점, 패스키 | 4 | exchange
+B67 | ids-ips-waf | security | IDS, IPS, WAF | 지켜보기와 막기, 웹 요청만 보는 WAF, 놓치기와 잘못 막기 | 3 | table
+B68 | path-traversal | security | 경로 조작 | ../로 빠져나가기, 업로드 파일 이름, 막는 법 | 3 | code
+B69 | ssrf | security | SSRF | 서버가 대신 가는 주소, 안쪽 망 열기, 막는 법 | 3 | exchange
+B70 | input-validation | security | 입력 검증 | 믿지 않을 입력, 허용 목록과 거부 목록, 서버에서 다시 보기, 크기와 개수 제한 | 4 | code
+B71 | dependency-vulnerabilities | security | 라이브러리 취약점 | 남의 코드도 내 코드, 취약점 알림, 업데이트 정하기, 이름이 비슷한 패키지 | 4 | code
+B72 | phishing | security | 피싱과 사회공학 | 사람을 속이기, 피싱 메일 읽기, 개발자를 노릴 때 | 3 | exchange
 C01 | big-o | algorithm | 시간 복잡도와 빅오 | 재는 법, 자주 나오는 다섯, 코드에서 찾기, 공간 복잡도 | 4 | table
 C02 | array-linked-list | algorithm | 배열과 연결 리스트 | 붙여 두기, 이어 두기, 넣고 빼기, 고르는 법 | 4 | boxes
 C03 | stack-queue | algorithm | 스택과 큐 | 쌓기, 줄 서기, 쓰이는 곳 | 3 | boxes
@@ -128,6 +200,42 @@ C33 | test-types | tool | 테스트의 종류 | 단위, 통합, 처음부터 끝
 C34 | solid | tool | 객체지향 설계 다섯 원칙 | SOLID 를 한 장씩 | 5 | graph
 C35 | design-patterns | tool | 디자인 패턴 | 싱글턴, 팩토리, 전략, 옵저버, 어댑터 | 5 | graph
 C36 | coupling-cohesion | tool | 결합도와 응집도 | 얽힌 정도, 모인 정도, 단계 이름 정리 | 3 | graph
+C37 | greedy | algorithm | 그리디 알고리즘 | 지금 가장 좋은 것, 거스름돈, 틀리는 경우 | 3 | boxes
+C38 | divide-and-conquer | algorithm | 분할 정복 | 나누고 풀고 합치기, 거듭제곱 빨리 구하기, 몇 번 나뉘나 세기 | 3 | graph
+C39 | backtracking | algorithm | 백트래킹 | 다 해 보기, 막히면 돌아가기, N-Queen, 가지치기 | 4 | graph
+C40 | two-pointers | algorithm | 투 포인터와 슬라이딩 윈도 | 양끝에서 좁히기, 창 밀기, 고르는 법 | 3 | boxes
+C41 | prefix-sum | algorithm | 구간 합을 빨리 구하는 누적 합 | 매번 더하면, 미리 더해 두기, 2차원 누적 합 | 3 | boxes
+C42 | topological-sort | algorithm | 위상 정렬 | 먼저 해야 할 일, 들어오는 선 세기, 고리가 있으면 | 3 | graph
+C43 | minimum-spanning-tree | algorithm | 최소 신장 트리 | 모두 잇는 가장 싼 길, 크루스칼, 프림 | 3 | graph
+C44 | union-find | algorithm | 유니온 파인드 | 같은 무리인가, 합치기, 경로 줄이기 | 3 | graph
+C45 | trie | algorithm | 트라이 | 글자 따라 내려가기, 자동 완성, 해시와 비교 | 3 | graph
+C46 | counting-radix-sort | algorithm | 비교하지 않는 정렬 | 계수 정렬, 기수 정렬, 쓸 수 있는 때 | 3 | boxes
+C47 | primes-gcd | algorithm | 소수와 최대공약수 구하기 | 나눠 보기, 에라토스테네스의 체, 유클리드 호제법 | 3 | boxes
+C48 | python-collections | algorithm | 파이썬 리스트, 튜플, 딕셔너리, 집합 | 넷의 차이, 슬라이싱, 딕셔너리와 집합의 속도, 코드 읽기 | 4 | code
+C49 | iaas-paas-saas | cloud | IaaS, PaaS, SaaS | 어디까지 맡기나, 예로 보기, 고르는 법 | 3 | table
+C50 | autoscaling | cloud | 오토스케일링 | 사람이 늘면 서버도, 늘리는 기준, 줄일 때 조심할 것 | 3 | timeline
+C51 | terraform-iac | cloud | 코드로 인프라 만들기 | 손으로 만들면, Terraform 파일 읽기, plan과 apply, 상태 파일 | 4 | code
+C52 | k8s-config-ingress | cloud | 쿠버네티스 설정과 바깥 연결 | ConfigMap과 Secret, Ingress, 상태 확인 | 3 | code
+C53 | cost-schedule-estimation | tool | 개발 비용과 일정 정하기 | 코드 줄 수와 기능 점수, COCOMO, PERT와 임계 경로 | 3 | graph
+C54 | domain-https | cloud | 내 도메인에 HTTPS 붙이기 | 도메인 사기와 DNS 레코드, 인증서 받기, 갱신 | 3 | exchange
+C55 | regions-azs | cloud | 리전과 가용 영역 | 데이터센터 묶음, 여러 곳에 두기, 장애가 닿는 범위 | 3 | graph
+C56 | container-crashes | cloud | 컨테이너가 자꾸 죽을 때 | 메모리 한도와 OOMKilled, CPU 한도, 다시 켜기 정책, 죽은 이유 찾기 | 4 | code
+C57 | backup-disaster-recovery | cloud | 백업과 재해 복구 | 전체·증분·차등 백업, 3-2-1 규칙, 리전이 멈출 때, 복구 연습 | 4 | timeline
+C58 | cloud-costs | cloud | 클라우드 요금은 어디서 나올까 | 켜 둔 시간과 나가는 데이터, 잊은 자원, 알림 걸기 | 3 | table
+C59 | git-undo | tool | Git 되돌리기: reset, revert, reflog | 커밋 취소, 이미 올린 커밋, 사라진 커밋 찾기 | 3 | graph
+C60 | branch-strategy | tool | 브랜치 전략 | Git Flow, 트렁크 기반, PR 흐름 | 3 | graph
+C61 | semver-lockfile | tool | 버전 번호와 lock 파일 | 세 자리의 뜻, ^와 ~, lock 파일, 업데이트하는 법 | 4 | code
+C62 | regex | tool | 정규식 읽기 | 글자와 묶음, 반복, 위치, 자주 쓰는 패턴 | 4 | code
+C63 | virtual-environments | tool | 가상 환경과 패키지 관리 | 전역 설치의 문제, venv 만들고 켜기, node_modules는 어떻게 다른가 | 3 | boxes
+C64 | waterfall-agile | tool | 개발 방법론: 폭포수와 애자일 | 폭포수, 나선형과 반복, 애자일, 고르는 법 | 4 | timeline
+C65 | scrum-kanban | tool | 스크럼과 칸반 | 스프린트, 세 역할, 회의들, 칸반 보드 | 4 | boxes
+C66 | requirements | tool | 요구사항 분석 | 기능과 비기능, 모으는 법, 명세와 검증 | 3 | table
+C67 | uml | tool | UML 다이어그램 | 유스케이스, 클래스, 시퀀스, 그 밖의 종류 | 4 | graph
+C68 | black-white-box-testing | tool | 블랙박스와 화이트박스 테스트 | 동등 분할, 경계값, 구문과 분기 커버리지, 조건 커버리지 | 4 | table
+C69 | stubs-drivers | tool | 통합 테스트와 스텁, 드라이버 | 하향식과 스텁, 상향식과 드라이버, 테스트 대역 | 3 | graph
+C70 | configuration-management | tool | 형상 관리 | 무엇을 관리하나, 기준선과 변경 통제, 도구 | 3 | timeline
+C71 | oop-pillars | tool | 객체지향 네 가지 특징 | 캡슐화, 상속, 다형성, 추상화, 오버로딩과 오버라이딩 | 5 | code
+C72 | architecture-patterns | tool | 아키텍처 패턴 | 계층형, MVC, 클라이언트-서버, 파이프-필터 | 4 | graph
 """
 
 _COLUMNS = ("code", "slug", "area", "title", "flow", "cards", "figure")
@@ -146,7 +254,7 @@ _WRITING = """\
 ## 글 쓰는 법
 
 - 존댓말로 쓴다. 짧은 문장으로, 한 문장에 한 가지만 적는다.
-- 어려운 말은 처음 나올 때 바로 풀어 쓴다. 영어 약어는 무엇의 줄임말인지, 무엇을 하는 것인지 적는다.
+- 어려운 말은 처음 나올 때 바로 풀어 쓴다. 영어 약어는 아래 "약어와 자막" 을 따른다.
 - 작은 숫자와 실제 예시로 설명한다. 계산이 나오면 중간 식을 보인다.
 - 비유는 이해가 빨라질 때만 하나 쓰고, 바로 실제 이야기로 돌아온다.
 - "~봅니다", "~보게 됩니다" 로 끝내지 않는다. "확인합니다", "읽습니다" 처럼 쓴다.
@@ -191,6 +299,19 @@ _WRITING = """\
 - terms 는 그 카드에서 나온 영어 낱말이다. 단어장에 있을 법한 소문자 원형(packet, page table)으로 적는다. 약어는
   대문자 그대로(TCP) 적는다."""
 
+# 쓰는 모델과 확인하는 모델이 같은 기준을 받도록 두 프롬프트에 그대로 싣는다.
+_GLOSS = """\
+## 약어와 자막
+
+- 영어 약어는 주제 안에서 본문은 처음 나오는 문단에서, 그림은 처음 나오는 자막에서 한 번씩 푼다. 한 줄
+  정리는 약어를 몰라도 읽히게 쓴다. CPU, DB, HTTP, JSON, API, TCP, UDP, IP, URL, SQL 열 개와 SQL 명령어
+  (SELECT, JOIN 등)는 풀지 않는다.
+- 그림 안 글자는 폭이 좁다. 우리말 풀이는 boxes 의 묶음 제목과 timeline 의 줄 이름처럼 폭 전체를 쓰는
+  제목에만 "PC: 다음 주소" 처럼 붙이고, 그 밖의 그림 글자(칸, 타일, 점, 막대, 이름, 열)에는 약어만 둔다.
+- 자막은 소리로도 그대로 읽힌다. 약어 풀이나 덧붙이는 말을 자막에 괄호로 달지 않고 "다음 주소를 적는 PC"
+  처럼 문장으로 쓴다. O(n) 처럼 괄호가 표기의 일부인 것은 그대로 쓴다. 자막의 단위 기호는 읽는 대로 적는다
+  (µs 가 아니라 마이크로초). 그림 글자의 단위는 기호 그대로 둔다."""
+
 
 def _limits() -> str:
     low, high = schema.BODY
@@ -220,6 +341,8 @@ def draft_system() -> str:
 한도: {_limits()}
 
 {_WRITING}
+
+{_GLOSS}
 
 ## 전체 주제
 
@@ -286,12 +409,14 @@ CHECK_SYSTEM = f"""\
 
 1~4 는 고치지 않으면 읽는 사람이 잘못 알게 되거나 막히는 것만, 5 는 그대로 내보내면 어색한 문장만 적는다.
 취향은 적지 않는다. 확실하지 않은 사실은 problem 에 "확인 필요" 라고 쓰고 무엇을 확인하면 되는지 fix 에
-적는다. fix 는 아래 한도 안에서 쓴다. 없으면 빈 목록을 낸다.
+적는다. fix 는 아래 한도와 "약어와 자막" 안에서 쓴다. 없으면 빈 목록을 낸다.
 
 ## 글의 모양
 
 {schema.__doc__}
 한도: {_limits()}
+
+{_GLOSS}
 
 ## 전체 주제
 

@@ -30,9 +30,9 @@ ISSUE = {"where": "카드 1 본문 1문단", "kind": "fact", "problem": "틀림"
 
 class TopicListTest(SimpleTestCase):
     def test_list_is_whole(self):
-        codes = [f"{s}{n:02}" for s in "ABC" for n in range(1, 37)]
+        codes = [f"{s}{n:02}" for s in "ABC" for n in range(1, 73)]
         self.assertEqual(list(prompts.TOPICS), codes)
-        self.assertEqual(len({t["slug"] for t in prompts.TOPICS.values()}), 108)
+        self.assertEqual(len({t["slug"] for t in prompts.TOPICS.values()}), 216)
         for code, topic in prompts.TOPICS.items():
             with self.subTest(code=code):
                 self.assertIn(Topic.Area(topic["area"]), schema.AREAS[code[0]])
@@ -50,6 +50,37 @@ class TopicListTest(SimpleTestCase):
                 for name in ("slug", "area", "title"):
                     self.assertEqual(listed[name], topic[name])
 
+    def test_rows_are_clean(self):
+        """초안의 slug·제목은 목록 값으로 덮인다. 목록이 틀리면 모든 초안이 기계 검사에서 떨어진다."""
+        for code, topic in prompts.TOPICS.items():
+            with self.subTest(code=code):
+                self.assertEqual(topic["code"], code)
+                for name, value in topic.items():
+                    self.assertTrue(value and value == value.strip(), f"{name}: {value!r}")
+                self.assertIsNotNone(schema._SLUG.fullmatch(topic["slug"]), topic["slug"])
+                self.assertLessEqual(len(topic["slug"]), 50)
+
+    def test_prompts_name_every_topic(self):
+        """다른 주제가 맡은 것을 알아야 겹쳐 쓰지 않는다. 새로 더한 주제도 두 프롬프트에 다 있어야 한다."""
+        system = prompts.draft_system()
+        for code, topic in prompts.TOPICS.items():
+            line = f"{code} {topic['title']}: {topic['flow']}"
+            with self.subTest(code=code):
+                self.assertIn(line, system)
+                self.assertIn(line, prompts.CHECK_SYSTEM)
+        # 쓰는 모델과 확인하는 모델이 같은 약어·자막 기준을 받아야 지적이 규칙과 부딪치지 않는다.
+        self.assertIn(prompts._GLOSS, system)
+        self.assertIn(prompts._GLOSS, prompts.CHECK_SYSTEM)
+
+    def test_draft_user_lists_topic_fields(self):
+        user = prompts.draft_user(prompts.TOPICS["C71"])
+        self.assertIn("주제: C71 객체지향 네 가지 특징", user)
+        self.assertIn("slug: oop-pillars", user)
+        self.assertIn("area: tool", user)
+        self.assertIn("(5장.", user)
+        self.assertIn("주로 쓸 그림: code", user)
+        self.assertNotIn("먼저 쓴 글", user)
+
     def test_prompt_has_the_rules_and_examples(self):
         system = prompts.draft_system()
         self.assertIn(schema.__doc__, system)
@@ -64,7 +95,9 @@ class TopicListTest(SimpleTestCase):
         self.assertEqual(kinds, set(schema.KINDS))
 
 
-class DraftTopicsTest(SimpleTestCase):
+class TopicCommandCase(SimpleTestCase):
+    """가짜 batch 와 임시 작업 폴더. content/ 에는 초안의 예시 셋만 있다."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -100,6 +133,8 @@ class DraftTopicsTest(SimpleTestCase):
     def sent(self, at: int = -1) -> list[str]:
         return [r["custom_id"] for r in self.batches.created[at]]
 
+
+class DraftTopicsTest(TopicCommandCase):
     def test_draft_check_and_rewrite(self):
         self.run_command("submit", "--stage", "draft", "--codes", "A05", "B07")
         self.run_command("collect")
@@ -333,3 +368,85 @@ class DraftTopicsTest(SimpleTestCase):
             self.run_command("submit", "--stage", "draft", "--codes", "A05")
         with self.assertRaisesRegex(CommandError, "작업 폴더"):
             call_command("draft_topics", "status", "--dir", "")
+
+
+OLD = [f"{s}{n:02}" for s in "ABC" for n in range(1, 37)]
+NEW = [code for code in prompts.TOPICS if code not in OLD]
+
+
+class MoreTopicsTest(TopicCommandCase):
+    """앞 108주제(OLD)의 글이 content/ 에 다 있고, 작업 폴더에 그때의 초안·지적·비용이 남은 상태.
+
+    표에 주제를 더 늘려도 NEW 와 예상 비용은 표에서 다시 센다.
+    """
+
+    def setUp(self):
+        super().setUp()
+        examples = schema.read_files()  # TopicCommandCase 가 예시 셋만 돌려주게 바꿔 둔 것
+        done = examples | {f"done-{code}": {"code": code} for code in OLD}
+        patch = mock.patch.object(schema, "read_files", return_value=done)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def leave_old_files(self) -> None:
+        """앞 작업의 초안·지적. 옮긴 뒤 초안만 지운 것, 지적만 남은 것, 확인 전인 것을 섞는다."""
+        for code in ("A05", "A36", "B01", "C36"):
+            self.ws.draft_path(code).parent.mkdir(parents=True, exist_ok=True)
+            self.ws.draft_path(code).write_text(json.dumps({"code": code}), encoding="utf-8")
+        for code in ("A05", "B07", "C01"):
+            self.ws.check_path(code).parent.mkdir(parents=True, exist_ok=True)
+            self.ws.check_path(code).write_text("[]", encoding="utf-8")
+
+    def spent_before(self, items: int = 99) -> None:
+        """앞 108주제에 쓴 돈(작업 폴더의 usage.json 과 같은 값)."""
+        usage = {
+            "topic/draft": {"requests": 99, "items": items, "cost": 31.97, "model": "claude-opus-5-5"},
+            "topic/check": {"requests": 99, "items": 99, "cost": 4.15, "model": "claude-sonnet-5-5"},
+        }
+        self.ws.usage_path.write_text(json.dumps(usage), encoding="utf-8")
+
+    def test_only_new_topics_wait_in_list_order(self):
+        self.leave_old_files()
+        self.assertEqual(topics.waiting_codes(self.ws, "draft"), NEW)
+        self.assertEqual(topics.waiting_codes(self.ws, "check"), [])
+
+    def test_first_run_sends_six_new_topics(self):
+        self.leave_old_files()
+        self.run_command("submit", "--stage", "draft")
+        self.assertEqual(self.sent(), [f"topic-draft-{c}" for c in NEW[:FIRST_RUN_MAX]])
+        self.run_command("submit", "--stage", "draft", "--codes", "C72", "B37")
+        self.assertEqual(self.sent(), ["topic-draft-C72", "topic-draft-B37"])
+        for code in ("B00", "D01", "a37", "A37 "):
+            with self.subTest(code=code), self.assertRaisesRegex(CommandError, "없는 번호"):
+                self.run_command("submit", "--stage", "draft", "--codes", code)
+
+    def test_known_average_lifts_the_first_run_cap(self):
+        """앞 작업의 평균이 남아 있으면 첫 묶음 제한이 안 걸린다. 상한 안이면 새 주제가 한 번에 다 나간다.
+
+        새 주제를 조금만 먼저 보내려면 --max-requests 를 줘야 한다.
+        """
+        self.spent_before()
+        self.run_command("submit", "--stage", "draft", "--max-requests", "6")
+        self.assertEqual(len(self.sent()), 6)
+        self.run_command("submit", "--stage", "draft")
+        self.assertEqual(self.sent(), [f"topic-draft-{c}" for c in NEW[6:]])
+
+    def test_budget_counts_what_was_spent_before(self):
+        """36.12달러를 이미 썼으면, 새 주제를 앞 평균(31.97 / 99)으로 센 값과 합쳐 상한과 견준다."""
+        self.spent_before()
+        estimate = 31.97 / 99 * len(NEW)
+        too_low = 36.12 + estimate - 1
+        with self.assertRaisesRegex(CommandError, re.escape("쓴 돈 36.12")):
+            self.run_command("submit", "--stage", "draft", "--budget", f"{too_low:.2f}")
+        self.assertEqual(self.batches.created, [])
+        enough = 36.12 + estimate + 1
+        sent = self.run_command("submit", "--stage", "draft", "--budget", f"{enough:.2f}")
+        self.assertIn(f"예상 {estimate:.2f}달러", sent)
+
+    def test_budget_with_unknown_average(self):
+        """평균을 모르면 여섯 개를 하나에 0.76달러로 센다. 36.12 + 4.56 은 40 을 넘는다."""
+        self.spent_before(items=0)
+        with self.assertRaisesRegex(CommandError, "비용 상한 40.00달러"):
+            self.run_command("submit", "--stage", "draft", "--budget", "40")
+        self.run_command("submit", "--stage", "draft")
+        self.assertEqual(len(self.sent()), FIRST_RUN_MAX)
