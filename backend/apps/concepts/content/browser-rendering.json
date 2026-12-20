@@ -194,7 +194,7 @@
     },
     {
       "title": "CSSOM과 렌더 트리는 무엇인가요?",
-      "summary": "CSS도 읽어 CSSOM을 만듭니다. DOM 노드마다 맞는 규칙을 붙이고, 화면에 자리를 차지할 것만 모은 것이 렌더 트리입니다.",
+      "summary": "CSS 규칙도 읽어 트리로 정리한 CSSOM을 만듭니다. DOM 노드마다 맞는 규칙을 붙이고, 화면에 자리를 차지할 것만 모은 것이 렌더 트리입니다.",
       "figure": {
         "kind": "graph",
         "alt": "body 아래에 h1, p, 품절 표시 p.sold가 있는 DOM. body에 글자 크기 16px이 붙고, p는 그 값을 물려받고, h1에는 남색이 붙는다. display: none인 p.sold가 빠지고, 남은 세 노드가 렌더 트리가 된다.",
