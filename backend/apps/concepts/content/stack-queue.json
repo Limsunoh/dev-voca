@@ -329,7 +329,7 @@
     },
     {
       "title": "코드에서는 무엇으로 만드나요?",
-      "summary": "파이썬에서는 스택에 `list`, 큐에 `collections.deque` 를 씁니다. 큐를 `list` 로 만들면 꺼낼 때마다 나머지를 옮깁니다.",
+      "summary": "파이썬에서는 스택에 `list`, 큐에 양쪽 끝을 빨리 다루는 `collections.deque` 를 씁니다. 큐를 `list` 로 만들면 꺼낼 때마다 나머지를 옮깁니다.",
       "figure": {
         "kind": "code",
         "alt": "파이썬 코드. list 에 1, 2, 3을 넣고 pop 하면 3이 나오고 [1, 2]가 남는다. deque 에 1, 2, 3을 넣고 popleft 하면 1이 나오고 deque([2, 3])이 남는다.",

@@ -509,7 +509,7 @@
     },
     {
       "title": "커밋 전의 파일은 어디에 있나요?",
-      "summary": "고친 파일은 `git add` 로 스테이징 영역에 올리고, `git commit` 으로 저장소에 남깁니다.",
+      "summary": "고친 파일은 `git add` 로 다음 커밋에 넣을 것을 모으는 스테이징 영역에 올리고, `git commit` 으로 저장소에 남깁니다.",
       "figure": {
         "kind": "boxes",
         "alt": "작업 폴더, 스테이징 영역, 저장소에 a.txt 와 b.txt 가 모두 1판으로 있다. b.txt 를 고쳐 작업 폴더만 2판이 된다. add 하면 스테이징 영역의 b.txt 가 2판이 된다. a.txt 도 고치지만 add 하지 않는다. commit 하면 저장소의 b.txt 만 2판이 되고, a.txt 2판은 작업 폴더에만 남는다.",

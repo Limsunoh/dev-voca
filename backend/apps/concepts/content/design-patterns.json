@@ -644,7 +644,7 @@
             ]
           },
           {
-            "caption": "어댑터가 통화 KRW 를 붙여 B 의 request 로 바꿔 부릅니다.",
+            "caption": "어댑터가 원화를 뜻하는 KRW 를 붙여 B 의 request 로 바꿔 부릅니다.",
             "show": [
               "e-req"
             ],
