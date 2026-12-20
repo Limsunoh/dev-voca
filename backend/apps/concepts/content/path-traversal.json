@@ -1,0 +1,599 @@
+{
+  "slug": "path-traversal",
+  "code": "B68",
+  "area": "security",
+  "title": "경로 조작",
+  "summary": "../ 한 줄로 정해 둔 폴더 밖의 파일이 열리는 이유",
+  "words": [
+    "directory"
+  ],
+  "sources": [
+    "OWASP: Path Traversal",
+    "MITRE CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')",
+    "MITRE CWE-434: Unrestricted Upload of File with Dangerous Type",
+    "Python 문서: os.path.join, pathlib(Path.resolve, PurePath.is_relative_to), str.replace, uuid",
+    "Flask 문서: Uploading Files, send_from_directory",
+    "Werkzeug 문서: secure_filename",
+    "curl 매뉴얼: -F, --form",
+    "MDN: Content-Disposition",
+    "Java SE API 문서: java.nio.file.Path.resolve(다른 쪽이 절대 경로면 그것을 그대로 돌려줌)",
+    "Node.js 문서: path.resolve",
+    "두 그림의 코드와 업로드 이름은 python:3.13-slim 컨테이너에서 Flask 3.1 로 돌려 확인함"
+  ],
+  "cards": [
+    {
+      "title": "`../` 로 어떻게 빠져나가나요?",
+      "summary": "`..` 은 한 단계 위 폴더입니다. 받은 이름에 이것을 넣으면 정해 둔 폴더 밖의 파일이 열립니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "맨 위 폴더 / 아래에 srv 와 etc 가 있고, srv 아래에 files, files 안에 cat.png, etc 안에 passwd 가 있다. cat.png 를 열던 서버가 ../../etc/passwd 를 받으면 files 에서 srv, / 로 올라간 뒤 etc 의 passwd 로 내려간다.",
+        "nodes": [
+          {
+            "id": "root",
+            "label": "/",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "srv",
+            "label": "srv",
+            "x": 26,
+            "y": 26
+          },
+          {
+            "id": "etc",
+            "label": "etc",
+            "x": 74,
+            "y": 26
+          },
+          {
+            "id": "files",
+            "label": "files",
+            "x": 26,
+            "y": 52
+          },
+          {
+            "id": "passwd",
+            "label": "passwd",
+            "x": 74,
+            "y": 52
+          },
+          {
+            "id": "cat",
+            "label": "cat.png",
+            "x": 26,
+            "y": 78
+          }
+        ],
+        "edges": [
+          {
+            "id": "root-srv",
+            "from": "root",
+            "to": "srv"
+          },
+          {
+            "id": "root-etc",
+            "from": "root",
+            "to": "etc"
+          },
+          {
+            "id": "srv-files",
+            "from": "srv",
+            "to": "files"
+          },
+          {
+            "id": "etc-passwd",
+            "from": "etc",
+            "to": "passwd"
+          },
+          {
+            "id": "files-cat",
+            "from": "files",
+            "to": "cat"
+          }
+        ],
+        "directed": false,
+        "scenes": [
+          {
+            "caption": "서버는 받은 이름을 files 폴더 뒤에 붙여서 엽니다.",
+            "mark": [
+              "files"
+            ]
+          },
+          {
+            "caption": "cat.png 를 보내면 files 안의 사진이 열립니다.",
+            "mark": [
+              "cat",
+              "files-cat"
+            ]
+          },
+          {
+            "caption": "이번에는 ../../etc/passwd 를 보냅니다. 첫 .. 에서 srv 로 올라갑니다.",
+            "mark": [
+              "srv",
+              "srv-files"
+            ],
+            "speak": "이번에는 점 두 개와 빗금을 두 번 붙인 이티씨 패스워드를 보냅니다. 첫 점 두 개에서 srv 로 올라갑니다."
+          },
+          {
+            "caption": "둘째 .. 에서 맨 위 폴더까지 올라갑니다.",
+            "mark": [
+              "root",
+              "root-srv"
+            ],
+            "speak": "둘째 점 두 개에서 맨 위 폴더까지 올라갑니다."
+          },
+          {
+            "caption": "이제 etc 로 내려가 passwd 를 찾습니다.",
+            "mark": [
+              "etc",
+              "passwd",
+              "root-etc",
+              "etc-passwd"
+            ],
+            "speak": "이제 이티씨 폴더로 내려가 패스워드 파일을 찾습니다."
+          },
+          {
+            "caption": "files 밖에 있는 passwd 가 사용자에게 내려갑니다.",
+            "mark": [
+              "passwd"
+            ],
+            "speak": "files 폴더 밖에 있는 패스워드 파일이 사용자에게 내려갑니다."
+          }
+        ]
+      },
+      "body": [
+        "경로 조작은 사용자가 보낸 글자로 파일 경로를 만들 때 생깁니다. 사진을 내려받는 주소가 `/download?name=cat.png` 이고, 서버는 `/srv/files/` 뒤에 받은 이름을 붙여 파일을 연다고 합시다. 사용자가 열 수 있는 파일은 files 폴더 안의 것뿐이어야 합니다.",
+        "경로에서 `..` 은 한 단계 위 폴더를 뜻합니다. 이름에 `../../etc/passwd` 를 넣으면 경로는 `/srv/files/../../etc/passwd` 가 됩니다. 운영체제는 이 경로를 `/etc/passwd` 로 읽고, 리눅스에서 계정 목록이 든 그 파일을 내줍니다. 이렇게 정해 둔 폴더 밖으로 빠져나가는 공격을 path traversal 이라고 부릅니다. 폴더를 directory 라고도 해서 directory traversal 이라는 이름도 씁니다.",
+        "공격하는 사람이 노리는 것은 대개 passwd 보다 값진 파일입니다. DB 비밀번호가 적힌 설정 파일과 `.env`, 서버의 소스 코드가 그렇습니다. 읽기만 문제인 것도 아닙니다. 받은 이름으로 파일을 저장하는 코드라면 같은 방법으로 폴더 밖 파일을 덮어쓸 수 있습니다."
+      ],
+      "ask": "경로 조작 공격이 무엇인지 예를 들어 설명해 주세요.",
+      "answer": "사용자가 보낸 글자로 파일 경로를 만들 때, 그 글자에 `../` 를 넣어 정해 둔 폴더 밖의 파일을 열게 하는 공격입니다. 예를 들어 `/srv/files/` 뒤에 이름을 붙이는 서버에 `../../etc/passwd` 를 보내면 `/etc/passwd` 가 열립니다. 설정 파일이나 소스 코드가 새어 나가고, 저장하는 코드라면 밖의 파일이 덮어써집니다.",
+      "checks": [
+        "사용자가 보낸 글자로 경로를 만들 때 생긴다",
+        "`..` 은 한 단계 위 폴더다",
+        "정해 둔 폴더 밖의 파일을 읽거나 쓴다"
+      ],
+      "terms": [
+        {
+          "term": "path traversal",
+          "note": "정해 둔 폴더 밖의 파일을 열게 하는 공격"
+        },
+        {
+          "term": "parent directory",
+          "note": "한 단계 위 폴더. 경로에서는 `..` 으로 적는다"
+        },
+        {
+          "term": "path",
+          "note": "파일이 있는 자리를 폴더 이름으로 이어 적은 것"
+        }
+      ]
+    },
+    {
+      "title": "`../` 만 지우면 막을 수 있나요?",
+      "summary": "아닙니다. 글자를 겹쳐 쓰거나 절대 경로를 보내면, 지운 뒤에도 폴더 밖으로 나갑니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "받은 이름에서 ../ 를 지운 뒤 BASE 와 이어 붙여 여는 코드. ../../etc/passwd 는 etc/passwd 가 되어 files 안에 머문다. ....//....//etc/passwd 는 지운 뒤 ../../etc/passwd 가 되고, /etc/passwd 는 os.path.join 이 앞을 버려서, 둘 다 /etc/passwd 를 연다.",
+        "name": "download.py",
+        "lines": [
+          "import os",
+          "",
+          "BASE = \"/srv/files\"",
+          "",
+          "def open_user_file(name):",
+          "    name = name.replace(\"../\", \"\")",
+          "    path = os.path.join(BASE, name)",
+          "    return open(path, \"rb\")"
+        ],
+        "scenes": [
+          {
+            "caption": "받은 이름에서 ../ 를 모두 지운 뒤 BASE 뒤에 붙입니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "speak": "받은 이름에서 점 점 빗금을 모두 지운 뒤 BASE 뒤에 붙입니다."
+          },
+          {
+            "caption": "앞 카드의 이름은 etc/passwd 가 되어 files 안에 머뭅니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "../../etc/passwd"
+              },
+              {
+                "label": "지운 뒤",
+                "value": "etc/passwd"
+              },
+              {
+                "label": "여는 파일",
+                "value": "/srv/files/etc/passwd"
+              }
+            ],
+            "speak": "앞 카드의 이름은 이티씨 빗금 패스워드가 되어 files 폴더 안에 머뭅니다."
+          },
+          {
+            "caption": "점 넷과 빗금 둘을 겹쳐 보내면 지운 자리에서 ../ 가 다시 생깁니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "....//....//etc/passwd"
+              },
+              {
+                "label": "지운 뒤",
+                "value": "../../etc/passwd"
+              }
+            ],
+            "speak": "점 넷과 빗금 둘을 겹쳐 보내면 지운 자리에서 점 점 빗금이 다시 생깁니다."
+          },
+          {
+            "caption": "이어 붙인 경로는 다시 맨 위로 올라가 passwd 를 엽니다.",
+            "mark": [
+              7,
+              8
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "....//....//etc/passwd"
+              },
+              {
+                "label": "지운 뒤",
+                "value": "../../etc/passwd"
+              },
+              {
+                "label": "여는 파일",
+                "value": "/etc/passwd"
+              }
+            ],
+            "speak": "이어 붙인 경로는 다시 맨 위로 올라가 패스워드 파일을 엽니다."
+          },
+          {
+            "caption": "이번에는 점 두 개 없이 맨 위 폴더부터 적은 이름을 보냅니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "지운 뒤",
+                "value": "/etc/passwd"
+              }
+            ]
+          },
+          {
+            "caption": "os.path.join 은 뒤 조각이 맨 위 폴더부터 적은 경로면 앞의 BASE 를 버립니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "지운 뒤",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "여는 파일",
+                "value": "/etc/passwd"
+              }
+            ]
+          },
+          {
+            "caption": "지우는 방식은 알려진 길만 막고, 다른 길은 그대로 둡니다.",
+            "mark": [
+              6
+            ]
+          }
+        ]
+      },
+      "body": [
+        "가장 먼저 떠오르는 방어는 받은 이름에서 `../` 를 지우는 것입니다. 앞 카드의 `../../etc/passwd` 는 `etc/passwd` 가 되어 files 안에 머뭅니다. 그런데 `replace` 는 처음부터 끝까지 한 번만 훑습니다. `....//` 에서 가운데 `../` 를 지우면 남은 앞의 `..` 과 뒤의 `/` 가 이어져 `../` 가 다시 생깁니다.",
+        "`../../etc/passwd` 처럼 지금 폴더에서 출발하는 경로를 상대 경로, `/etc/passwd` 처럼 맨 위 폴더부터 적은 경로를 절대 경로라고 합니다. 파이썬의 `os.path.join` 은 뒤에 오는 조각이 절대 경로면 앞의 조각을 모두 버립니다. 그래서 `..` 이 하나도 없어도 밖으로 나갑니다. Java 의 `Path.resolve` 와 Node.js 의 `path.resolve` 도 이렇게 동작합니다.",
+        "길은 그 밖에도 있습니다. 윈도에서는 `\\` 도 폴더를 나누는 글자라서 `..\\` 로 올라갈 수 있습니다. `%2e%2e%2f` 는 `../` 를 URL 인코딩한 글자입니다. 검사를 먼저 하고 디코딩을 나중에 하면, 검사를 지난 뒤에야 `../` 로 바뀝니다. 나쁜 모양을 하나씩 찾아 지우는 방식으로는 이런 길을 다 막지 못합니다."
+      ],
+      "ask": "`../` 를 지우는 것만으로 경로 조작을 막을 수 없는 이유를 설명해 주세요.",
+      "answer": "지우는 방식은 알려진 모양만 막기 때문입니다. `....//` 처럼 겹쳐 쓰면 한 번 지운 뒤에 `../` 가 다시 생깁니다. `/etc/passwd` 같은 절대 경로를 보내면 `os.path.join` 이 앞의 폴더를 버려서 `..` 없이도 밖으로 나갑니다. 윈도의 `..\\` 나 인코딩한 글자처럼 다른 모양도 있습니다.",
+      "checks": [
+        "겹쳐 쓰면 지운 뒤 `../` 가 다시 생긴다",
+        "절대 경로를 이어 붙이면 앞 폴더가 버려진다",
+        "나쁜 모양 찾기로는 모든 길을 막지 못한다"
+      ],
+      "terms": [
+        {
+          "term": "relative path",
+          "note": "지금 폴더에서 출발해 적은 경로"
+        },
+        {
+          "term": "absolute path",
+          "note": "맨 위 폴더 `/` 부터 적은 경로"
+        },
+        {
+          "term": "URL encoding",
+          "note": "글자를 `%` 와 16진수 두 자리로 바꿔 적는 방법"
+        }
+      ]
+    },
+    {
+      "title": "올린 파일의 이름은 왜 위험한가요?",
+      "summary": "파일 이름도 사용자가 보낸 글자입니다. 그대로 저장하지 않고 서버가 새 이름을 짓습니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "민수와 지영이 photo.jpg 를, 공격자가 ../app.py 와 page.html 을 올린다. 이름 그대로 저장하면 민수의 사진이 덮어써지고, 서버 코드가 덮어써지고, 스크립트가 실행된다. 새 이름을 지으면 두 사진이 따로 남고, 확장자를 jpg 와 png 로 정하면 나머지 둘은 거절된다.",
+        "columns": [
+          "보낸 사람",
+          "파일 이름",
+          "결과"
+        ],
+        "rows": [
+          [
+            "민수",
+            "photo.jpg",
+            "uploads에 저장"
+          ],
+          [
+            "지영",
+            "photo.jpg",
+            "민수 것을 덮어씀"
+          ],
+          [
+            "공격자",
+            "../app.py",
+            "서버 코드 덮어씀"
+          ],
+          [
+            "공격자",
+            "page.html",
+            "스크립트 실행"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "민수가 photo.jpg 를 올립니다. 그 이름 그대로 uploads 에 저장됩니다.",
+            "rows_shown": 1,
+            "mark": [
+              "r0"
+            ]
+          },
+          {
+            "caption": "지영이 같은 이름으로 올리면 민수의 사진이 덮어써집니다.",
+            "rows_shown": 2,
+            "mark": [
+              "r1"
+            ]
+          },
+          {
+            "caption": "이름에 ../ 를 넣으면 uploads 한 칸 위의 서버 코드를 덮어씁니다.",
+            "rows_shown": 3,
+            "mark": [
+              "r2"
+            ],
+            "speak": "이름에 점 점 빗금을 넣으면 uploads 폴더 한 칸 위의 서버 코드를 덮어씁니다."
+          },
+          {
+            "caption": "웹 페이지 파일을 올리면 우리 주소에서 그 안의 스크립트가 돕니다.",
+            "rows_shown": 4,
+            "mark": [
+              "r3"
+            ]
+          },
+          {
+            "caption": "받은 이름 대신 새 이름을 지으면 두 사진이 따로 남습니다.",
+            "mark": [
+              "r0c2",
+              "r1c2"
+            ],
+            "set": {
+              "r0c2": "3f9c….jpg 저장",
+              "r1c2": "b07e….jpg 저장"
+            }
+          },
+          {
+            "caption": "확장자를 jpg 와 png 만 받으면 남은 두 파일은 거절됩니다.",
+            "mark": [
+              "r2c2",
+              "r3c2"
+            ],
+            "set": {
+              "r2c2": "거절",
+              "r3c2": "거절"
+            }
+          }
+        ]
+      },
+      "body": [
+        "파일을 올리면 브라우저는 내용과 함께 이름도 보냅니다. Flask 에서는 `request.files[\"file\"].filename` 에 담기는 값입니다. 브라우저는 보통 `photo.jpg` 처럼 이름만 실어 보냅니다. 하지만 요청은 브라우저 없이도 만들 수 있어서, `curl -F \"file=@a.txt;filename=../app.py\" http://localhost:5000/upload` 한 줄이면 이름을 마음대로 적습니다. 올린 파일을 `/srv/uploads` 에 두는 서버라면 이 이름은 `/srv/app.py` 를 가리킵니다.",
+        "그래서 받은 이름은 저장할 때 쓰지 않습니다. 파이썬의 `uuid.uuid4().hex` 는 겹칠 걱정이 거의 없는 32자리 무작위 16진수 글자를 만듭니다. 이것으로 새 이름을 짓고, 원래 이름은 DB에 따로 적어 화면에 보여 줄 때만 씁니다. Werkzeug 의 `secure_filename` 처럼 이름을 걸러 주는 함수도 있습니다. 다만 영어 글자와 숫자, `_`, `.`, `-` 밖의 글자를 지워서 한글 이름은 거의 남지 않습니다.",
+        "확장자는 사진이라면 `.jpg` 와 `.png` 처럼 정해 둔 것만 받습니다. 웹 페이지 파일이 우리 주소에서 열리면 그 안의 스크립트가 우리 사이트의 것처럼 돌기 때문입니다. 올린 파일은 코드를 실행하는 폴더 밖에 둡니다. 내려줄 때는 `Content-Disposition: attachment` 헤더를 붙여, 브라우저가 페이지로 열지 않고 내려받게 합니다."
+      ],
+      "ask": "업로드한 파일 이름을 그대로 쓰면 무엇이 위험하고, 어떻게 저장해야 하나요?",
+      "answer": "파일 이름은 사용자가 마음대로 적어 보낼 수 있는 값입니다. 그대로 쓰면 `../` 로 폴더 밖 파일을 덮어쓰거나, 같은 이름으로 남의 파일을 지울 수 있습니다. 그래서 저장할 이름은 서버가 무작위로 새로 짓고, 원래 이름은 DB에 따로 적습니다. 확장자는 정해 둔 것만 받고, 파일은 코드가 실행되지 않는 곳에 둡니다.",
+      "checks": [
+        "파일 이름도 사용자가 바꿀 수 있는 입력이다",
+        "저장할 이름은 서버가 새로 짓는다",
+        "확장자는 정해 둔 것만 받는다"
+      ],
+      "terms": [
+        {
+          "term": "file upload",
+          "note": "사용자의 파일을 서버로 올리는 일"
+        },
+        {
+          "term": "file extension",
+          "note": "이름 끝의 `.jpg` 처럼 파일 종류를 나타내는 부분"
+        },
+        {
+          "term": "overwrite",
+          "note": "있던 파일 위에 새 내용을 덮어쓰기"
+        },
+        {
+          "term": "attachment",
+          "note": "화면에 열지 말고 내려받을 파일로 주라는 표시"
+        }
+      ]
+    },
+    {
+      "title": "경로 조작은 어떻게 막나요?",
+      "summary": "경로를 끝까지 푼 뒤 허락한 폴더 안인지 확인합니다. 경로 대신 번호를 받으면 더 안전합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "받은 이름을 붙인 경로를 resolve 로 끝까지 푼 뒤, 허락한 폴더 안인지 is_relative_to 로 확인하는 코드. cat.png 는 /srv/files/cat.png 가 되어 열린다. ../../etc/passwd 와 /etc/passwd 는 둘 다 /etc/passwd 가 되어 거절된다.",
+        "name": "safe_download.py",
+        "lines": [
+          "from pathlib import Path",
+          "",
+          "BASE = Path(\"/srv/files\").resolve()",
+          "",
+          "def open_user_file(name):",
+          "    path = (BASE / name).resolve()",
+          "    if not path.is_relative_to(BASE):",
+          "        raise PermissionError(name)",
+          "    return path.open(\"rb\")"
+        ],
+        "scenes": [
+          {
+            "caption": "허락할 폴더를 정하고, 그 경로도 미리 끝까지 풀어 둡니다.",
+            "mark": [
+              3
+            ]
+          },
+          {
+            "caption": "받은 이름을 붙이고, 점 두 개와 링크를 모두 풀어 진짜 경로를 구합니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "cat.png"
+              },
+              {
+                "label": "푼 경로",
+                "value": "/srv/files/cat.png"
+              }
+            ]
+          },
+          {
+            "caption": "files 폴더 안이므로 검사를 지나 파일을 엽니다.",
+            "mark": [
+              7,
+              9
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "cat.png"
+              },
+              {
+                "label": "푼 경로",
+                "value": "/srv/files/cat.png"
+              },
+              {
+                "label": "결과",
+                "value": "열기"
+              }
+            ]
+          },
+          {
+            "caption": "../../etc/passwd 는 풀고 나면 /etc/passwd 가 됩니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "../../etc/passwd"
+              },
+              {
+                "label": "푼 경로",
+                "value": "/etc/passwd"
+              }
+            ],
+            "speak": "위로 두 번 올라가는 그 이름은 풀고 나면 맨 위 폴더 아래 이티씨 패스워드가 됩니다."
+          },
+          {
+            "caption": "files 폴더 안이 아니므로 열지 않고 오류를 냅니다.",
+            "mark": [
+              7,
+              8
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "../../etc/passwd"
+              },
+              {
+                "label": "푼 경로",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "결과",
+                "value": "거절"
+              }
+            ]
+          },
+          {
+            "caption": "맨 위 폴더부터 적은 이름도 같은 검사에 걸려 거절됩니다.",
+            "mark": [
+              6,
+              7,
+              8
+            ],
+            "side": [
+              {
+                "label": "받은 이름",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "푼 경로",
+                "value": "/etc/passwd"
+              },
+              {
+                "label": "결과",
+                "value": "거절"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "둘째 카드처럼 나쁜 모양을 찾아 지우면 늘 빈틈이 남습니다. 그래서 거꾸로, 다 만든 경로가 실제로 어디를 가리키는지 확인합니다. 파이썬의 `resolve()` 는 `..` 을 모두 풀고, 다른 파일을 가리키는 심볼릭 링크도 따라가서 진짜 경로를 돌려줍니다. 이렇게 다 풀어 낸 경로를 정규 경로라고 부릅니다. 이 경로가 허락한 폴더 안에 있을 때만 엽니다. 이 코드는 글자를 지우지 않으니 `....//` 는 점 네 개짜리 폴더 이름일 뿐이라 files 안에 머뭅니다. `../` 나 절대 경로는 풀고 나면 밖을 가리켜 같은 검사에 걸립니다.",
+        "폴더 안인지 볼 때 글자 앞부분을 견주면 틀립니다. `startswith(\"/srv/files\")` 는 `/srv/files_old/key.pem` 도 통과시킵니다. `is_relative_to()` 는 폴더 단위로 견주므로 이런 실수가 없고, 파이썬 3.9부터 쓸 수 있습니다. Flask 의 `send_from_directory` 처럼 프레임워크가 이 검사를 해 주는 함수가 있으면 그것을 씁니다.",
+        "더 단단한 방법은 경로를 받지 않는 것입니다. 주소로는 `/download?id=42` 처럼 번호만 받고, 번호에 맞는 파일 이름은 DB에서 찾습니다. 그 파일을 볼 권한이 있는지는 따로 확인합니다. 서버 프로그램은 필요한 폴더만 읽을 수 있는 계정으로 돌리는데, 이것을 최소 권한이라고 합니다. 검사에 구멍이 있어도 읽을 수 있는 파일이 적으면 피해가 줄어듭니다."
+      ],
+      "ask": "사용자가 보낸 이름으로 파일을 열 때 경로 조작을 어떻게 막는지 설명해 주세요.",
+      "answer": "받은 이름을 붙인 경로를 `..` 과 링크까지 모두 푼 진짜 경로로 바꾼 뒤, 그 경로가 허락한 폴더 안에 있을 때만 엽니다. 이때 글자 앞부분이 아니라 폴더 단위로 견줍니다. 더 좋게는 경로 대신 번호를 받아 DB에서 파일을 찾고, 서버는 필요한 폴더만 읽을 수 있는 계정으로 돌립니다.",
+      "checks": [
+        "경로를 끝까지 푼 뒤 허락한 폴더 안인지 확인한다",
+        "글자 앞부분 비교는 비슷한 이름의 폴더를 통과시킨다",
+        "경로 대신 번호를 받거나 권한을 줄인다"
+      ],
+      "terms": [
+        {
+          "term": "canonical path",
+          "note": "`..` 과 링크를 모두 풀어 낸 진짜 경로"
+        },
+        {
+          "term": "symbolic link",
+          "note": "다른 파일이나 폴더를 가리키는 파일"
+        },
+        {
+          "term": "least privilege",
+          "note": "일에 꼭 필요한 만큼만 권한을 주는 것"
+        }
+      ]
+    }
+  ]
+}

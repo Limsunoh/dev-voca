@@ -1,0 +1,546 @@
+{
+  "slug": "dependency-vulnerabilities",
+  "code": "B71",
+  "area": "security",
+  "title": "라이브러리 취약점",
+  "summary": "가져다 쓴 남의 코드에 구멍이 있을 때 할 일",
+  "words": [
+    "supply chain",
+    "lock file"
+  ],
+  "sources": [
+    "Apache Log4j Security Vulnerabilities 페이지(CVE-2021-44228)",
+    "CVE 프로그램 웹사이트(cve.org), FIRST: CVSS v3.1 Specification",
+    "GitHub Advisory Database의 urllib3 CVE-2023-43804 항목, urllib3 2.0.6 릴리스 노트",
+    "requests, Flask의 설치 요구 사항(PyPI 패키지 정보)",
+    "GitHub 문서: Dependabot options reference(.github/dependabot.yml, directory 는 저장소 맨 위 기준), About Dependabot security updates",
+    "npm 블로그: crossenv malware on the npm registry (2017)",
+    "npm 문서: scripts, npm install --ignore-scripts, npm ci, npm audit",
+    "PyPA pip-audit 저장소 README",
+    "npm 문서: config 의 ignore-scripts(기본값 false)"
+  ],
+  "cards": [
+    {
+      "title": "남이 만든 라이브러리도 내 코드인가요?",
+      "summary": "내가 고른 라이브러리가 다른 라이브러리를 또 데려옵니다. 그중 하나에 취약점이 있어도 내 앱이 위험해집니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "내 앱 아래에 내가 적은 requests와 flask가 있다. requests는 urllib3와 certifi를, flask는 Jinja2를 데려온다. urllib3에 취약점이 알려지면 requests를 거쳐 내 앱까지 위험해진다. 실제로 딸려 오는 패키지는 더 많지만 몇 개만 그렸다.",
+        "nodes": [
+          {
+            "id": "app",
+            "label": "내 앱",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "requests",
+            "label": "requests",
+            "x": 28,
+            "y": 25
+          },
+          {
+            "id": "flask",
+            "label": "flask",
+            "x": 72,
+            "y": 25
+          },
+          {
+            "id": "urllib3",
+            "label": "urllib3",
+            "x": 12,
+            "y": 50
+          },
+          {
+            "id": "certifi",
+            "label": "certifi",
+            "x": 40,
+            "y": 50
+          },
+          {
+            "id": "jinja2",
+            "label": "Jinja2",
+            "x": 72,
+            "y": 50
+          }
+        ],
+        "edges": [
+          {
+            "id": "app-requests",
+            "from": "app",
+            "to": "requests"
+          },
+          {
+            "id": "app-flask",
+            "from": "app",
+            "to": "flask"
+          },
+          {
+            "id": "requests-urllib3",
+            "from": "requests",
+            "to": "urllib3"
+          },
+          {
+            "id": "requests-certifi",
+            "from": "requests",
+            "to": "certifi"
+          },
+          {
+            "id": "flask-jinja2",
+            "from": "flask",
+            "to": "jinja2"
+          }
+        ],
+        "directed": true,
+        "scenes": [
+          {
+            "caption": "내 앱이 쓰겠다고 적은 라이브러리는 requests와 flask 둘입니다.",
+            "hide": [
+              "urllib3",
+              "certifi",
+              "jinja2"
+            ],
+            "mark": [
+              "requests",
+              "flask"
+            ]
+          },
+          {
+            "caption": "requests는 설치될 때 urllib3와 certifi를 데려옵니다.",
+            "show": [
+              "urllib3",
+              "certifi"
+            ],
+            "mark": [
+              "urllib3",
+              "certifi",
+              "requests-urllib3",
+              "requests-certifi"
+            ]
+          },
+          {
+            "caption": "flask는 Jinja2를 데려옵니다. 이렇게 딸려 온 것을 간접 의존성이라고 합니다.",
+            "show": [
+              "jinja2"
+            ],
+            "mark": [
+              "jinja2",
+              "flask-jinja2"
+            ]
+          },
+          {
+            "caption": "urllib3에 취약점이 알려졌습니다. 내가 이름을 적은 적이 없는 패키지입니다.",
+            "set": {
+              "urllib3": "urllib3 취약"
+            },
+            "mark": [
+              "urllib3"
+            ]
+          },
+          {
+            "caption": "내 앱은 requests를 거쳐 urllib3를 부릅니다. 그래서 내 앱도 위험할 수 있습니다.",
+            "mark": [
+              "app",
+              "requests",
+              "urllib3",
+              "app-requests",
+              "requests-urllib3"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "요즘 웹 앱은 보통 코드의 대부분을 남이 만든 라이브러리에서 가져옵니다. `requirements.txt` 나 `package.json` 에 내가 적는 것은 그중 일부입니다. 적은 라이브러리에 다른 라이브러리가 필요하면 그것도 함께 설치됩니다. 내가 적은 것을 직접 의존성, 딸려 온 것을 간접 의존성이라고 부릅니다. requests 하나만 적어도 urllib3, certifi, idna 같은 것이 같이 깔립니다.",
+        "취약점은 공격자가 악용할 수 있는 결함입니다. 라이브러리 코드는 내 앱 안에서 내 코드와 똑같은 권한으로 돌아갑니다. 그러니 거기 있는 결함은 곧 내 앱의 결함이 됩니다. 간접 의존성은 이름조차 모르는 경우가 많아 놓치기 쉽습니다. `pip show requests` 의 Requires 줄이나 `npm ls --all` 로 무엇이 딸려 왔는지 확인할 수 있습니다.",
+        "2021년 12월 Java 로그 라이브러리인 Log4j 2에서 Log4Shell이라는 취약점이 알려졌습니다. 로그에 특별한 문자열 하나가 남기만 해도 서버가 밖의 코드를 받아 실행할 수 있었습니다. Log4j를 직접 적은 적이 없는 회사도 많았습니다. 그래서 다른 라이브러리를 따라 들어와 있는지부터 찾아야 했습니다."
+      ],
+      "ask": "직접 의존성과 간접 의존성을 설명하고, 왜 둘 다 챙겨야 하는지 말해 주세요.",
+      "answer": "직접 의존성은 내가 설정 파일에 이름을 적은 라이브러리이고, 간접 의존성은 그 라이브러리가 필요로 해서 딸려 온 것입니다. 둘 다 내 앱 안에서 내 코드처럼 실행되니, 어느 쪽에 취약점이 있어도 내 앱이 공격받을 수 있습니다. Log4Shell 때도 Log4j를 직접 쓰지 않은 곳이 많이 영향을 받았습니다.",
+      "checks": [
+        "직접 의존성은 내가 적은 것이다",
+        "간접 의존성은 라이브러리가 데려온 것이다",
+        "라이브러리 코드도 내 앱 안에서 실행된다"
+      ],
+      "terms": [
+        {
+          "term": "dependency",
+          "note": "내 코드가 돌아가려면 있어야 하는 다른 코드"
+        },
+        {
+          "term": "transitive dependency",
+          "note": "라이브러리가 데려온 라이브러리"
+        },
+        {
+          "term": "vulnerability",
+          "note": "공격자가 악용할 수 있는 결함"
+        }
+      ]
+    },
+    {
+      "title": "취약점은 어떻게 알게 되나요?",
+      "summary": "취약점마다 번호가 붙어 DB에 모입니다. 검사 도구가 내 패키지 버전을 그 DB와 대조해 알려 줍니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "requirements.txt에 flask 2.3.3, requests 2.31.0, urllib3 2.0.5가 적혀 있다. 검사 도구가 취약점 DB에서 urllib3를 찾아 CVE-2023-43804를 확인한다. 걸린 버전 2.0.0부터 2.0.5 안에 내 버전이 들어가므로 알림을 띄우고, 고친 버전 2.0.6을 알려 준다.",
+        "name": "requirements.txt",
+        "lines": [
+          "flask==2.3.3",
+          "requests==2.31.0",
+          "urllib3==2.0.5"
+        ],
+        "scenes": [
+          {
+            "caption": "검사 도구가 파일에서 패키지 이름과 버전을 읽습니다.",
+            "mark": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "caption": "취약점 DB에서 urllib3를 찾습니다. 공개된 취약점마다 붙는 CVE 번호가 나옵니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "찾은 번호",
+                "value": "CVE-2023-43804"
+              }
+            ]
+          },
+          {
+            "caption": "2.0 계열에서 이 취약점이 있는 버전은 2.0.0부터 2.0.5까지입니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "찾은 번호",
+                "value": "CVE-2023-43804"
+              },
+              {
+                "label": "걸린 버전",
+                "value": "2.0.0 ~ 2.0.5"
+              }
+            ]
+          },
+          {
+            "caption": "내 버전 2.0.5가 범위에 들어가므로 알림을 띄웁니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "찾은 번호",
+                "value": "CVE-2023-43804"
+              },
+              {
+                "label": "걸린 버전",
+                "value": "2.0.0 ~ 2.0.5"
+              },
+              {
+                "label": "내 버전",
+                "value": "2.0.5, 걸림"
+              }
+            ]
+          },
+          {
+            "caption": "어느 버전에서 고쳐졌는지도 함께 알려 줍니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "찾은 번호",
+                "value": "CVE-2023-43804"
+              },
+              {
+                "label": "걸린 버전",
+                "value": "2.0.0 ~ 2.0.5"
+              },
+              {
+                "label": "내 버전",
+                "value": "2.0.5, 걸림"
+              },
+              {
+                "label": "고친 버전",
+                "value": "2.0.6"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "취약점이 공개되면 보통 CVE(Common Vulnerabilities and Exposures) 번호가 붙습니다. `CVE-2023-43804` 처럼 연도와 일련번호로 되어 있어서, 같은 문제를 모두가 같은 이름으로 부를 수 있습니다. 얼마나 심각한지는 CVSS(Common Vulnerability Scoring System)라는 기준에 따라 0~10점으로 적는 경우가 많습니다.",
+        "이런 정보는 GitHub Advisory Database 같은 취약점 DB에 모입니다. 어느 패키지의 어느 버전들이 문제인지, 몇 버전에서 고쳐졌는지가 함께 적힙니다. 한 패키지에 여러 건이 걸려 있기도 합니다. `npm audit`, Python의 `pip-audit`, GitHub의 Dependabot 알림이 내 프로젝트의 버전을 이 DB와 대조합니다.",
+        "도구는 이름과 버전만 비교합니다. 내 코드가 문제 되는 기능을 실제로 쓰는지는 모릅니다. 그림의 취약점은 `Cookie` 헤더를 직접 넣은 요청이 다른 사이트로 넘겨질 때 그 값이 따라가는 문제입니다. 쿠키 헤더를 손으로 넣는 일이 없다면 급하지 않을 수 있습니다. 아직 공개되지 않은 취약점은 어느 도구도 찾지 못합니다."
+      ],
+      "ask": "라이브러리 취약점을 어떻게 알아차리는지 설명해 주세요.",
+      "answer": "공개된 취약점에는 CVE 번호가 붙고, 영향을 받는 버전과 고친 버전이 취약점 DB에 정리됩니다. npm audit, pip-audit, Dependabot 같은 도구가 내 프로젝트의 패키지 이름과 버전을 이 DB와 대조해 알려 줍니다. 다만 도구는 버전만 비교하므로, 내 코드가 그 기능을 실제로 쓰는지는 따로 확인해야 합니다.",
+      "checks": [
+        "CVE 번호와 취약점 DB를 말했다",
+        "도구가 패키지 이름과 버전을 대조한다",
+        "실제로 그 기능을 쓰는지는 도구가 모른다"
+      ],
+      "terms": [
+        {
+          "term": "CVE",
+          "note": "공개된 취약점마다 붙는 번호"
+        },
+        {
+          "term": "CVSS",
+          "note": "취약점의 심각도를 0~10점으로 매기는 기준"
+        },
+        {
+          "term": "audit",
+          "note": "점검하기, 검사하기"
+        }
+      ]
+    },
+    {
+      "title": "업데이트는 언제, 어떻게 하나요?",
+      "summary": "급한 보안 수정은 따로 곧바로 올리고, 나머지는 정해 둔 주기로 조금씩 올립니다. 올린 뒤에는 테스트로 확인합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "저장소의 .github 폴더에 둔 Dependabot 설정 파일. 맨 위 폴더의 pip 패키지를 매주 확인하고, 열린 PR은 다섯 개까지 둔다. 보안 업데이트는 주기와 상관없이 알림이 뜰 때 오고, 테스트를 통과한 PR만 합친다.",
+        "name": ".github/dependabot.yml",
+        "lines": [
+          "version: 2",
+          "updates:",
+          "  - package-ecosystem: \"pip\"",
+          "    directory: \"/\"",
+          "    schedule:",
+          "      interval: \"weekly\"",
+          "    open-pull-requests-limit: 5"
+        ],
+        "scenes": [
+          {
+            "caption": "저장소의 .github 폴더에 이 파일을 두면 GitHub의 Dependabot이 읽습니다.",
+            "mark": [
+              1,
+              2
+            ]
+          },
+          {
+            "caption": "저장소 맨 위 폴더에서 pip로 설치하는 패키지를 살핍니다.",
+            "mark": [
+              3,
+              4
+            ],
+            "side": [
+              {
+                "label": "살필 것",
+                "value": "/ 의 pip 패키지"
+              }
+            ]
+          },
+          {
+            "caption": "일주일에 한 번 새 버전이 나왔는지 확인합니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "살필 것",
+                "value": "/ 의 pip 패키지"
+              },
+              {
+                "label": "확인 주기",
+                "value": "매주"
+              }
+            ]
+          },
+          {
+            "caption": "새 버전마다 합쳐 달라는 요청인 PR을 만듭니다. 열린 것은 다섯 개까지만 둡니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "살필 것",
+                "value": "/ 의 pip 패키지"
+              },
+              {
+                "label": "확인 주기",
+                "value": "매주"
+              },
+              {
+                "label": "열린 PR",
+                "value": "5개까지"
+              }
+            ]
+          },
+          {
+            "caption": "보안 업데이트를 켜 두면, 알림이 뜰 때 이 주기를 기다리지 않고 PR이 옵니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "살필 것",
+                "value": "/ 의 pip 패키지"
+              },
+              {
+                "label": "확인 주기",
+                "value": "매주"
+              },
+              {
+                "label": "열린 PR",
+                "value": "5개까지"
+              },
+              {
+                "label": "보안 수정",
+                "value": "알림 즉시 PR"
+              }
+            ]
+          },
+          {
+            "caption": "어느 PR이든 테스트가 통과한 것만 합칩니다.",
+            "mark": [],
+            "side": [
+              {
+                "label": "살필 것",
+                "value": "/ 의 pip 패키지"
+              },
+              {
+                "label": "확인 주기",
+                "value": "매주"
+              },
+              {
+                "label": "열린 PR",
+                "value": "5개까지"
+              },
+              {
+                "label": "보안 수정",
+                "value": "알림 즉시 PR"
+              },
+              {
+                "label": "합치는 조건",
+                "value": "테스트 통과"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "알림이 오면 먼저 고친 버전까지 얼마나 건너뛰는지 확인합니다. 앞 카드의 urllib3는 2.0.5에서 2.0.6으로 마지막 자리만 바뀝니다. 이렇게 고치기만 한 작은 업데이트를 패치라고 하며, 보통 부담 없이 올립니다. 맨 앞자리가 바뀌면 예전 코드가 안 돌게 되는 변경이 들어 있을 수 있어, 바뀐 점을 적은 문서부터 읽습니다.",
+        "간접 의존성은 내 파일에 없어서 고칠 자리가 마땅치 않습니다. 그것을 데려온 라이브러리의 새 버전이 고친 버전을 쓰면 그 라이브러리를 올립니다. 그런 버전이 없으면 고친 버전을 내 파일에 직접 적어 고정합니다. requests 2.31.0은 3.0 미만의 urllib3를 받아 주므로, 내 파일에 `urllib3>=2.0.6` 을 적어 넣어도 requests와 함께 설치됩니다.",
+        "알림이 여럿이면 심각도가 높고, 밖에서 온 요청이 닿고, 문제 되는 기능을 실제로 쓰는 것부터 올립니다. 그림처럼 Dependabot이 정해 둔 주기로 PR(Pull Request, 합쳐 달라는 요청)을 만들어 주면 평소에 조금씩 올릴 수 있습니다. 그래야 급한 수정이 나왔을 때 건너뛸 버전이 적습니다. 어느 경우든 테스트로 깨진 곳이 없는지 확인한 뒤 배포합니다."
+      ],
+      "ask": "취약점 알림을 받았을 때 업데이트를 어떤 순서와 방법으로 하는지 설명해 주세요.",
+      "answer": "먼저 고친 버전까지 얼마나 바뀌는지 확인합니다. 마지막 자리만 바뀌는 패치면 보통 곧바로 올리고, 맨 앞자리가 바뀌면 바뀐 점을 읽고 코드를 고칩니다. 간접 의존성은 그것을 데려온 라이브러리를 올리거나 고친 버전을 직접 고정합니다. 알림이 여럿이면 심각하고 실제로 닿는 것부터 올리고, 테스트를 통과한 뒤 배포합니다. 평소에 조금씩 올려 두면 급할 때 빨리 올릴 수 있습니다.",
+      "checks": [
+        "고친 버전까지 얼마나 바뀌는지 확인한다",
+        "간접 의존성을 올리는 두 방법을 말했다",
+        "올린 뒤 테스트로 확인한다"
+      ],
+      "terms": [
+        {
+          "term": "patch",
+          "note": "고치기만 한 작은 업데이트"
+        },
+        {
+          "term": "pull request",
+          "note": "내 변경을 합쳐 달라는 요청"
+        },
+        {
+          "term": "breaking change",
+          "note": "예전 코드가 안 돌게 되는 변경"
+        }
+      ]
+    },
+    {
+      "title": "이름이 비슷한 가짜 패키지는 무엇인가요?",
+      "summary": "인기 패키지와 한 글자쯤 다른 이름으로 나쁜 코드를 올려 두고, 개발자의 오타를 기다리는 공격입니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "공격자가 npm에 crossenv를 올린다. 개발자가 cross-env 대신 crossenv를 설치하면 설치 스크립트가 돌아 환경 변수를 공격자에게 보낸다. 진짜 cross-env도 함께 깔려 겉으로는 문제가 없다.",
+        "actors": [
+          "공격자",
+          "npm",
+          "내 컴퓨터"
+        ],
+        "scenes": [
+          {
+            "caption": "공격자가 npm에 crossenv를 올립니다. 진짜 패키지 이름은 cross-env입니다.",
+            "send": [
+              {
+                "from": "공격자",
+                "to": "npm",
+                "label": "crossenv 올리기"
+              }
+            ]
+          },
+          {
+            "caption": "개발자가 하이픈 하나를 빼먹고 설치 명령을 칩니다.",
+            "send": [
+              {
+                "from": "내 컴퓨터",
+                "to": "npm",
+                "label": "crossenv 주세요"
+              }
+            ]
+          },
+          {
+            "caption": "npm은 그 이름의 패키지를 그대로 내려 줍니다.",
+            "send": [
+              {
+                "from": "npm",
+                "to": "내 컴퓨터",
+                "label": "crossenv"
+              }
+            ]
+          },
+          {
+            "caption": "설치하는 동안 패키지에 적힌 스크립트가 저절로 실행됩니다.",
+            "mark": [
+              "내 컴퓨터"
+            ]
+          },
+          {
+            "caption": "스크립트가 환경 변수를 공격자에게 보냅니다. 토큰이나 비밀번호가 들어 있을 수 있습니다.",
+            "send": [
+              {
+                "from": "내 컴퓨터",
+                "to": "공격자",
+                "label": "환경 변수 전부"
+              }
+            ]
+          },
+          {
+            "caption": "진짜 cross-env도 같이 깔려서, 겉으로는 잘 돌아갑니다.",
+            "mark": [
+              "내 컴퓨터"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "인기 패키지와 이름이 비슷한 가짜를 올려 두고 개발자의 오타를 기다리는 공격을 타이포스쿼팅이라고 합니다. 2017년 npm에 cross-env를 흉내 낸 crossenv가 올라온 일이 그림의 예입니다. Python 패키지 저장소인 PyPI에서도 비슷한 일이 여러 번 있었습니다. 남의 코드가 내 앱으로 들어오는 길을 노린다는 뜻에서 공급망 공격의 하나로 꼽습니다.",
+        "설치만 해도 코드가 돌 수 있다는 점이 위험을 키웁니다. npm은 기본 설정에서 패키지에 적힌 `postinstall` 같은 스크립트를 설치할 때 실행합니다. Python도 소스로 배포된 패키지는 설치하면서 그 안의 코드를 실행할 수 있습니다. 앱을 켜기도 전에 개발자 컴퓨터나 CI(Continuous Integration, 코드를 합칠 때마다 검사하는 자동 과정) 서버의 비밀값이 빠져나갈 수 있습니다.",
+        "패키지 이름은 공식 문서에서 복사해 붙입니다. 처음 들이는 패키지는 내려받은 수, 연결된 저장소, 올린 사람을 확인합니다. 설치된 모든 패키지의 정확한 버전을 적어 둔 잠금 파일(`package-lock.json` 등)을 저장소에 올려 두면, 확인을 마친 그 버전이 그대로 다시 설치됩니다. 설치 스크립트가 필요 없는 프로젝트라면 `npm install --ignore-scripts` 로 실행을 막을 수 있습니다."
+      ],
+      "ask": "타이포스쿼팅이 무엇이고 어떻게 막는지 설명해 주세요.",
+      "answer": "인기 패키지와 이름이 비슷한 가짜 패키지를 올려 두고 개발자의 오타를 노리는 공격입니다. npm의 crossenv가 예입니다. 설치할 때 스크립트가 실행될 수 있어서, 깔기만 해도 환경 변수 같은 비밀값이 빠져나갈 수 있습니다. 이름은 공식 문서에서 복사하고, 처음 쓰는 패키지는 내려받은 수와 저장소를 확인하고, 잠금 파일을 커밋해 막습니다.",
+      "checks": [
+        "비슷한 이름으로 오타를 노린다",
+        "설치만 해도 스크립트가 실행될 수 있다",
+        "이름 복사나 출처 확인 같은 막는 법을 말했다"
+      ],
+      "terms": [
+        {
+          "term": "typosquatting",
+          "note": "오타를 노려 비슷한 이름을 쓰는 공격"
+        },
+        {
+          "term": "environment variable",
+          "note": "프로그램 밖에서 넣어 주는 설정 값"
+        },
+        {
+          "term": "CI",
+          "note": "코드를 합칠 때마다 검사하는 자동 과정"
+        }
+      ]
+    }
+  ]
+}
