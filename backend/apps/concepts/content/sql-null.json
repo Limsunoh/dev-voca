@@ -1,0 +1,446 @@
+{
+  "slug": "sql-null",
+  "code": "A55",
+  "area": "database",
+  "title": "NULL은 왜 헷갈릴까",
+  "summary": "모르는 값이 섞이면 비교와 합계가 어떻게 달라질까",
+  "words": [
+    "count",
+    "sum"
+  ],
+  "sources": [
+    "ISO/IEC 9075-2 SQL/Foundation: null value, truth value unknown, COALESCE",
+    "PostgreSQL 문서: Comparison Functions and Operators, Aggregate Functions, Conditional Expressions, Subquery Expressions",
+    "MySQL 문서: Working with NULL Values, Flow Control Functions",
+    "Oracle Database SQL Language Reference: Nulls, NVL",
+    "SQLite 문서: NULL Handling in SQLite Versus Other Database Engines",
+    "그림과 본문의 비교·집계·COALESCE 결과(= NULL 은 0행, NOT IN (2, NULL) 은 0행, COUNT 4와 3, 평균 80과 60, 모두 NULL 인 두 행에서 COUNT(*) 2와 COUNT(score) 0)는 Python sqlite3 로 실행해 확인함"
+  ],
+  "cards": [
+    {
+      "title": "NULL은 어떤 값인가요?",
+      "summary": "아직 모르거나 없는 값을 적는 표시입니다. 0이나 빈 글자와 다르고, `IS NULL`로 찾습니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "민수는 전화번호가 있고, 지영은 NULL, 하늘은 빈 글자인 표. phone = NULL 로 검사하면 세 행 모두 알 수 없음이라 결과가 0행이다. phone IS NULL 로 검사하면 지영만 참이고 나머지는 거짓이다.",
+        "columns": [
+          "이름",
+          "phone",
+          "검사 결과"
+        ],
+        "rows": [
+          [
+            "민수",
+            "010-1111-2222",
+            ""
+          ],
+          [
+            "지영",
+            "NULL",
+            ""
+          ],
+          [
+            "하늘",
+            "'' (빈 글자)",
+            ""
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "회원 세 명입니다. 지영은 전화번호를 몰라서 NULL이 들어 있습니다.",
+            "mark": [
+              "r1c1"
+            ]
+          },
+          {
+            "caption": "하늘은 빈 글자를 넣었습니다. 없다는 것을 아는 값이라 NULL과 다릅니다.",
+            "mark": [
+              "r2c1"
+            ]
+          },
+          {
+            "caption": "phone = NULL 로 검사하면 세 행 모두 알 수 없음이 나옵니다.",
+            "mark": [
+              "c2"
+            ],
+            "set": {
+              "r0c2": "알 수 없음",
+              "r1c2": "알 수 없음",
+              "r2c2": "알 수 없음"
+            }
+          },
+          {
+            "caption": "WHERE는 참인 행만 남기므로 결과는 0행입니다.",
+            "mark": [
+              "c2"
+            ]
+          },
+          {
+            "caption": "phone IS NULL 로 검사하면 지영만 참이고 나머지는 거짓입니다.",
+            "mark": [
+              "r1"
+            ],
+            "set": {
+              "r0c2": "거짓",
+              "r1c2": "참",
+              "r2c2": "거짓"
+            }
+          }
+        ]
+      },
+      "body": [
+        "NULL은 칸에 값이 없다는 표시입니다. 아직 모르는 전화번호나 아직 없는 퇴사일처럼, 적을 값이 없을 때 씁니다. 0이나 빈 글자 `''`와는 다릅니다. 빈 글자는 비어 있다는 것을 아는 값이고, NULL은 무엇인지 모르는 상태입니다. 다만 Oracle은 빈 글자를 NULL로 저장합니다.",
+        "모르는 값과 무엇을 견주면 결과도 알 수 없습니다. 모르는 두 값이 같은지도 알 수 없어서 `NULL = NULL`도 참이 되지 못합니다. WHERE는 조건이 참인 행만 남깁니다. 그래서 `WHERE phone = NULL`은 오류 없이 0행을 돌려주고, 실수를 알아차리기 어렵습니다.",
+        "NULL인지 물을 때는 `IS NULL`, NULL이 아닌 것을 찾을 때는 `IS NOT NULL`을 씁니다. 이 둘은 참이나 거짓으로만 답합니다. 계산도 비슷해서 `1 + NULL`의 결과는 NULL입니다."
+      ],
+      "ask": "NULL이 무엇이고, 왜 `= NULL`로는 찾을 수 없는지 설명해 주세요.",
+      "answer": "NULL은 값을 모르거나 없다는 표시로, 0이나 빈 글자와 다릅니다. 모르는 값과 견주면 결과가 참도 거짓도 아닌 알 수 없음이 됩니다. WHERE는 참인 행만 남기므로 `= NULL`은 한 행도 찾지 못합니다. NULL인 행은 `IS NULL`로 찾습니다.",
+      "checks": [
+        "NULL은 0이나 빈 글자와 다르다",
+        "NULL과 견주면 알 수 없음이 된다",
+        "`IS NULL`과 `IS NOT NULL`로 찾는다"
+      ],
+      "terms": [
+        {
+          "term": "null",
+          "note": "값을 모르거나 없다는 표시"
+        },
+        {
+          "term": "empty string",
+          "note": "길이가 0인 글자 값"
+        }
+      ]
+    },
+    {
+      "title": "조건에 NULL이 섞이면 어떤 행이 빠지나요?",
+      "summary": "조건의 결과는 참, 거짓, 알 수 없음 셋입니다. WHERE는 참인 행만 남기고 나머지는 버립니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "민수 80점, 지영 NULL, 하늘 90점인 표에서 score <> 80 을 검사한다. 민수는 거짓, 하늘은 참, 지영은 알 수 없음이 되고, 참인 하늘만 결과에 남는다.",
+        "columns": [
+          "이름",
+          "score",
+          "score <> 80"
+        ],
+        "rows": [
+          [
+            "민수",
+            "80",
+            ""
+          ],
+          [
+            "지영",
+            "NULL",
+            ""
+          ],
+          [
+            "하늘",
+            "90",
+            ""
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "80점이 아닌 학생을 찾습니다. 지영은 아직 점수가 없습니다.",
+            "mark": [
+              "r1c1"
+            ]
+          },
+          {
+            "caption": "민수는 80점이라 거짓입니다.",
+            "mark": [
+              "r0c2"
+            ],
+            "set": {
+              "r0c2": "거짓"
+            }
+          },
+          {
+            "caption": "하늘은 90점이라 참입니다.",
+            "mark": [
+              "r2c2"
+            ],
+            "set": {
+              "r2c2": "참"
+            }
+          },
+          {
+            "caption": "지영은 점수를 모르니 알 수 없음입니다.",
+            "mark": [
+              "r1c2"
+            ],
+            "set": {
+              "r1c2": "알 수 없음"
+            }
+          },
+          {
+            "caption": "참인 하늘만 남습니다. 지영도 80점이 아닐 수 있지만 결과에서 빠집니다.",
+            "mark": [
+              "r2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "SQL의 조건식은 참과 거짓 말고 알 수 없음(UNKNOWN)이라는 결과를 하나 더 가집니다. 결과가 셋이라 3값 논리라고 부릅니다. WHERE는 거짓과 알 수 없음을 똑같이 버립니다. 그래서 `WHERE score <> 80`에는 점수가 없는 지영이 나오지 않습니다. 지영까지 보려면 `OR score IS NULL`을 덧붙입니다.",
+        "AND와 OR은 모르는 쪽이 무엇이든 답이 같으면 결과가 정해집니다. 거짓 AND 알 수 없음은 거짓이고, 참 OR 알 수 없음은 참입니다. 참 AND 알 수 없음은 알 수 없음으로 남습니다. NOT을 붙여도 알 수 없음은 그대로입니다.",
+        "이 규칙이 자주 말썽을 부리는 곳이 NOT IN입니다. `id NOT IN (1, NULL)`은 `id <> 1 AND id <> NULL`과 같습니다. 뒤쪽이 늘 알 수 없음이라 어떤 행도 참이 되지 못하고, 결과는 0행입니다. 쿼리 안에 넣은 쿼리인 서브쿼리가 돌려준 목록에 NULL이 하나만 있어도 똑같습니다. 서브쿼리에 `IS NOT NULL` 조건을 넣거나 `NOT EXISTS`로 바꿔 씁니다."
+      ],
+      "ask": "`NOT IN` 목록에 NULL이 섞이면 왜 결과가 비는지 설명해 주세요.",
+      "answer": "SQL 조건은 참, 거짓, 알 수 없음 셋 중 하나가 되고, WHERE는 참인 행만 남깁니다. `id NOT IN (1, NULL)`은 `id <> 1 AND id <> NULL`과 같은데, 뒤쪽이 늘 알 수 없음이라 전체가 참이 될 수 없습니다. 그래서 0행이 나옵니다. 서브쿼리에서 NULL을 빼거나 `NOT EXISTS`를 씁니다.",
+      "checks": [
+        "조건의 결과는 참, 거짓, 알 수 없음 셋이다",
+        "WHERE는 참인 행만 남긴다",
+        "`NOT IN` 목록에 NULL이 있으면 0행이 된다"
+      ],
+      "terms": [
+        {
+          "term": "three-valued logic",
+          "note": "참, 거짓, 알 수 없음 셋으로 따지는 논리"
+        },
+        {
+          "term": "unknown",
+          "note": "참도 거짓도 아닌 비교 결과"
+        },
+        {
+          "term": "subquery",
+          "note": "쿼리 안에 넣은 쿼리"
+        }
+      ]
+    },
+    {
+      "title": "COUNT와 AVG는 NULL을 어떻게 세나요?",
+      "summary": "`COUNT(*)`는 모든 행을 세고, `COUNT(칼럼)`과 `SUM`, `AVG` 같은 집계 함수는 NULL인 칸을 건너뜁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "점수가 80, NULL, 90, 70인 네 행에 집계 쿼리를 실행한다. COUNT(*)는 4, COUNT(score)는 3, SUM은 240, AVG는 240을 3으로 나눈 80이 차례로 나온다.",
+        "name": "집계.sql",
+        "lines": [
+          "SELECT COUNT(*),",
+          "       COUNT(score),",
+          "       SUM(score),",
+          "       AVG(score)",
+          "FROM scores;"
+        ],
+        "scenes": [
+          {
+            "caption": "네 학생의 점수입니다. 지영의 점수는 NULL입니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "score",
+                "value": "80, NULL, 90, 70"
+              }
+            ]
+          },
+          {
+            "caption": "COUNT(*)는 행을 세므로 4입니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "score",
+                "value": "80, NULL, 90, 70"
+              },
+              {
+                "label": "COUNT(*)",
+                "value": "4"
+              }
+            ]
+          },
+          {
+            "caption": "COUNT(score)는 NULL인 칸을 빼고 세어 3입니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "score",
+                "value": "80, NULL, 90, 70"
+              },
+              {
+                "label": "COUNT(*)",
+                "value": "4"
+              },
+              {
+                "label": "COUNT(score)",
+                "value": "3"
+              }
+            ]
+          },
+          {
+            "caption": "SUM은 NULL을 건너뛰고 80 + 90 + 70 = 240입니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "score",
+                "value": "80, NULL, 90, 70"
+              },
+              {
+                "label": "COUNT(*)",
+                "value": "4"
+              },
+              {
+                "label": "COUNT(score)",
+                "value": "3"
+              },
+              {
+                "label": "SUM(score)",
+                "value": "240"
+              }
+            ]
+          },
+          {
+            "caption": "AVG는 240을 NULL이 아닌 3개로 나눠 80입니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "score",
+                "value": "80, NULL, 90, 70"
+              },
+              {
+                "label": "COUNT(*)",
+                "value": "4"
+              },
+              {
+                "label": "COUNT(score)",
+                "value": "3"
+              },
+              {
+                "label": "SUM(score)",
+                "value": "240"
+              },
+              {
+                "label": "AVG(score)",
+                "value": "80"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "집계 함수는 여러 행을 값 하나로 줄이는 함수입니다. 앞 카드의 세 학생에 70점인 준호를 더해 네 명으로 셉니다. `COUNT(*)`는 행 자체를 세므로 4입니다. `COUNT(score)`, `SUM`, `AVG`, `MIN`, `MAX`는 NULL인 칸을 건너뛰어서, `COUNT(score)`는 3이 나옵니다.",
+        "평균에서 차이가 커집니다. `AVG(score)`는 240 ÷ 3 = 80입니다. 점수가 없는 지영을 0점으로 치면 240 ÷ 4 = 60이 됩니다. 어느 쪽이 맞는지는 SQL이 정해 주지 않습니다. 아직 채점하지 않은 것인지, 0점을 받은 것인지에 따라 서비스 규칙으로 정합니다.",
+        "행이 하나도 없거나 모든 칸이 NULL이면 `SUM`과 `AVG`는 0이 아니라 NULL을 돌려줍니다. 이때 `COUNT(score)`는 0이고, 행이 하나도 없으면 `COUNT(*)`도 0입니다. 합계를 화면에 그리는 코드라면 NULL이 올 수 있다고 미리 대비합니다. `GROUP BY`에서는 NULL인 행끼리 한 묶음으로 모입니다."
+      ],
+      "ask": "`COUNT(*)`와 `COUNT(칼럼)`의 차이와, NULL이 평균에 주는 영향을 설명해 주세요.",
+      "answer": "`COUNT(*)`는 행을 모두 세고, `COUNT(칼럼)`은 그 칼럼이 NULL인 행을 빼고 셉니다. `SUM`과 `AVG`도 NULL을 건너뛰어서, 점수가 80, 90, 70과 NULL이면 평균은 240을 3으로 나눈 80입니다. NULL을 0점으로 친다면 60이 맞습니다. 행이 없으면 `SUM`은 NULL을 돌려줍니다.",
+      "checks": [
+        "`COUNT(*)`는 NULL인 행도 센다",
+        "`SUM`과 `AVG`는 NULL을 건너뛴다",
+        "행이 없으면 `SUM`이 NULL이다"
+      ],
+      "terms": [
+        {
+          "term": "aggregate function",
+          "note": "여러 행을 값 하나로 줄이는 함수"
+        },
+        {
+          "term": "average",
+          "note": "합을 개수로 나눈 값"
+        }
+      ]
+    },
+    {
+      "title": "NULL을 다른 값으로 바꾸려면 어떻게 하나요?",
+      "summary": "`COALESCE`는 받은 값 가운데 NULL이 아닌 첫 값을 돌려줍니다. 계산이나 화면에 쓰기 전에 바꿔 둡니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "nickname, name, 보일 이름 세 열의 표. 별명이 하늘별인 행은 하늘별, 별명이 NULL인 행은 이름인 이지영, 둘 다 NULL인 행은 손님이 셋째 열에 차례로 채워진다.",
+        "columns": [
+          "nickname",
+          "name",
+          "보일 이름"
+        ],
+        "rows": [
+          [
+            "하늘별",
+            "김하늘",
+            ""
+          ],
+          [
+            "NULL",
+            "이지영",
+            ""
+          ],
+          [
+            "NULL",
+            "NULL",
+            ""
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "별명이 있으면 별명, 없으면 이름, 둘 다 없으면 손님을 보이려 합니다.",
+            "mark": [
+              "c0",
+              "c1"
+            ]
+          },
+          {
+            "caption": "첫 행은 별명이 있어 하늘별이 나옵니다.",
+            "mark": [
+              "r0c2"
+            ],
+            "set": {
+              "r0c2": "하늘별"
+            }
+          },
+          {
+            "caption": "둘째 행은 별명이 NULL이라 다음 값인 이지영이 나옵니다.",
+            "mark": [
+              "r1c2"
+            ],
+            "set": {
+              "r1c2": "이지영"
+            }
+          },
+          {
+            "caption": "셋째 행은 둘 다 NULL이라 마지막 값인 손님이 나옵니다.",
+            "mark": [
+              "r2c2"
+            ],
+            "set": {
+              "r2c2": "손님"
+            }
+          },
+          {
+            "caption": "보일 이름 열에는 NULL이 하나도 남지 않았습니다.",
+            "mark": [
+              "c2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`COALESCE(a, b, c)`는 a부터 차례로 보고 NULL이 아닌 첫 값을 돌려줍니다. 모두 NULL이면 NULL입니다. 그림의 셋째 열은 `COALESCE(nickname, name, '손님')`으로 만든 값입니다. SQL 표준 함수라 PostgreSQL, MySQL, Oracle, SQLite에서 모두 씁니다. MySQL과 SQLite의 `IFNULL`, Oracle의 `NVL`은 값 두 개만 받는 비슷한 함수입니다.",
+        "계산하기 전에 바꿔 두면 NULL이 퍼지지 않습니다. `price + tip`은 tip이 NULL이면 결과도 NULL입니다. `price + COALESCE(tip, 0)`으로 쓰면 가격이 그대로 남습니다. 앞 카드의 합계도 `COALESCE(SUM(score), 0)`으로 쓰면 행이 없을 때 0이 나옵니다.",
+        "바꿔 넣는 값은 뜻을 바꿀 수 있습니다. `AVG(COALESCE(score, 0))`은 지영을 0점으로 쳐서 평균이 80에서 60으로 내려갑니다. 또 인덱스는 행을 빨리 찾으려고 따로 만들어 둔 목록인데, WHERE에서 칼럼을 함수로 감싸면 대부분의 DB에서 그 칼럼의 보통 인덱스를 쓰지 못합니다. NULL인 행을 찾을 때는 `COALESCE`로 감싸지 말고 `IS NULL`을 그대로 씁니다."
+      ],
+      "ask": "`COALESCE`가 하는 일과 쓸 때 조심할 점을 말해 주세요.",
+      "answer": "`COALESCE`는 받은 값을 앞에서부터 보고 NULL이 아닌 첫 값을 돌려줍니다. NULL이 섞인 계산이 통째로 NULL이 되는 것을 막거나, 화면에 대신 보일 값을 정할 때 씁니다. 다만 NULL을 0으로 바꾸면 평균처럼 뜻이 달라지는 값이 있고, WHERE에서 칼럼을 감싸면 인덱스를 못 쓸 수 있습니다.",
+      "checks": [
+        "NULL이 아닌 첫 값을 돌려준다",
+        "NULL을 0으로 바꾸면 평균이 달라질 수 있다",
+        "WHERE에서 칼럼을 감싸면 인덱스를 못 쓸 수 있다"
+      ],
+      "terms": [
+        {
+          "term": "coalesce",
+          "note": "NULL이 아닌 첫 값을 고르는 SQL 함수"
+        },
+        {
+          "term": "index",
+          "note": "행을 빨리 찾으려고 따로 만든 목록"
+        }
+      ]
+    }
+  ]
+}

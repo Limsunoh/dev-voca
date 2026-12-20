@@ -1,0 +1,485 @@
+{
+  "slug": "safe-update-delete",
+  "code": "A53",
+  "area": "database",
+  "title": "UPDATE와 DELETE를 안전하게",
+  "summary": "WHERE 하나를 빠뜨려 표를 통째로 바꾸지 않는 습관",
+  "words": [
+    "hard delete"
+  ],
+  "sources": [
+    "PostgreSQL 문서: SQL Commands의 UPDATE, DELETE, BEGIN, ROLLBACK, TRUNCATE (출력되는 명령 태그는 각 명령의 Outputs 절)",
+    "PostgreSQL 문서: Operator Precedence, Partial Indexes",
+    "MySQL 8.0 Reference Manual: Using Safe-Updates Mode (--safe-updates), Statements That Cause an Implicit Commit, autocommit",
+    "개인정보 보호법 제21조(개인정보의 파기)",
+    "카드 3의 AND·OR 우선순위(괄호 없으면 120행, 괄호를 넣으면 30행)와 카드 4의 소프트 삭제 쿼리는 Python sqlite3 로 같은 데이터를 만들어 실행해 확인함"
+  ],
+  "cards": [
+    {
+      "title": "WHERE를 빠뜨리면 어떻게 되나요?",
+      "summary": "고를 조건이 없으니 표의 모든 행이 바뀌거나 지워집니다. 기본 설정에서는 그 결과가 곧바로 확정됩니다.",
+      "figure": {
+        "kind": "table",
+        "alt": "회원 네 명의 등급이 모두 일반인 표. 3번 현우만 골드로 바꾸려던 UPDATE에서 WHERE를 빠뜨려 네 명이 모두 골드가 된다. 이 결과는 곧바로 확정된다. 이어서 WHERE 없는 DELETE를 실행하면 네 행이 모두 사라진다.",
+        "columns": [
+          "id",
+          "name",
+          "grade"
+        ],
+        "rows": [
+          [
+            "1",
+            "민수",
+            "일반"
+          ],
+          [
+            "2",
+            "지영",
+            "일반"
+          ],
+          [
+            "3",
+            "현우",
+            "일반"
+          ],
+          [
+            "4",
+            "수아",
+            "일반"
+          ]
+        ],
+        "scenes": [
+          {
+            "caption": "회원 네 명의 등급이 모두 일반입니다. 3번 현우만 골드로 바꾸려고 합니다.",
+            "mark": [
+              "r2"
+            ]
+          },
+          {
+            "caption": "WHERE 줄을 빠뜨리고 실행하자 네 명이 모두 골드가 됐습니다.",
+            "mark": [
+              "c2"
+            ],
+            "set": {
+              "r0c2": "골드",
+              "r1c2": "골드",
+              "r2c2": "골드",
+              "r3c2": "골드"
+            }
+          },
+          {
+            "caption": "PostgreSQL과 MySQL의 기본 설정에서는 이 결과가 곧바로 확정됩니다.",
+            "mark": [
+              "r0c2",
+              "r1c2",
+              "r3c2"
+            ]
+          },
+          {
+            "caption": "DELETE도 같습니다. WHERE가 없으면 네 행이 모두 지워집니다.",
+            "rows_shown": 0
+          }
+        ]
+      },
+      "body": [
+        "UPDATE와 DELETE는 WHERE로 시작하는 부분, 곧 WHERE 절에 맞는 행만 바꾸거나 지웁니다. 이 절이 없으면 고를 조건이 없으니 표의 모든 행이 대상이 됩니다. 그림의 표에서 `UPDATE members SET grade = '골드' WHERE id = 3;` 의 WHERE 절을 빠뜨리면 네 명이 모두 골드가 됩니다. DELETE였다면 네 행이 다 사라집니다.",
+        "실수는 대개 쓰는 도중에 생깁니다. 두 줄로 나눠 쓴 문장에서 첫 줄만 골라 실행하거나, 조건을 고치려고 지운 채 실행 키를 누릅니다. `BEGIN` 은 뒤의 문장들을 한 묶음으로 여는 명령이고, 묶음 안에서 한 일은 `ROLLBACK` 으로 모두 되돌릴 수 있습니다. `BEGIN` 없이 실행한 문장은 PostgreSQL과 MySQL의 기본 설정에서 끝나자마자 확정됩니다. 이렇게 문장마다 곧바로 확정하는 것을 자동 커밋이라고 합니다. 그 뒤에는 `ROLLBACK` 이 소용없고, 백업에서 되살리는 길만 남습니다.",
+        "MySQL에는 이런 실수를 막는 `sql_safe_updates` 설정이 있습니다. 켜 두면 인덱스가 걸린 칸을 WHERE에 쓰지 않고 `LIMIT` 도 없는 UPDATE와 DELETE를 실행하지 않고 오류를 냅니다. 이런 장치가 없는 DB도 많아서, 다음 카드부터 나오는 습관이 함께 필요합니다."
+      ],
+      "ask": "UPDATE나 DELETE에서 WHERE를 빠뜨리면 어떤 일이 생기는지 설명해 주세요.",
+      "answer": "WHERE 절은 바꾸거나 지울 행을 고르는 조건입니다. 빠뜨리면 표의 모든 행이 대상이 되어, 한 명의 등급만 바꾸려던 UPDATE가 모든 회원을 바꾸고 DELETE는 표를 비웁니다. `BEGIN` 없이 실행하면 기본 설정에서 곧바로 확정되어 `ROLLBACK` 으로 되돌릴 수 없습니다. 그래서 MySQL의 `sql_safe_updates` 같은 설정을 켜 두기도 합니다.",
+      "checks": [
+        "WHERE 절이 없으면 모든 행이 대상이다",
+        "`BEGIN` 없이 실행하면 곧바로 확정된다",
+        "실수를 막는 설정(`sql_safe_updates`)이 있다"
+      ],
+      "terms": [
+        {
+          "term": "clause",
+          "note": "SQL 문장을 이루는 한 부분. WHERE 절 같은 것"
+        },
+        {
+          "term": "condition",
+          "note": "참인지 거짓인지 따지는 조건"
+        },
+        {
+          "term": "autocommit",
+          "note": "문장마다 곧바로 확정하는 설정"
+        }
+      ]
+    },
+    {
+      "title": "바꾸기 전에 무엇을 확인하나요?",
+      "summary": "같은 조건으로 먼저 SELECT 해서 몇 행인지 세고, 실행한 뒤 나온 수와 맞춥니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "회원을 휴면으로 바꾸는 SQL. 같은 WHERE로 먼저 세어 3행을 얻고, 세 행을 직접 읽어 확인한다. WHERE 줄은 그대로 두고 앞부분만 UPDATE로 바꿔 실행하자 3행이 바뀌었다고 나온다.",
+        "name": "휴면처리.sql",
+        "lines": [
+          "SELECT count(*) FROM members",
+          "  WHERE last_login < '2024-01-01';",
+          "SELECT id, name, last_login FROM members",
+          "  WHERE last_login < '2024-01-01';",
+          "UPDATE members SET grade = '휴면'",
+          "  WHERE last_login < '2024-01-01';"
+        ],
+        "scenes": [
+          {
+            "caption": "같은 조건으로 먼저 SELECT 해서 셉니다. 3행이 걸립니다.",
+            "mark": [
+              1,
+              2
+            ],
+            "side": [
+              {
+                "label": "count",
+                "value": "3"
+              }
+            ]
+          },
+          {
+            "caption": "세 행을 직접 읽어 바꿀 회원이 맞는지 확인합니다.",
+            "mark": [
+              3,
+              4
+            ],
+            "side": [
+              {
+                "label": "count",
+                "value": "3"
+              },
+              {
+                "label": "읽은 행",
+                "value": "지영, 도윤, 서연"
+              }
+            ]
+          },
+          {
+            "caption": "앞부분만 UPDATE로 바꾸고, WHERE 줄은 그대로 둡니다.",
+            "mark": [
+              5,
+              6
+            ]
+          },
+          {
+            "caption": "실행하자 3행이 바뀌었다고 나옵니다. 세어 둔 수와 같습니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "count",
+                "value": "3"
+              },
+              {
+                "label": "읽은 행",
+                "value": "지영, 도윤, 서연"
+              },
+              {
+                "label": "출력",
+                "value": "UPDATE 3"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "WHERE 절이 있어도 조건이 생각보다 넓으면 엉뚱한 행이 바뀝니다. 그래서 고치기 전에 같은 조건으로 SELECT를 먼저 실행해 몇 행이 걸리는지 셉니다. 그림은 앞 카드보다 회원이 많은 표에서, 2024년 1월 1일 전에 마지막으로 로그인한 회원을 휴면으로 바꾸는 예입니다. `count(*)` 로 세고, 몇 행은 직접 읽어 대상이 맞는지 확인합니다.",
+        "수와 내용이 맞으면 SELECT 문의 앞부분만 `UPDATE members SET grade = '휴면'` 으로 바꿉니다. WHERE 줄은 손대지 않습니다. 조건을 새로 치다 보면 오타가 들어갈 수 있기 때문입니다. 확인한 조건과 실행한 조건이 한 글자도 다르지 않아야 세어 둔 수에 뜻이 있습니다.",
+        "실행이 끝나면 DB가 바뀐 행 수를 알려 줍니다. PostgreSQL의 명령줄 도구 psql은 `UPDATE 3` 을, MySQL은 `Query OK, 3 rows affected` 로 시작하는 줄을 보여 줍니다. 이 수가 세어 둔 수와 같은지 확인합니다. 다르다면 이미 확정된 뒤일 수 있으니, 다음 카드처럼 확정 전에 확인할 틈을 만듭니다."
+      ],
+      "ask": "UPDATE 문을 실행하기 전과 후에 무엇을 확인하는지 설명해 주세요.",
+      "answer": "먼저 같은 WHERE 조건으로 SELECT를 실행해 몇 행이 걸리는지 세고, 몇 행은 직접 읽어 바꿀 대상이 맞는지 확인합니다. 그다음 WHERE 줄은 그대로 두고 앞부분만 UPDATE로 바꿔 실행합니다. 새로 치면 오타가 들어갈 수 있기 때문입니다. 실행한 뒤에는 DB가 알려 주는 바뀐 행 수가 세어 둔 수와 같은지 확인합니다.",
+      "checks": [
+        "같은 WHERE로 SELECT를 먼저 실행해 센다",
+        "WHERE 줄은 고치지 않고 그대로 쓴다",
+        "실행 뒤 바뀐 행 수를 세어 둔 수와 맞춘다"
+      ],
+      "terms": [
+        {
+          "term": "count",
+          "note": "행 수를 세는 SQL 함수"
+        },
+        {
+          "term": "affected rows",
+          "note": "문장이 실제로 바꾸거나 지운 행 수"
+        },
+        {
+          "term": "typo",
+          "note": "글자를 잘못 친 것"
+        }
+      ]
+    },
+    {
+      "title": "실행한 뒤에도 되돌리려면 어떻게 하나요?",
+      "summary": "트랜잭션 안에서 실행하고 결과를 확인한 뒤에 확정합니다. 결과가 이상하면 되돌립니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "주문을 지우는 SQL. 트랜잭션 안에서 DELETE를 실행하자 예상한 30행보다 많은 120행이 지워졌다고 나온다. AND가 OR보다 먼저 묶인 탓이다. ROLLBACK으로 되돌리고, 괄호를 넣어 다시 실행해 30행이 나오자 COMMIT한다.",
+        "name": "주문지우기.sql",
+        "lines": [
+          "BEGIN;",
+          "DELETE FROM orders",
+          "  WHERE status = 'canceled'",
+          "     OR status = 'refunded'",
+          "    AND created_at < '2024-01-01';",
+          "ROLLBACK;",
+          "BEGIN;",
+          "DELETE FROM orders",
+          "  WHERE (status = 'canceled' OR status = 'refunded')",
+          "    AND created_at < '2024-01-01';",
+          "COMMIT;"
+        ],
+        "scenes": [
+          {
+            "caption": "BEGIN으로 묶음을 엽니다. 지울 주문은 30건으로 예상했습니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "예상한 수",
+                "value": "30"
+              },
+              {
+                "label": "출력",
+                "value": "BEGIN"
+              }
+            ]
+          },
+          {
+            "caption": "DELETE를 실행하자 120행을 지웠다고 나옵니다.",
+            "mark": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "side": [
+              {
+                "label": "예상한 수",
+                "value": "30"
+              },
+              {
+                "label": "출력",
+                "value": "DELETE 120"
+              }
+            ]
+          },
+          {
+            "caption": "AND가 OR보다 먼저 묶여, 취소된 주문은 날짜와 상관없이 모두 걸렸습니다.",
+            "mark": [
+              4,
+              5
+            ]
+          },
+          {
+            "caption": "아직 확정 전이라 ROLLBACK으로 120행을 모두 되돌립니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "예상한 수",
+                "value": "30"
+              },
+              {
+                "label": "출력",
+                "value": "ROLLBACK"
+              }
+            ]
+          },
+          {
+            "caption": "새로 묶음을 열고, OR를 괄호로 묶어 실행하자 30행이 나옵니다.",
+            "mark": [
+              7,
+              8,
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "예상한 수",
+                "value": "30"
+              },
+              {
+                "label": "출력",
+                "value": "DELETE 30"
+              }
+            ]
+          },
+          {
+            "caption": "예상과 맞으니 COMMIT으로 확정합니다.",
+            "mark": [
+              11
+            ],
+            "side": [
+              {
+                "label": "예상한 수",
+                "value": "30"
+              },
+              {
+                "label": "출력",
+                "value": "COMMIT"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "세어 둔 수가 맞아도 실제 실행 결과는 다를 수 있습니다. 세는 SELECT와 고치는 문장의 조건이 어긋났거나, 그 사이에 다른 요청이 행을 바꿨을 수 있습니다. 그래서 고치는 문장을 `BEGIN` 과 `COMMIT` 사이에 넣고, 확정하기 전에 바뀐 행 수와 내용을 확인합니다. 이상하면 `ROLLBACK` 하면 그만입니다.",
+        "그림에서는 예상한 30건 대신 120건이 지워졌습니다. SQL에서 AND는 OR보다 먼저 묶입니다. 그래서 날짜 조건이 환불 주문에만 붙었고, 취소된 주문은 날짜와 상관없이 모두 걸렸습니다. AND와 OR를 섞을 때는 괄호로 묶는 범위를 분명히 적습니다.",
+        "트랜잭션을 연 채로 확인을 오래 끌면 안 됩니다. 고친 행에는 다른 작업이 못 건드리게 잡아 두는 락이 걸려 있어서, 같은 행을 고치려는 요청이 기다립니다. 또 MySQL에서 표를 통째로 비우는 `TRUNCATE` 와 표를 없애는 `DROP` 은 실행하는 순간 앞의 작업까지 확정해 버립니다. 이것을 암묵적 커밋이라고 하며, 이때는 `ROLLBACK` 이 듣지 않습니다. PostgreSQL에서는 둘 다 트랜잭션 안에서 되돌릴 수 있습니다."
+      ],
+      "ask": "UPDATE나 DELETE를 트랜잭션으로 감싸면 무엇이 좋은지 설명해 주세요.",
+      "answer": "고치는 문장을 `BEGIN` 과 `COMMIT` 사이에 두면, 확정하기 전에 바뀐 행 수와 내용을 확인할 수 있습니다. 예상과 다르면 `ROLLBACK` 으로 없던 일로 합니다. 예를 들어 AND와 OR의 우선순위를 놓쳐 30건이 아니라 120건이 지워져도 되돌릴 수 있습니다. 다만 오래 열어 두면 락 때문에 다른 요청이 기다리고, MySQL의 `TRUNCATE` 처럼 곧바로 확정되는 명령은 되돌리지 못합니다.",
+      "checks": [
+        "확정하기 전에 바뀐 행 수를 확인한다",
+        "예상과 다르면 `ROLLBACK` 으로 되돌린다",
+        "트랜잭션을 오래 열어 두지 않는다"
+      ],
+      "terms": [
+        {
+          "term": "operator precedence",
+          "note": "연산자가 먼저 묶이는 순서"
+        },
+        {
+          "term": "lock",
+          "note": "다른 작업이 못 건드리게 잡아 두는 것"
+        },
+        {
+          "term": "implicit commit",
+          "note": "명령을 실행하면 저절로 확정되는 일"
+        }
+      ]
+    },
+    {
+      "title": "지우지 않고 지운 것처럼 둘 수 있나요?",
+      "summary": "지운 시각을 적어 두고 읽을 때 빼는 방법입니다. 되살리기 쉽지만 모든 쿼리가 그 조건을 챙겨야 합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "회원 표에 deleted_at 칸을 더한다. 2번 지영이 탈퇴하면 행을 지우지 않고 시각을 적는다. 목록은 deleted_at이 NULL인 민수와 현우만 읽는다. 값을 NULL로 되돌리면 지영이 다시 목록에 나온다.",
+        "name": "탈퇴.sql",
+        "lines": [
+          "ALTER TABLE members ADD COLUMN deleted_at timestamp;",
+          "-- 탈퇴: 지우지 않고 시각을 적는다",
+          "UPDATE members SET deleted_at = now()",
+          "  WHERE id = 2;",
+          "-- 목록: 표시 안 된 행만",
+          "SELECT id, name FROM members",
+          "  WHERE deleted_at IS NULL;",
+          "-- 되살리기",
+          "UPDATE members SET deleted_at = NULL",
+          "  WHERE id = 2;"
+        ],
+        "scenes": [
+          {
+            "caption": "지운 시각을 적을 deleted_at 칸을 더합니다. 처음에는 모두 NULL입니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "표에 있는 회원",
+                "value": "민수, 지영, 현우"
+              },
+              {
+                "label": "지영의 deleted_at",
+                "value": "NULL"
+              }
+            ]
+          },
+          {
+            "caption": "2번 지영이 탈퇴하면 행은 그대로 두고 지금 시각을 적습니다.",
+            "mark": [
+              2,
+              3,
+              4
+            ],
+            "side": [
+              {
+                "label": "표에 있는 회원",
+                "value": "민수, 지영, 현우"
+              },
+              {
+                "label": "지영의 deleted_at",
+                "value": "2024-05-02 10:00"
+              }
+            ]
+          },
+          {
+            "caption": "목록은 deleted_at이 NULL인 행만 읽습니다. 지영은 빠집니다.",
+            "mark": [
+              5,
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "표에 있는 회원",
+                "value": "민수, 지영, 현우"
+              },
+              {
+                "label": "지영의 deleted_at",
+                "value": "2024-05-02 10:00"
+              },
+              {
+                "label": "목록에 보이는 회원",
+                "value": "민수, 현우"
+              }
+            ]
+          },
+          {
+            "caption": "탈퇴를 취소하면 NULL로 되돌립니다. 지영이 목록에 다시 나옵니다.",
+            "mark": [
+              8,
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "표에 있는 회원",
+                "value": "민수, 지영, 현우"
+              },
+              {
+                "label": "지영의 deleted_at",
+                "value": "NULL"
+              },
+              {
+                "label": "목록에 보이는 회원",
+                "value": "민수, 지영, 현우"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "DELETE는 되돌리기 어렵습니다. 그래서 행을 지우지 않고 지운 것으로 표시만 하기도 합니다. 이것을 소프트 삭제라고 하고, 행을 정말 지우는 것은 하드 삭제라고 부릅니다. 그림처럼 `deleted_at` 칸을 평소에는 값이 비어 있다는 표시인 `NULL` 로 두고, 지울 때 그 시각을 적습니다. 잘못 지웠을 때는 값만 `NULL` 로 돌리면 됩니다. 언제 지웠는지도 기록으로 남습니다.",
+        "대신 회원을 읽는 모든 쿼리가 `deleted_at IS NULL` 을 챙겨야 합니다. 한 곳에서 빠뜨리면 탈퇴한 회원이 검색이나 통계에 섞입니다. 그래서 이 조건을 넣은 뷰를 만들어 두고 그것만 읽게 하는 일이 많습니다. 이메일처럼 겹치면 안 되는 칸도 걸립니다. 탈퇴한 행이 남아 있어 같은 이메일로 다시 가입하지 못합니다. PostgreSQL에서는 `deleted_at IS NULL` 인 행에만 거는 부분 인덱스를 유니크로 만들어 이 문제를 풉니다.",
+        "표시한 행은 쌓이기만 해서 표가 점점 커집니다. 개인정보도 문제입니다. 우리나라 개인정보 보호법은 필요 없어진 개인정보를 지체 없이 파기하도록 정합니다. 그래서 표시해 두었다가 정한 기간이 지나면 배치 작업으로 하드 삭제하는 방식을 함께 씁니다."
+      ],
+      "ask": "소프트 삭제가 무엇이고, 쓸 때 조심할 점을 말해 주세요.",
+      "answer": "행을 지우지 않고 `deleted_at` 같은 칸에 지운 시각을 적어 지운 것으로 표시하는 방법입니다. 잘못 지워도 값만 되돌리면 되고 기록도 남습니다. 대신 모든 조회에 `deleted_at IS NULL` 조건을 붙여야 하고, 빠뜨리면 지운 데이터가 보입니다. 이메일 같은 유니크 칸이 겹치는 문제, 표가 커지는 문제, 개인정보를 실제로 파기해야 하는 문제도 챙겨야 합니다.",
+      "checks": [
+        "지우지 않고 지운 시각을 적는다",
+        "읽을 때마다 표시 안 된 행만 고른다",
+        "겹치면 안 되는 칸이나 개인정보 파기 문제를 말했다"
+      ],
+      "terms": [
+        {
+          "term": "soft delete",
+          "note": "행을 지우지 않고 지운 것으로 표시하기"
+        },
+        {
+          "term": "partial index",
+          "note": "조건에 맞는 행만 담는 인덱스"
+        },
+        {
+          "term": "unique",
+          "note": "같은 값이 두 번 들어가지 못하게 하는 성질"
+        }
+      ]
+    }
+  ]
+}

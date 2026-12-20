@@ -1,0 +1,573 @@
+{
+  "slug": "orm",
+  "code": "A60",
+  "area": "database",
+  "title": "ORM은 무엇을 해 줄까",
+  "summary": "SQL 대신 객체로 DB를 다루게 해 주는 도구가 뒤에서 하는 일",
+  "words": [
+    "SQL injection",
+    "N+1 problem",
+    "migration"
+  ],
+  "sources": [
+    "Django 문서: Models, Making queries, QuerySet API reference(When QuerySets are evaluated, update), Model instance reference(save, refresh_from_db), Performing raw SQL queries",
+    "Hibernate ORM 문서: User Guide의 Flushing 장",
+    "Django 5.2 와 SQLite 로 그림의 코드를 실행해 확인함: shop_book 테이블과 varchar(100)·integer 열, for 전까지 보낸 SQL 0번과 두 번 돌아도 1번, save 는 모든 열을 UPDATE 하고 update 는 price 만, refresh_from_db 뒤 17000, raw 결과 3권, cursor 결과 (4,)"
+  ],
+  "cards": [
+    {
+      "title": "ORM은 객체와 테이블을 어떻게 잇나요?",
+      "summary": "클래스는 테이블, 속성은 열, 객체 하나는 행 하나에 짝지어 SQL을 대신 써 줍니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Django 모델 Book의 코드. class 줄은 shop_book 테이블이 되고, title 속성은 글자 100자까지 담는 열, price 속성은 정수 열이 된다. 코드에 없는 id 열이 더해지고, Book 객체 하나가 행 하나가 된다.",
+        "name": "shop/models.py",
+        "lines": [
+          "from django.db import models",
+          "",
+          "class Book(models.Model):",
+          "    title = models.CharField(max_length=100)",
+          "    price = models.IntegerField()"
+        ],
+        "scenes": [
+          {
+            "caption": "객체와 테이블을 짝지어 주는 ORM은 Book 클래스를 shop_book 테이블에 맞춥니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "테이블",
+                "value": "shop_book"
+              }
+            ]
+          },
+          {
+            "caption": "속성 title은 글자를 100자까지 담는 열이 됩니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "테이블",
+                "value": "shop_book"
+              },
+              {
+                "label": "title 열",
+                "value": "varchar(100)"
+              }
+            ]
+          },
+          {
+            "caption": "속성 price는 정수를 담는 열이 됩니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "테이블",
+                "value": "shop_book"
+              },
+              {
+                "label": "title 열",
+                "value": "varchar(100)"
+              },
+              {
+                "label": "price 열",
+                "value": "integer"
+              }
+            ]
+          },
+          {
+            "caption": "id는 적지 않았지만 Django가 행마다 번호를 붙이는 열로 더해 줍니다.",
+            "side": [
+              {
+                "label": "테이블",
+                "value": "shop_book"
+              },
+              {
+                "label": "id 열",
+                "value": "자동 번호"
+              },
+              {
+                "label": "title 열",
+                "value": "varchar(100)"
+              },
+              {
+                "label": "price 열",
+                "value": "integer"
+              }
+            ]
+          },
+          {
+            "caption": "Book 객체 하나가 이 테이블의 행 하나입니다. 객체를 저장하면 행이 생깁니다.",
+            "side": [
+              {
+                "label": "테이블",
+                "value": "shop_book"
+              },
+              {
+                "label": "id 열",
+                "value": "자동 번호"
+              },
+              {
+                "label": "title 열",
+                "value": "varchar(100)"
+              },
+              {
+                "label": "price 열",
+                "value": "integer"
+              },
+              {
+                "label": "행 하나",
+                "value": "1, SQL 입문, 15000"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "프로그램은 데이터를 객체로 다루고, 관계형 DB는 표의 행으로 다룹니다. 둘 사이를 오갈 때마다 SQL을 쓰고, 받은 열 값을 객체 속성에 하나씩 옮겨야 합니다. ORM(Object-Relational Mapping)은 이 일을 대신 하는 도구입니다. 객체와 관계형 테이블을 짝지어 준다는 뜻입니다.",
+        "Django에서는 `models.Model` 을 물려받은 클래스가 테이블에, 클래스 속성이 열에 짝지어집니다. 그 클래스의 객체 하나는 행 하나입니다. 열 이름과 타입은 클래스에 한 번만 적어 두면 되고, 클래스를 고친 뒤 테이블을 맞추는 일은 마이그레이션이 맡습니다.",
+        "다른 언어에도 ORM이 있습니다. Java에서는 Hibernate, JavaScript에서는 Prisma가 널리 쓰입니다. 쓰는 법은 달라도 하는 일은 같아서, 이 주제의 예는 Django 하나로 적습니다. 그림의 shop은 앱 이름입니다. Django는 기본으로 앱 이름과 클래스 이름을 이어 테이블 이름을 정합니다."
+      ],
+      "ask": "ORM이 무엇이고, 객체와 테이블을 어떻게 짝짓는지 설명해 주세요.",
+      "answer": "ORM은 프로그램의 객체와 관계형 DB의 테이블을 짝지어, SQL을 쓰고 결과를 객체로 옮기는 일을 대신 해 주는 도구입니다. 클래스는 테이블, 클래스 속성은 열, 객체 하나는 행 하나에 대응합니다. 예를 들어 Django의 Book 클래스는 shop_book 테이블과 짝지어지고, Book 객체 하나를 저장하면 행이 하나 생깁니다.",
+      "checks": [
+        "객체와 테이블 사이를 이어 주는 도구다",
+        "클래스는 테이블, 속성은 열, 객체는 행이다",
+        "SQL을 쓰고 옮기는 일을 대신 한다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "ORM",
+          "note": "객체와 테이블을 짝지어 SQL을 대신 쓰는 도구"
+        },
+        {
+          "term": "mapping",
+          "note": "두 쪽을 서로 짝지어 잇기"
+        },
+        {
+          "term": "model",
+          "note": "테이블 하나에 짝지은 클래스"
+        },
+        {
+          "term": "attribute",
+          "note": "객체가 가진, 이름 붙은 값"
+        }
+      ]
+    },
+    {
+      "title": "쿼리는 어떻게 만들어지나요?",
+      "summary": "메서드를 이어 붙이면 SQL 문장이 만들어지고, 결과가 정말 필요해질 때 DB로 한 번 보내집니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Django 셸 코드. filter와 order_by를 붙이는 동안 SQL 문장만 자라고 DB에 보낸 횟수는 0번이다. query를 찍어도 0번이다. for로 꺼낼 때 한 번 보내 행 세 개를 받고, 그것이 Book 객체 세 개가 된다.",
+        "name": "manage.py shell",
+        "lines": [
+          "from shop.models import Book",
+          "",
+          "qs = Book.objects.filter(price__lt=20000)",
+          "qs = qs.order_by('title')",
+          "print(qs.query)",
+          "",
+          "for book in qs:",
+          "    print(book.title)"
+        ],
+        "scenes": [
+          {
+            "caption": "filter는 2만 원보다 싼 책이라는 조건만 적어 둡니다. DB에는 아직 안 갑니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "만든 SQL",
+                "value": "… WHERE price < 20000"
+              },
+              {
+                "label": "보낸 횟수",
+                "value": "0번"
+              }
+            ]
+          },
+          {
+            "caption": "order_by가 제목 순서로 정렬하라는 말을 덧붙입니다. 보낸 것은 여전히 없습니다.",
+            "mark": [
+              4
+            ],
+            "side": [
+              {
+                "label": "만든 SQL",
+                "value": "… WHERE price < 20000 ORDER BY title"
+              },
+              {
+                "label": "보낸 횟수",
+                "value": "0번"
+              }
+            ]
+          },
+          {
+            "caption": "query를 찍으면 지금까지 만든 SQL 문장이 나옵니다. 이것도 보내지는 않습니다.",
+            "mark": [
+              5
+            ]
+          },
+          {
+            "caption": "for가 결과를 꺼내려는 순간 SQL을 한 번 보내고 행 세 개를 받습니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "만든 SQL",
+                "value": "… WHERE price < 20000 ORDER BY title"
+              },
+              {
+                "label": "보낸 횟수",
+                "value": "1번"
+              },
+              {
+                "label": "받은 행",
+                "value": "3개"
+              }
+            ]
+          },
+          {
+            "caption": "받은 행은 Book 객체 세 개가 되어 차례로 나옵니다.",
+            "mark": [
+              8
+            ],
+            "side": [
+              {
+                "label": "만든 SQL",
+                "value": "… WHERE price < 20000 ORDER BY title"
+              },
+              {
+                "label": "보낸 횟수",
+                "value": "1번"
+              },
+              {
+                "label": "받은 행",
+                "value": "3개"
+              },
+              {
+                "label": "만든 객체",
+                "value": "Book 3개"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "`Book.objects` 뒤에 `filter`, `exclude`, `order_by` 같은 메서드를 이어 붙이면 Django가 그에 맞는 SQL을 만듭니다. `price__lt=20000` 은 price가 20000보다 작다는 조건입니다. lt는 less than을 줄인 말이고, 밑줄 두 개 뒤에 비교 방법을 적는 것이 Django의 규칙입니다. 값은 SQL 글자에 이어 붙이지 않고 따로 넘기므로, 입력값이 명령으로 바뀌는 SQL 인젝션도 막힙니다. 이 예의 shop_book 테이블에는 책이 네 권 있고, 그중 세 권이 2만 원보다 쌉니다.",
+        "이렇게 쌓은 묶음을 QuerySet이라고 합니다. QuerySet은 만들어도 DB에 가지 않습니다. for로 돌거나 `list()` 로 바꾸는 것처럼 결과가 정말 필요한 순간에 한 번 보냅니다. 조건을 여러 줄에 나눠 붙여도 SQL이 하나로 나가는 까닭입니다. 받은 결과는 QuerySet 안에 남아서, 같은 qs를 다시 돌 때는 새로 묻지 않습니다.",
+        "편한 만큼 SQL이 언제 몇 번 나가는지 눈에 잘 띄지 않습니다. 반복문 안에서 다른 테이블과 이어진 값을 읽으면 행마다 SQL이 하나씩 더 나가는데, 이것을 N+1 문제라고 합니다. 만들어진 SQL은 `print(qs.query)` 로 확인할 수 있습니다."
+      ],
+      "ask": "ORM에서 쿼리가 실제로 DB에 보내지는 때는 언제인지 설명해 주세요.",
+      "answer": "Django의 QuerySet은 filter나 order_by를 붙이는 동안에는 SQL 문장만 만들어 두고 DB에 보내지 않습니다. for로 돌거나 list로 바꾸는 것처럼 결과가 필요해지는 순간 한 번 보냅니다. 그래서 조건을 여러 번 나눠 붙여도 SQL은 하나로 나가고, 받은 결과는 남아 있어 같은 QuerySet을 다시 돌 때는 새로 묻지 않습니다.",
+      "checks": [
+        "메서드를 이어 붙이면 SQL이 만들어진다",
+        "결과가 필요할 때 한 번 보낸다",
+        "받은 결과는 남아 다시 묻지 않는다"
+      ],
+      "terms": [
+        {
+          "term": "query",
+          "note": "DB에 보내는 요청 문장"
+        },
+        {
+          "term": "filter",
+          "note": "조건에 맞는 것만 고르기"
+        },
+        {
+          "term": "lazy evaluation",
+          "note": "결과가 필요할 때까지 계산을 미루는 방식"
+        }
+      ]
+    },
+    {
+      "title": "바꾼 값은 언제 DB에 저장되나요?",
+      "summary": "Django에서는 `save()` 를 불러야 저장됩니다. 도구에 따라 커밋하기 전에 바뀐 값을 알아서 찾아 저장하기도 합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "id가 1인 책을 읽으면 객체와 DB의 price가 모두 15000이다. 객체만 18000으로 바꾸면 DB는 15000에 남고, save 뒤에 DB도 18000이 된다. update로 DB만 17000으로 바꾸면 객체는 18000에 남고, refresh_from_db로 다시 읽어야 둘 다 17000이 된다.",
+        "name": "manage.py shell",
+        "lines": [
+          "book = Book.objects.get(id=1)",
+          "book.price = 18000",
+          "book.save()",
+          "",
+          "qs = Book.objects.filter(id=1)",
+          "qs.update(price=17000)",
+          "book.refresh_from_db()"
+        ],
+        "scenes": [
+          {
+            "caption": "get이 SELECT를 보내 id가 1인 행을 Book 객체로 가져옵니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "객체의 price",
+                "value": "15000"
+              },
+              {
+                "label": "DB의 price",
+                "value": "15000"
+              },
+              {
+                "label": "보낸 SQL",
+                "value": "SELECT"
+              }
+            ]
+          },
+          {
+            "caption": "price를 18000으로 바꿉니다. 메모리 속 객체만 바뀌고 DB는 그대로입니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "객체의 price",
+                "value": "18000"
+              },
+              {
+                "label": "DB의 price",
+                "value": "15000"
+              },
+              {
+                "label": "보낸 SQL",
+                "value": "없음"
+              }
+            ]
+          },
+          {
+            "caption": "save를 부르면 UPDATE가 나갑니다. 기본으로 모든 열을 다시 씁니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "객체의 price",
+                "value": "18000"
+              },
+              {
+                "label": "DB의 price",
+                "value": "18000"
+              },
+              {
+                "label": "보낸 SQL",
+                "value": "UPDATE (모든 열)"
+              }
+            ]
+          },
+          {
+            "caption": "update는 객체를 거치지 않고 DB에 UPDATE를 보냅니다. book은 18000 그대로입니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "객체의 price",
+                "value": "18000"
+              },
+              {
+                "label": "DB의 price",
+                "value": "17000"
+              },
+              {
+                "label": "보낸 SQL",
+                "value": "UPDATE (price만)"
+              }
+            ]
+          },
+          {
+            "caption": "refresh_from_db가 DB 값을 다시 읽어 객체를 맞춥니다.",
+            "mark": [
+              7
+            ],
+            "side": [
+              {
+                "label": "객체의 price",
+                "value": "17000"
+              },
+              {
+                "label": "DB의 price",
+                "value": "17000"
+              },
+              {
+                "label": "보낸 SQL",
+                "value": "SELECT"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "Django에서 객체의 속성을 바꾸는 것은 파이썬 메모리 안의 일입니다. DB에 남기려면 `save()` 를 불러야 합니다. `save()` 는 id가 빈 새 객체면 INSERT를, DB에서 읽어 온 객체면 UPDATE를 보냅니다. 기본으로 모든 열을 다시 쓰므로, 바꾼 열만 쓰고 싶으면 `save(update_fields=['price'])` 처럼 적습니다.",
+        "`update()` 는 행을 객체로 읽지 않고 UPDATE 한 문장만 보냅니다. 조건에 맞는 행이 많아도 한 번이면 되니 빠릅니다. 대신 이미 읽어 둔 객체는 이 변화를 모릅니다. 그림의 book처럼 값이 어긋나고, 모델에 고쳐 둔 `save()` 도 불리지 않습니다. 어긋난 객체는 `refresh_from_db()` 로 다시 읽습니다.",
+        "언제 저장하는지는 ORM마다 다릅니다. Java의 Hibernate는 여러 작업을 한 묶음으로 처리하는 트랜잭션 안에서 읽은 객체를 기억해 둡니다. 그리고 그 묶음을 확정하는 커밋 직전에 바뀐 속성을 찾아 UPDATE를 보냅니다. 이것을 변경 감지라고 합니다. 그래서 Hibernate 코드에는 저장하는 줄이 없어도 값이 바뀌고, Django에서는 `save()` 를 빠뜨리면 아무것도 남지 않습니다."
+      ],
+      "ask": "ORM에서 객체의 값을 바꾸면 DB에는 언제 반영되는지 설명해 주세요.",
+      "answer": "도구마다 다릅니다. Django는 속성을 바꿔도 메모리 속 객체만 바뀌고, save를 불러야 UPDATE가 나갑니다. 여러 행을 한 번에 바꾸는 update는 이미 읽어 둔 객체에 반영되지 않아서 다시 읽어야 합니다. Hibernate는 트랜잭션 안에서 읽은 객체를 기억했다가 커밋하기 전에 바뀐 값을 찾아 UPDATE를 보내는데, 이것을 변경 감지라고 합니다.",
+      "checks": [
+        "Django는 save를 불러야 저장된다",
+        "update는 읽어 둔 객체에 반영되지 않는다",
+        "Hibernate는 커밋 전에 바뀐 값을 찾아 저장한다"
+      ],
+      "terms": [
+        {
+          "term": "dirty checking",
+          "note": "바뀐 객체를 찾아 알아서 저장하는 방식"
+        },
+        {
+          "term": "update",
+          "note": "이미 있는 행의 값을 바꾸기"
+        }
+      ]
+    },
+    {
+      "title": "SQL을 직접 써야 할 때는 언제인가요?",
+      "summary": "메서드로 적기 어렵거나 느린 쿼리는 SQL로 직접 씁니다. 값은 문장에 붙이지 않고 따로 넘깁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "raw에 넘긴 SELECT는 값 자리를 %s로 비워 두고, 20000을 목록에 담아 따로 넘긴다. 결과로 Book 객체 세 개를 받는다. cursor로 보낸 COUNT 쿼리는 객체가 아닌 튜플 (4,)를 돌려준다.",
+        "name": "manage.py shell",
+        "lines": [
+          "from django.db import connection",
+          "from shop.models import Book",
+          "",
+          "books = Book.objects.raw(",
+          "    'SELECT * FROM shop_book WHERE price < %s',",
+          "    [20000],",
+          ")",
+          "",
+          "with connection.cursor() as cur:",
+          "    cur.execute('SELECT COUNT(*) FROM shop_book')",
+          "    print(cur.fetchone())"
+        ],
+        "scenes": [
+          {
+            "caption": "raw에는 직접 쓴 SELECT를 넘깁니다. 받은 행은 Book 객체가 됩니다.",
+            "mark": [
+              4
+            ]
+          },
+          {
+            "caption": "값이 들어갈 자리는 %s로 비워 둡니다. 따옴표도 붙이지 않습니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "SQL 문장",
+                "value": "… WHERE price < %s"
+              }
+            ]
+          },
+          {
+            "caption": "20000은 목록에 담아 따로 넘깁니다. DB는 이것을 값으로만 다룹니다.",
+            "mark": [
+              6
+            ],
+            "side": [
+              {
+                "label": "SQL 문장",
+                "value": "… WHERE price < %s"
+              },
+              {
+                "label": "따로 넘긴 값",
+                "value": "20000"
+              }
+            ]
+          },
+          {
+            "caption": "꺼내 쓰면 2만 원보다 싼 책 세 권이 Book 객체로 나옵니다.",
+            "mark": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "SQL 문장",
+                "value": "… WHERE price < %s"
+              },
+              {
+                "label": "따로 넘긴 값",
+                "value": "20000"
+              },
+              {
+                "label": "결과",
+                "value": "Book 객체 3개"
+              }
+            ]
+          },
+          {
+            "caption": "객체가 필요 없으면 connection의 cursor로 SQL을 그대로 보냅니다.",
+            "mark": [
+              9,
+              10
+            ],
+            "side": [
+              {
+                "label": "SQL 문장",
+                "value": "SELECT COUNT(*) FROM shop_book"
+              }
+            ]
+          },
+          {
+            "caption": "결과는 객체가 아닌 튜플로 옵니다. 책이 네 권이라서 4가 나옵니다.",
+            "mark": [
+              11
+            ],
+            "side": [
+              {
+                "label": "SQL 문장",
+                "value": "SELECT COUNT(*) FROM shop_book"
+              },
+              {
+                "label": "출력",
+                "value": "(4,)"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "ORM이 만든 SQL이 늘 알맞지는 않습니다. 여러 테이블을 엮은 통계, 하위 분류를 끝까지 따라가는 쿼리, 한 DB에만 있는 기능은 메서드로 적기 어렵습니다. 적더라도 필요 없는 열까지 읽는 느린 SQL이 나오기도 합니다. 이럴 때는 그 쿼리만 SQL로 직접 씁니다. 한 프로젝트 안에서 둘을 섞어 쓰는 것은 흔한 일입니다.",
+        "Django에는 두 길이 있습니다. `raw()` 는 받은 행을 모델 객체로 바꿔 주고, `connection.cursor()` 는 행을 튜플로 돌려줍니다. 어느 쪽이든 값은 `%s` 자리에 두고 목록으로 따로 넘깁니다. f-string으로 값을 문장에 붙이면 앞에서 막혔던 SQL 인젝션이 다시 열립니다.",
+        "직접 쓴 SQL은 ORM의 도움을 덜 받습니다. 열 이름을 바꾸면 클래스는 고쳐도 문장 속 글자는 그대로라서, 그 줄이 실행될 때에야 오류가 납니다. 다른 DB로 옮길 때도 직접 쓴 곳은 손으로 고쳐야 합니다. 그래서 보통은 ORM으로 쓰다가, 느리거나 적기 어려운 곳만 골라 SQL로 바꿉니다."
+      ],
+      "ask": "ORM을 쓰는 프로젝트에서 SQL을 직접 쓰는 때와 조심할 점을 말해 주세요.",
+      "answer": "복잡한 통계나 한 DB에만 있는 기능처럼 메서드로 적기 어렵거나, ORM이 만든 SQL이 느릴 때 그 쿼리만 직접 씁니다. Django에서는 raw나 cursor를 씁니다. 이때 값은 문장에 이어 붙이지 않고 따로 넘겨야 SQL 인젝션을 막을 수 있습니다. 또 열 이름이 바뀌어도 직접 쓴 SQL은 저절로 고쳐지지 않으니 함께 챙겨야 합니다.",
+      "checks": [
+        "적기 어렵거나 느린 쿼리에 쓴다",
+        "값은 자리를 비워 두고 따로 넘긴다",
+        "열 이름이 바뀌면 직접 고쳐야 한다"
+      ],
+      "terms": [
+        {
+          "term": "raw SQL",
+          "note": "도구를 거치지 않고 직접 쓴 SQL"
+        },
+        {
+          "term": "cursor",
+          "note": "SQL을 보내고 결과를 받는 창구"
+        },
+        {
+          "term": "placeholder",
+          "note": "값이 들어갈 자리를 비워 둔 표시"
+        },
+        {
+          "term": "parameter",
+          "note": "SQL 문장과 따로 넘기는 값"
+        }
+      ]
+    }
+  ]
+}
