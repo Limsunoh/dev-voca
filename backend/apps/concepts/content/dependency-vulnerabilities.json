@@ -116,7 +116,8 @@
               "certifi",
               "requests-urllib3",
               "requests-certifi"
-            ]
+            ],
+            "speak": "requests는 설치될 때 유알엘립 쓰리와 certifi를 데려옵니다."
           },
           {
             "caption": "flask는 Jinja2를 데려옵니다. 이렇게 딸려 온 것을 간접 의존성이라고 합니다.",
@@ -126,7 +127,8 @@
             "mark": [
               "jinja2",
               "flask-jinja2"
-            ]
+            ],
+            "speak": "flask는 진자 투를 데려옵니다. 이렇게 딸려 온 것을 간접 의존성이라고 합니다."
           },
           {
             "caption": "urllib3에 취약점이 알려졌습니다. 내가 이름을 적은 적이 없는 패키지입니다.",
@@ -135,7 +137,8 @@
             },
             "mark": [
               "urllib3"
-            ]
+            ],
+            "speak": "유알엘립 쓰리에 취약점이 알려졌습니다. 내가 이름을 적은 적이 없는 패키지입니다."
           },
           {
             "caption": "내 앱은 requests를 거쳐 urllib3를 부릅니다. 그래서 내 앱도 위험할 수 있습니다.",
@@ -145,7 +148,8 @@
               "urllib3",
               "app-requests",
               "requests-urllib3"
-            ]
+            ],
+            "speak": "내 앱은 requests를 거쳐 유알엘립 쓰리를 부릅니다. 그래서 내 앱도 위험할 수 있습니다."
           }
         ]
       },
@@ -207,7 +211,8 @@
                 "label": "찾은 번호",
                 "value": "CVE-2023-43804"
               }
-            ]
+            ],
+            "speak": "취약점 DB에서 유알엘립 쓰리를 찾습니다. 공개된 취약점마다 붙는 CVE 번호가 나옵니다."
           },
           {
             "caption": "2.0 계열에서 이 취약점이 있는 버전은 2.0.0부터 2.0.5까지입니다.",
@@ -469,7 +474,8 @@
                 "to": "npm",
                 "label": "crossenv 올리기"
               }
-            ]
+            ],
+            "speak": "공격자가 npm에 하이픈이 없는 crossenv를 올립니다. 진짜 패키지 이름은 하이픈이 있는 cross-env입니다."
           },
           {
             "caption": "개발자가 하이픈 하나를 빼먹고 설치 명령을 칩니다.",
