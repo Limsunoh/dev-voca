@@ -176,7 +176,7 @@
     },
     {
       "title": "WHERE에서는 왜 별칭을 못 쓰나요?",
-      "summary": "WHERE는 SELECT보다 먼저 행을 거릅니다. 그때는 SELECT에서 붙일 별칭이 아직 없습니다.",
+      "summary": "WHERE는 SELECT보다 먼저 행을 거릅니다. 그때는 SELECT에서 AS로 붙일 별칭(열의 다른 이름)이 아직 없습니다.",
       "figure": {
         "kind": "code",
         "alt": "두 쿼리가 있다. 위 쿼리는 WHERE에서 SELECT의 별칭 bonus를 쓰는데, 그때는 아직 그 이름이 없어 오류가 난다. 아래 쿼리는 같은 식 amount / 10을 WHERE에 적어 4행을 남기고, 그 뒤에 SELECT가 bonus를 만든다.",
