@@ -3,7 +3,7 @@
   "code": "A25",
   "area": "database",
   "title": "DDL, DML, DCL, TCL",
-  "summary": "SQL 명령을 하는 일에 따라 네 묶음으로 나누는 법",
+  "summary": "SQL 명령을 DDL(표 정의), DML(행 조작), DCL(권한), TCL(트랜잭션)로 나누는 법",
   "words": [
     "DQL",
     "definition",
@@ -17,7 +17,7 @@
   "cards": [
     {
       "title": "SQL 명령은 어떤 네 묶음으로 나뉘나요?",
-      "summary": "표의 모양, 표 안의 행, 권한, 트랜잭션 가운데 무엇을 다루는지로 나눕니다.",
+      "summary": "표의 모양은 DDL, 표 안의 행은 DML, 권한은 DCL, 트랜잭션은 TCL이 다룹니다. 무엇을 다루는지로 나눕니다.",
       "figure": {
         "kind": "table",
         "alt": "네 묶음을 표로 정리한다. DDL은 표의 모양을, DML은 표 안의 행을, DCL은 권한을, TCL은 트랜잭션을 다룬다. 옆 칸에는 사람 말로 하면 어떤 부탁인지 적었다. 한 줄씩 차례로 나온다.",
