@@ -1,0 +1,686 @@
+{
+  "slug": "oop-pillars",
+  "code": "C71",
+  "area": "tool",
+  "title": "객체지향 네 가지 특징",
+  "summary": "데이터를 숨기고, 물려받고, 같은 호출을 다르게 실행하는 법",
+  "words": [
+    "object",
+    "class",
+    "object-oriented",
+    "method"
+  ],
+  "sources": [
+    "The Java Language Specification, Java SE 21: 6.6 Access Control, 8.4.8 Inheritance, Overriding, and Hiding, 8.4.9 Overloading, 9장 Interfaces, 15.12 Method Invocation Expressions",
+    "The Java Tutorials: Controlling Access to Members of a Class, Overriding and Hiding Methods, Abstract Methods and Classes",
+    "Effective Java 3판 아이템 15(클래스와 멤버의 접근 권한을 최소화하라), 아이템 18(상속보다는 컴포지션을 사용하라)",
+    "Python 문서 튜토리얼 9.5 Inheritance, 9.5.1 Multiple Inheritance, 9.6 Private Variables"
+  ],
+  "cards": [
+    {
+      "title": "캡슐화는 무엇을 숨기나요?",
+      "summary": "데이터를 클래스 안에 숨기고, 정해 둔 메서드로만 바꾸게 합니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Account 클래스 코드. 잔액 balance 는 private 이라 밖에서 고치면 컴파일 오류가 난다. withdraw 로 3,000원을 빼면 10,000원이 7,000원이 된다. 20,000원을 빼려 하면 예외가 나고 잔액은 7,000원 그대로다. 잔액은 getBalance 로 읽는다.",
+        "name": "Account.java",
+        "lines": [
+          "class Account {",
+          "    private int balance = 10000;",
+          "",
+          "    void withdraw(int amount) {",
+          "        if (amount <= 0 || amount > balance) {",
+          "            throw new IllegalArgumentException(\"잘못된 금액\");",
+          "        }",
+          "        balance -= amount;",
+          "    }",
+          "",
+          "    int getBalance() {",
+          "        return balance;",
+          "    }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "잔액 balance 앞의 private 은 이 클래스 안에서만 쓴다는 표시입니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "잔액",
+                "value": "10,000"
+              }
+            ]
+          },
+          {
+            "caption": "밖에서 잔액을 직접 고치는 코드는 컴파일할 때 막힙니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "acc.balance = 0",
+                "value": "컴파일 오류"
+              },
+              {
+                "label": "잔액",
+                "value": "10,000"
+              }
+            ]
+          },
+          {
+            "caption": "withdraw 로 3,000원을 빼면 7,000원이 남습니다.",
+            "mark": [
+              4,
+              8
+            ],
+            "side": [
+              {
+                "label": "호출",
+                "value": "withdraw(3000)"
+              },
+              {
+                "label": "잔액",
+                "value": "10,000 − 3,000 = 7,000"
+              }
+            ]
+          },
+          {
+            "caption": "잔액보다 큰 20,000원을 빼려 하면 검사에 걸려 예외가 납니다.",
+            "mark": [
+              5,
+              6
+            ],
+            "side": [
+              {
+                "label": "호출",
+                "value": "withdraw(20000)"
+              },
+              {
+                "label": "결과",
+                "value": "예외"
+              },
+              {
+                "label": "잔액",
+                "value": "7,000"
+              }
+            ]
+          },
+          {
+            "caption": "밖에서는 getBalance 로 잔액을 읽기만 합니다.",
+            "mark": [
+              11,
+              12
+            ],
+            "side": [
+              {
+                "label": "getBalance()",
+                "value": "7,000"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "객체지향은 데이터와 그 데이터를 다루는 함수를 객체 하나로 묶어 프로그램을 짜는 방식입니다. 클래스는 객체를 만드는 설계도입니다. 클래스 안의 변수를 필드, 함수를 메서드라고 부릅니다. 캡슐화는 이렇게 묶은 다음, 필드를 밖에서 함부로 건드리지 못하게 숨기는 것입니다.",
+        "그림의 `balance` 앞에 붙은 `private` 은 `Account` 클래스 안에서만 쓸 수 있다는 표시입니다. 밖에서 `acc.balance = 0` 처럼 바로 고치면, 실행하기 전에 코드를 검사해 기계가 읽을 형태로 바꾸는 컴파일 단계에서 오류가 납니다. 잔액을 바꾸는 길은 `withdraw()` 하나뿐이고, 이 메서드가 0 이하이거나 잔액보다 큰 금액을 걸러 냅니다. 규칙을 지키는 곳이 한 군데라서 잔액이 음수가 되는 일을 막기 쉽습니다.",
+        "Java 는 `private`, 표시 없음, `protected`, `public` 네 단계로 쓸 수 있는 범위를 정합니다. Python 은 밖에서 쓰는 것을 막지 않고, 이름 앞에 밑줄을 붙여 안에서만 쓰자고 약속합니다. 필드마다 값을 읽어 주는 getter 와 바꿔 주는 setter 를 빠짐없이 만들면 숨긴 뜻이 사라집니다. 밖에서 꼭 써야 하는 동작만 메서드로 엽니다."
+      ],
+      "ask": "캡슐화가 무엇이고 왜 쓰는지 설명해 주세요.",
+      "answer": "캡슐화는 데이터와 그 데이터를 다루는 메서드를 한 클래스에 묶고, 데이터는 밖에서 직접 못 건드리게 숨기는 것입니다. 예를 들어 계좌의 잔액을 `private` 으로 두고 출금 메서드로만 바꾸게 하면, 잘못된 금액을 거르는 규칙을 한곳에서 지킬 수 있습니다. 그래서 잔액이 음수가 되는 일을 막기 쉽습니다.",
+      "checks": [
+        "데이터와 메서드를 묶고 데이터는 숨긴다",
+        "값은 정해 둔 메서드로만 바꾼다",
+        "규칙을 한곳에서 지킬 수 있다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "encapsulation",
+          "note": "데이터를 숨기고 메서드로만 다루게 하기"
+        },
+        {
+          "term": "access modifier",
+          "note": "필드나 메서드를 어디서 쓸 수 있는지 정하는 표시"
+        },
+        {
+          "term": "field",
+          "note": "클래스 안에 적은 변수"
+        },
+        {
+          "term": "getter",
+          "note": "필드 값을 읽어 주는 메서드"
+        },
+        {
+          "term": "setter",
+          "note": "필드 값을 바꿔 주는 메서드"
+        }
+      ]
+    },
+    {
+      "title": "상속은 무엇을 물려받나요?",
+      "summary": "자식 클래스가 부모 클래스의 필드와 메서드를 물려받아 제 것처럼 씁니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Animal 클래스에는 name 과 eat 이 있다. Dog 클래스는 extends Animal 로 물려받고 bark 만 직접 적는다. Dog 객체는 name, eat, bark 셋을 모두 가진다. 이름이 초코인 Dog 에 eat 을 부르면 '초코 먹는 중', bark 를 부르면 '초코: 멍멍'이 찍힌다.",
+        "name": "Animal.java",
+        "lines": [
+          "class Animal {",
+          "    String name;",
+          "",
+          "    void eat() {",
+          "        System.out.println(name + \" 먹는 중\");",
+          "    }",
+          "}",
+          "",
+          "class Dog extends Animal {",
+          "    void bark() {",
+          "        System.out.println(name + \": 멍멍\");",
+          "    }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "Animal 클래스에는 이름과 먹는 동작이 있습니다.",
+            "mark": [
+              2,
+              4
+            ]
+          },
+          {
+            "caption": "Dog 는 extends Animal 로 Animal 을 물려받습니다.",
+            "mark": [
+              9
+            ]
+          },
+          {
+            "caption": "Dog 에 직접 적은 것은 짖는 동작 하나뿐입니다.",
+            "mark": [
+              10,
+              11,
+              12
+            ],
+            "side": [
+              {
+                "label": "Dog 에 적은 것",
+                "value": "bark()"
+              }
+            ]
+          },
+          {
+            "caption": "그래도 Dog 객체는 name, eat, bark 셋을 모두 가집니다.",
+            "mark": [
+              2,
+              4,
+              10
+            ],
+            "side": [
+              {
+                "label": "Dog 에 적은 것",
+                "value": "bark()"
+              },
+              {
+                "label": "Dog 가 가진 것",
+                "value": "name, eat(), bark()"
+              }
+            ]
+          },
+          {
+            "caption": "이름을 초코로 넣고 eat 을 부르면 Animal 에 적은 코드가 돕니다.",
+            "mark": [
+              5
+            ],
+            "side": [
+              {
+                "label": "Dog 가 가진 것",
+                "value": "name, eat(), bark()"
+              },
+              {
+                "label": "d.eat()",
+                "value": "초코 먹는 중"
+              }
+            ]
+          },
+          {
+            "caption": "bark 를 부르면 Dog 에 적은 코드가 돕니다.",
+            "mark": [
+              11
+            ],
+            "side": [
+              {
+                "label": "Dog 가 가진 것",
+                "value": "name, eat(), bark()"
+              },
+              {
+                "label": "d.eat()",
+                "value": "초코 먹는 중"
+              },
+              {
+                "label": "d.bark()",
+                "value": "초코: 멍멍"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "상속은 이미 있는 클래스의 필드와 메서드를 물려받아 새 클래스를 만드는 것입니다. 물려주는 쪽을 부모 클래스, 받는 쪽을 자식 클래스라고 합니다. Java 는 `extends` 로 부모를 적습니다. 그림의 `Dog` 에는 `bark()` 만 적혀 있지만, `name` 과 `eat()` 도 제 것처럼 씁니다.",
+        "상속을 쓸지는 '자식은 부모의 한 종류다'가 말이 되는지로 가립니다. 개는 동물의 한 종류이니 맞습니다. 자동차와 엔진은 사정이 다릅니다. 자동차는 엔진을 가지고 있을 뿐이라, 엔진 객체를 필드로 두는 편이 자연스럽습니다. 이렇게 다른 객체를 안에 넣어 쓰는 것을 조합이라고 부릅니다.",
+        "Java 의 클래스는 부모를 하나만 둘 수 있고, Python 의 클래스는 여럿 둘 수 있습니다. 부모를 고치면 모든 자식이 함께 바뀝니다. 상속이 서너 단으로 깊어지면 한 곳을 고쳤을 때 어디가 깨질지 알기 어려워서, 물려받을 까닭이 뚜렷할 때만 씁니다."
+      ],
+      "ask": "상속이 무엇이고, 언제 쓰지 않는 편이 나은지 말해 주세요.",
+      "answer": "상속은 부모 클래스의 필드와 메서드를 자식 클래스가 물려받아 쓰는 것입니다. Java 에서는 `extends` 로 적습니다. 개가 동물의 한 종류이듯 '한 종류다'가 말이 될 때 씁니다. 자동차와 엔진처럼 '가지고 있다'는 관계라면 엔진을 필드로 두는 조합이 맞습니다. 상속이 깊어지면 부모를 고칠 때 자식이 깨지기 쉽습니다.",
+      "checks": [
+        "자식이 부모의 필드와 메서드를 물려받는다",
+        "'한 종류다'가 맞을 때 쓴다",
+        "가지고 있는 관계면 조합을 쓴다"
+      ],
+      "terms": [
+        {
+          "term": "inheritance",
+          "note": "부모 클래스의 필드와 메서드를 물려받기"
+        },
+        {
+          "term": "superclass",
+          "note": "물려주는 쪽 클래스, 부모 클래스"
+        },
+        {
+          "term": "subclass",
+          "note": "물려받는 쪽 클래스, 자식 클래스"
+        },
+        {
+          "term": "composition",
+          "note": "다른 객체를 필드로 넣어 쓰는 방법"
+        }
+      ]
+    },
+    {
+      "title": "다형성은 무슨 뜻인가요?",
+      "summary": "같은 메서드를 불러도 실제로 담긴 객체에 따라 다른 코드가 실행됩니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Animal, Dog, Cat 이 저마다 sound 를 가진 코드. Animal 타입 배열에 Dog 와 Cat 을 담고, 반복문의 한 줄로 sound 를 부르면 멍멍, 야옹이 차례로 찍힌다.",
+        "name": "Main.java",
+        "lines": [
+          "class Animal {",
+          "    void sound() { System.out.println(\"...\"); }",
+          "}",
+          "class Dog extends Animal {",
+          "    void sound() { System.out.println(\"멍멍\"); }",
+          "}",
+          "class Cat extends Animal {",
+          "    void sound() { System.out.println(\"야옹\"); }",
+          "}",
+          "public class Main {",
+          "    public static void main(String[] args) {",
+          "        Animal[] pets = { new Dog(), new Cat() };",
+          "        for (Animal p : pets) p.sound();",
+          "    }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "Animal 의 sound 는 점 세 개를 찍습니다.",
+            "mark": [
+              2
+            ]
+          },
+          {
+            "caption": "Dog 와 Cat 은 같은 이름의 sound 를 저마다 다시 적었습니다.",
+            "mark": [
+              5,
+              8
+            ]
+          },
+          {
+            "caption": "배열의 타입은 Animal 이지만, 실제로 든 것은 Dog 와 Cat 입니다.",
+            "mark": [
+              12
+            ],
+            "side": [
+              {
+                "label": "pets[0]",
+                "value": "Dog"
+              },
+              {
+                "label": "pets[1]",
+                "value": "Cat"
+              }
+            ]
+          },
+          {
+            "caption": "첫 번째 p 는 Dog 라서 멍멍이 찍힙니다.",
+            "mark": [
+              13,
+              5
+            ],
+            "side": [
+              {
+                "label": "pets[0]",
+                "value": "Dog"
+              },
+              {
+                "label": "pets[1]",
+                "value": "Cat"
+              },
+              {
+                "label": "출력",
+                "value": "멍멍"
+              }
+            ]
+          },
+          {
+            "caption": "두 번째 p 는 Cat 이라서 야옹이 찍힙니다.",
+            "mark": [
+              13,
+              8
+            ],
+            "side": [
+              {
+                "label": "pets[0]",
+                "value": "Dog"
+              },
+              {
+                "label": "pets[1]",
+                "value": "Cat"
+              },
+              {
+                "label": "출력",
+                "value": "멍멍, 야옹"
+              }
+            ]
+          },
+          {
+            "caption": "부르는 줄은 하나인데, 든 객체에 따라 다른 코드가 돌았습니다.",
+            "mark": [
+              13
+            ]
+          }
+        ]
+      },
+      "body": [
+        "다형성은 같은 메서드를 불러도 실제 객체에 따라 다르게 움직이는 성질입니다. 자식 클래스가 부모의 메서드를 같은 이름과 매개변수로 다시 적는 것을 오버라이딩이라고 합니다. 매개변수는 메서드가 받는 값입니다. 그림의 `Dog` 와 `Cat` 이 `sound()` 를 그렇게 다시 적었습니다.",
+        "변수의 타입이 `Animal` 이면 `Dog` 도 `Cat` 도 담을 수 있습니다. 자식은 부모의 한 종류이기 때문입니다. 어느 `sound()` 가 돌지는 실행할 때 변수가 실제로 가리키는 객체가 정합니다. 그래서 13번 줄 하나가 처음에는 멍멍, 다음에는 야옹을 찍습니다.",
+        "덕분에 부르는 쪽 코드는 동물의 종류를 몰라도 됩니다. `Bird` 를 새로 만들어 `sound()` 를 다시 적으면, 반복문은 한 줄도 고치지 않은 채 새소리를 냅니다. 종류마다 `if` 로 나누던 코드가 사라지는 것이 다형성을 쓰는 까닭입니다."
+      ],
+      "ask": "다형성이 무엇인지 예를 들어 설명해 주세요.",
+      "answer": "다형성은 같은 메서드를 불러도 실제 객체에 따라 다르게 동작하는 성질입니다. 예를 들어 `Animal` 타입 배열에 `Dog` 와 `Cat` 을 담고 `sound()` 를 부르면 멍멍과 야옹이 차례로 나옵니다. 자식 클래스가 부모 메서드를 오버라이딩했기 때문입니다. 부르는 쪽은 종류를 몰라도 되고, 새 동물을 더해도 고칠 곳이 없습니다.",
+      "checks": [
+        "같은 호출이 객체에 따라 다르게 동작한다",
+        "자식이 메서드를 다시 적는 오버라이딩을 쓴다",
+        "새 종류를 더해도 부르는 코드는 그대로다"
+      ],
+      "terms": [
+        {
+          "term": "polymorphism",
+          "note": "같은 호출이 객체에 따라 다르게 동작하는 성질"
+        },
+        {
+          "term": "override",
+          "note": "부모의 메서드를 자식이 같은 모양으로 다시 적기"
+        },
+        {
+          "term": "parameter",
+          "note": "메서드가 받는 값을 담는 변수"
+        }
+      ]
+    },
+    {
+      "title": "추상화는 무엇을 감추나요?",
+      "summary": "쓰는 쪽에는 무엇을 하는지만 보이고, 어떻게 하는지는 감춥니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Shape 인터페이스에는 넓이를 돌려주는 area 의 이름만 있다. Shape 는 new 로 만들 수 없다. Rect 는 3 곱하기 4로 12를, Tri 는 4 곱하기 3 나누기 2로 6을 돌려준다. 쓰는 쪽은 area 만 불러 둘을 더해 18을 얻는다.",
+        "name": "Shape.java",
+        "lines": [
+          "interface Shape {",
+          "    int area();",
+          "}",
+          "",
+          "class Rect implements Shape {",
+          "    int w = 3, h = 4;",
+          "    public int area() { return w * h; }",
+          "}",
+          "",
+          "class Tri implements Shape {",
+          "    int b = 4, h = 3;",
+          "    public int area() { return b * h / 2; }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "Shape 인터페이스는 넓이를 돌려준다는 약속만 적습니다. 계산하는 법은 없습니다.",
+            "mark": [
+              2
+            ]
+          },
+          {
+            "caption": "몸통이 없어서 new 로 Shape 를 만들 수는 없습니다.",
+            "mark": [
+              1
+            ],
+            "side": [
+              {
+                "label": "new Shape()",
+                "value": "컴파일 오류"
+              }
+            ]
+          },
+          {
+            "caption": "Rect 는 가로 곱하기 세로로 계산합니다. 3 곱하기 4는 12입니다.",
+            "mark": [
+              6,
+              7
+            ],
+            "side": [
+              {
+                "label": "Rect",
+                "value": "3 × 4 = 12"
+              }
+            ]
+          },
+          {
+            "caption": "Tri 는 밑변 곱하기 높이를 2로 나눕니다. 12 나누기 2는 6입니다.",
+            "mark": [
+              11,
+              12
+            ],
+            "side": [
+              {
+                "label": "Rect",
+                "value": "3 × 4 = 12"
+              },
+              {
+                "label": "Tri",
+                "value": "4 × 3 ÷ 2 = 6"
+              }
+            ]
+          },
+          {
+            "caption": "쓰는 쪽은 area 만 부릅니다. 12 더하기 6은 18입니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "Rect",
+                "value": "3 × 4 = 12"
+              },
+              {
+                "label": "Tri",
+                "value": "4 × 3 ÷ 2 = 6"
+              },
+              {
+                "label": "넓이 합",
+                "value": "12 + 6 = 18"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "추상화는 쓰는 쪽에 필요한 것만 드러내고 나머지는 감추는 일입니다. 도형 넓이를 모두 더하는 코드에는 '넓이를 알려 준다'는 사실만 필요합니다. 사각형인지 삼각형인지, 넓이를 어떤 식으로 구하는지는 몰라도 됩니다.",
+        "Java 는 이런 약속을 인터페이스로 적습니다. 인터페이스에는 보통 메서드의 이름과 받고 돌려주는 값의 타입만 쓰고 몸통은 비워 둡니다. `implements` 로 약속을 받아들인 클래스가 몸통을 채웁니다. `abstract` 를 붙인 추상 클래스도 있는데, 몸통 없는 메서드와 몸통 있는 메서드를 함께 둘 수 있습니다. 둘 다 `new` 로 객체를 만들 수 없습니다.",
+        "그림에서 `Rect` 는 3 × 4 = 12, `Tri` 는 4 × 3 ÷ 2 = 6 을 돌려줍니다. 쓰는 쪽은 `area()` 만 불러 12 + 6 = 18 을 얻고, 계산식이 바뀌어도 고칠 것이 없습니다. 캡슐화가 데이터를 숨긴다면 추상화는 일하는 방식을 숨깁니다. 앞 카드의 다형성도 이렇게 정해 둔 약속 위에서 움직입니다."
+      ],
+      "ask": "추상화가 무엇인지 인터페이스와 묶어 설명해 주세요.",
+      "answer": "추상화는 쓰는 쪽에 필요한 것만 드러내고 세부 방식은 감추는 것입니다. Java 에서는 인터페이스에 '넓이를 돌려준다' 같은 약속만 적고, 사각형과 삼각형 클래스가 저마다 계산 방법을 채웁니다. 쓰는 쪽은 인터페이스만 알면 되므로 계산 방법이 바뀌어도 고칠 필요가 없습니다. 인터페이스와 추상 클래스는 `new` 로 객체를 만들 수 없습니다.",
+      "checks": [
+        "필요한 것만 드러내고 나머지는 감춘다",
+        "인터페이스는 무엇을 하는지만 적는다",
+        "어떻게 하는지는 구현한 클래스가 채운다"
+      ],
+      "terms": [
+        {
+          "term": "abstraction",
+          "note": "필요한 것만 드러내고 세부는 감추기"
+        },
+        {
+          "term": "interface",
+          "note": "메서드의 이름과 모양만 적은 약속"
+        },
+        {
+          "term": "abstract class",
+          "note": "몸통 없는 메서드를 가질 수 있는 클래스"
+        },
+        {
+          "term": "implement",
+          "note": "약속한 메서드의 몸통을 채우기"
+        }
+      ]
+    },
+    {
+      "title": "오버로딩과 오버라이딩은 어떻게 다른가요?",
+      "summary": "오버로딩은 같은 이름에 받는 값을 달리한 것이고, 오버라이딩은 자식이 부모 메서드를 다시 적은 것입니다.",
+      "figure": {
+        "kind": "code",
+        "alt": "Printer 클래스에 정수를 받는 print 와 글자를 받는 print 가 있다. 7을 넘기면 '정수 7', hi 를 넘기면 '글자 hi'가 찍힌다. LoudPrinter 는 글자를 받는 print 를 다시 적었다. Printer 타입 변수에 LoudPrinter 를 담고 hi 를 넘기면 '글자 HI', 7을 넘기면 부모 것으로 '정수 7'이 찍힌다.",
+        "name": "Printer.java",
+        "lines": [
+          "class Printer {",
+          "    void print(int n) { System.out.println(\"정수 \" + n); }",
+          "    void print(String s) { System.out.println(\"글자 \" + s); }",
+          "}",
+          "",
+          "class LoudPrinter extends Printer {",
+          "    @Override",
+          "    void print(String s) {",
+          "        System.out.println(\"글자 \" + s.toUpperCase());",
+          "    }",
+          "}"
+        ],
+        "scenes": [
+          {
+            "caption": "Printer 에는 이름이 같은 print 가 둘 있습니다. 받는 값의 타입이 다릅니다.",
+            "mark": [
+              2,
+              3
+            ]
+          },
+          {
+            "caption": "7을 넘기면 정수를 받는 print 가 골라집니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "p.print(7)",
+                "value": "정수 7"
+              }
+            ]
+          },
+          {
+            "caption": "hi 를 넘기면 String 을 받는 쪽이 골라집니다. 이것이 오버로딩입니다.",
+            "mark": [
+              3
+            ],
+            "side": [
+              {
+                "label": "p.print(7)",
+                "value": "정수 7"
+              },
+              {
+                "label": "p.print(\"hi\")",
+                "value": "글자 hi"
+              }
+            ]
+          },
+          {
+            "caption": "LoudPrinter 는 String 을 받는 print 를 다시 적어 오버라이딩했습니다.",
+            "mark": [
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "caption": "Printer 타입 변수에 LoudPrinter 를 담고 hi 를 넘기면 대문자로 찍힙니다.",
+            "mark": [
+              9
+            ],
+            "side": [
+              {
+                "label": "q 에 든 객체",
+                "value": "LoudPrinter"
+              },
+              {
+                "label": "q.print(\"hi\")",
+                "value": "글자 HI"
+              }
+            ]
+          },
+          {
+            "caption": "다시 적지 않은 정수 쪽은 부모의 print 를 그대로 씁니다.",
+            "mark": [
+              2
+            ],
+            "side": [
+              {
+                "label": "q 에 든 객체",
+                "value": "LoudPrinter"
+              },
+              {
+                "label": "q.print(\"hi\")",
+                "value": "글자 HI"
+              },
+              {
+                "label": "q.print(7)",
+                "value": "정수 7"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "오버로딩은 한 클래스 안에 이름이 같고 매개변수의 개수나 타입이 다른 메서드를 여럿 두는 것입니다. 메서드 이름과 매개변수 목록을 합쳐 시그니처라고 합니다. 시그니처가 같고 돌려주는 타입만 다른 메서드 둘은 함께 둘 수 없어서 컴파일 오류가 납니다.",
+        "오버라이딩은 부모 메서드와 시그니처까지 같아야 합니다. 하나라도 다르면 부모 것을 바꾸지 못하고, 이름만 같은 새 메서드가 하나 더 생깁니다. `@Override` 를 붙이면 컴파일러가 부모에 같은 시그니처가 있는지 확인해서, `print` 를 `Print` 로 잘못 적은 실수를 오류로 알려 줍니다.",
+        "고르는 때도 다릅니다. 오버로딩은 넘긴 값의 타입을 보고, 실행하기 전 컴파일할 때 정합니다. 오버라이딩은 실행할 때 담긴 객체를 보고 고르므로, `Printer` 타입 변수에 `LoudPrinter` 를 담아도 자식 쪽 코드가 돕니다. Python 은 같은 이름으로 함수를 다시 정의하면 앞의 것이 덮이므로, 보통 기본값이 있는 매개변수로 비슷한 일을 합니다."
+      ],
+      "ask": "오버로딩과 오버라이딩의 차이를 설명해 주세요.",
+      "answer": "오버로딩은 한 클래스 안에서 이름은 같고 매개변수의 개수나 타입이 다른 메서드를 여럿 두는 것입니다. 오버라이딩은 자식 클래스가 부모의 메서드를 같은 시그니처로 다시 적어 동작을 바꾸는 것입니다. 오버로딩은 컴파일할 때 넘긴 값의 타입으로 고르고, 오버라이딩은 실행할 때 실제 객체를 보고 고릅니다.",
+      "checks": [
+        "오버로딩은 같은 이름에 매개변수가 다르다",
+        "오버라이딩은 자식이 부모 메서드를 같은 시그니처로 다시 적는다",
+        "오버로딩은 컴파일할 때, 오버라이딩은 실행할 때 정해진다"
+      ],
+      "terms": [
+        {
+          "term": "overloading",
+          "note": "같은 이름에 매개변수가 다른 메서드를 여럿 두기"
+        },
+        {
+          "term": "overriding",
+          "note": "자식이 부모 메서드를 같은 모양으로 다시 적기"
+        },
+        {
+          "term": "signature",
+          "note": "메서드 이름과 매개변수 목록을 합친 것"
+        },
+        {
+          "term": "return type",
+          "note": "메서드가 돌려주는 값의 타입"
+        }
+      ]
+    }
+  ]
+}

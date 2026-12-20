@@ -1,0 +1,511 @@
+{
+  "slug": "branch-strategy",
+  "code": "C60",
+  "area": "tool",
+  "title": "브랜치 전략",
+  "summary": "여럿이 한 저장소에서 일할 때 브랜치를 따고 합치는 약속",
+  "words": [
+    "trunk-based development",
+    "feature",
+    "approve",
+    "branch protection rule"
+  ],
+  "sources": [
+    "Vincent Driessen, A successful Git branching model (nvie.com, 2010)과 2020년에 글 앞에 덧붙인 메모",
+    "Paul Hammant, trunkbaseddevelopment.com: Short-Lived Feature Branches, Branch for Release",
+    "Pete Hodgson, Feature Toggles (aka Feature Flags), martinfowler.com",
+    "GitHub Docs: GitHub flow, About pull requests, About protected branches, About merge methods on GitHub",
+    "GitLab Docs: Merge requests"
+  ],
+  "cards": [
+    {
+      "title": "Git Flow는 브랜치를 어떻게 나누나요?",
+      "summary": "오래 두는 main과 develop에, 잠깐 쓰고 지우는 feature, release, hotfix를 더해 다섯 가지로 나눕니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "브랜치 다섯 개를 잇는 그림이다. 화살표는 합치는 방향이다. 처음에는 오래 남는 main과 develop만 있다. feature가 나타나 develop으로 합쳐지고, release가 나타나 main과 develop으로 합쳐진 뒤 main에 1.0이 붙는다. 마지막으로 hotfix가 나타나 main으로 합쳐져 1.0.1이 되고, develop으로도 합쳐진다.",
+        "nodes": [
+          {
+            "id": "hotfix",
+            "label": "hotfix",
+            "x": 20,
+            "y": 0
+          },
+          {
+            "id": "feature",
+            "label": "feature",
+            "x": 80,
+            "y": 0
+          },
+          {
+            "id": "release",
+            "label": "release",
+            "x": 50,
+            "y": 40
+          },
+          {
+            "id": "develop",
+            "label": "develop",
+            "x": 80,
+            "y": 40
+          },
+          {
+            "id": "main",
+            "label": "main",
+            "x": 20,
+            "y": 80
+          }
+        ],
+        "edges": [
+          {
+            "id": "f-dev",
+            "from": "feature",
+            "to": "develop"
+          },
+          {
+            "id": "r-dev",
+            "from": "release",
+            "to": "develop"
+          },
+          {
+            "id": "r-main",
+            "from": "release",
+            "to": "main"
+          },
+          {
+            "id": "h-main",
+            "from": "hotfix",
+            "to": "main"
+          },
+          {
+            "id": "h-dev",
+            "from": "hotfix",
+            "to": "develop"
+          }
+        ],
+        "directed": true,
+        "scenes": [
+          {
+            "caption": "오래 남는 브랜치는 둘입니다. main에는 출시한 코드, develop에는 다음 버전의 코드가 있습니다.",
+            "hide": [
+              "hotfix",
+              "feature",
+              "release",
+              "h-main",
+              "h-dev"
+            ],
+            "mark": [
+              "main",
+              "develop"
+            ]
+          },
+          {
+            "caption": "기능은 develop에서 딴 feature 브랜치에서 만들고, 다 되면 develop에 합칩니다.",
+            "show": [
+              "feature"
+            ],
+            "mark": [
+              "feature",
+              "f-dev"
+            ]
+          },
+          {
+            "caption": "출시 준비는 release 브랜치에서 마무리하고, main과 develop에 모두 합칩니다.",
+            "show": [
+              "release"
+            ],
+            "mark": [
+              "release",
+              "r-dev",
+              "r-main"
+            ]
+          },
+          {
+            "caption": "main에 합친 커밋에 1.0이라는 태그를 붙입니다.",
+            "set": {
+              "main": "main 1.0"
+            },
+            "mark": [
+              "main"
+            ]
+          },
+          {
+            "caption": "1.0에서 급한 오류가 나오면 main에서 hotfix 브랜치를 따서 고칩니다.",
+            "show": [
+              "hotfix"
+            ],
+            "mark": [
+              "hotfix"
+            ]
+          },
+          {
+            "caption": "고친 것을 main에 합쳐 1.0.1을 냅니다.",
+            "show": [
+              "h-main"
+            ],
+            "set": {
+              "main": "main 1.0.1"
+            },
+            "mark": [
+              "h-main",
+              "main"
+            ]
+          },
+          {
+            "caption": "develop에도 합쳐야 다음 버전에 같은 오류가 되살아나지 않습니다.",
+            "show": [
+              "h-dev"
+            ],
+            "mark": [
+              "h-dev",
+              "develop"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "여럿이 한 저장소에서 일하면 정해 둘 것이 생깁니다. 새 일은 어디서 따고, 다 하면 어디에 합치고, 어디서 출시하는지입니다. 이 약속을 브랜치 전략이라고 부릅니다. Git Flow는 2010년에 빈센트 드리센이 소개한 전략으로, 오래 남는 `main`과 `develop`을 둡니다. `main`에는 출시한 코드만 있고, `develop`에는 다음 버전에 넣을 코드가 모입니다.",
+        "나머지 셋은 쓰고 나면 지웁니다. 기능(feature) 하나는 `develop`에서 딴 feature 브랜치에서 만듭니다. 출시(release) 준비는 release 브랜치에서 합니다. 버전 번호를 적고 작은 오류만 고친 뒤 `main`과 `develop`에 합칩니다. `main`에 합친 커밋에는 `1.0` 같은 태그, 곧 버전 이름표를 붙입니다. 급한 수정(hotfix)은 `main`에서 따서 두 곳에 모두 합칩니다. `develop`을 빠뜨리면 다음 버전에서 같은 오류가 되살아납니다.",
+        "단계가 나뉘어 있어 출시 날짜가 정해진 제품이나, 여러 버전을 함께 고쳐 줘야 하는 설치형 프로그램에 맞습니다. 하루에도 여러 번 배포하는 웹 서비스에는 무겁습니다. 드리센도 2020년에 원래 글 앞에 메모를 붙여, 계속 배포하는 팀에는 더 단순한 방식을 권했습니다."
+      ],
+      "ask": "Git Flow의 브랜치 종류와 각각의 쓰임을 설명해 주세요.",
+      "answer": "Git Flow는 오래 남는 main과 develop에, 잠깐 쓰는 브랜치 셋을 더합니다. main에는 출시한 코드만 두고, develop에 다음 버전의 코드를 모읍니다. 기능은 develop에서 딴 feature 브랜치에서 만들어 develop에 합칩니다. 출시 준비는 release 브랜치에서 하고, 급한 수정은 main에서 딴 hotfix에서 합니다. 이 둘은 main과 develop에 모두 합칩니다. 출시 일정이 정해진 제품에 맞고, 자주 배포하는 서비스에는 무겁습니다.",
+      "checks": [
+        "main과 develop은 오래 남는다",
+        "release와 hotfix는 main과 develop에 모두 합친다",
+        "자주 배포하는 곳에는 무겁다고 말했다"
+      ],
+      "terms": [
+        {
+          "term": "branch",
+          "note": "커밋을 이어 가는 따로 된 작업 줄기"
+        },
+        {
+          "term": "release",
+          "note": "사용자에게 새 버전을 내놓기"
+        },
+        {
+          "term": "hotfix",
+          "note": "출시한 버전의 급한 오류 수정"
+        },
+        {
+          "term": "tag",
+          "note": "특정 커밋에 붙이는 버전 이름표"
+        }
+      ]
+    },
+    {
+      "title": "트렁크 기반 개발은 어떻게 다른가요?",
+      "summary": "모두 main 하나에 작게, 자주 합칩니다. 덜 만든 기능은 꺼 둔 채로 합칩니다.",
+      "figure": {
+        "kind": "graph",
+        "alt": "위에서 아래로 흐르는 main 줄기. 맨 위 main에서 민수의 버튼 수정과 지영의 결제 1 브랜치가 갈라져 월요일에 다시 합쳐진다. 이어서 결제 2 브랜치가 갈라져 화요일에 합쳐진다. 결제 코드는 main에 들어 있지만 꺼져 있다.",
+        "nodes": [
+          {
+            "id": "m0",
+            "label": "main",
+            "x": 50,
+            "y": 0
+          },
+          {
+            "id": "a1",
+            "label": "버튼 수정",
+            "x": 18,
+            "y": 22
+          },
+          {
+            "id": "b1",
+            "label": "결제 1",
+            "x": 82,
+            "y": 22
+          },
+          {
+            "id": "m1",
+            "label": "월요일 합침",
+            "x": 50,
+            "y": 44
+          },
+          {
+            "id": "b2",
+            "label": "결제 2",
+            "x": 82,
+            "y": 66
+          },
+          {
+            "id": "m2",
+            "label": "화요일 합침",
+            "x": 50,
+            "y": 88
+          }
+        ],
+        "edges": [
+          {
+            "id": "e0",
+            "from": "m0",
+            "to": "a1"
+          },
+          {
+            "id": "e1",
+            "from": "m0",
+            "to": "b1"
+          },
+          {
+            "id": "e2",
+            "from": "a1",
+            "to": "m1"
+          },
+          {
+            "id": "e3",
+            "from": "b1",
+            "to": "m1"
+          },
+          {
+            "id": "e4",
+            "from": "m0",
+            "to": "m1"
+          },
+          {
+            "id": "e5",
+            "from": "m1",
+            "to": "b2"
+          },
+          {
+            "id": "e6",
+            "from": "b2",
+            "to": "m2"
+          },
+          {
+            "id": "e7",
+            "from": "m1",
+            "to": "m2"
+          }
+        ],
+        "directed": true,
+        "scenes": [
+          {
+            "caption": "모두가 함께 쓰는 main 하나를 트렁크라고 부릅니다.",
+            "hide": [
+              "a1",
+              "b1",
+              "m1",
+              "b2",
+              "m2"
+            ],
+            "mark": [
+              "m0"
+            ]
+          },
+          {
+            "caption": "월요일 아침, 민수는 버튼 수정, 지영은 결제 첫 조각을 짧은 브랜치에서 만듭니다.",
+            "show": [
+              "a1",
+              "b1"
+            ],
+            "mark": [
+              "a1",
+              "b1"
+            ]
+          },
+          {
+            "caption": "그날 안에 둘 다 main에 합칩니다. 브랜치는 하루를 넘기지 않습니다.",
+            "show": [
+              "m1"
+            ],
+            "mark": [
+              "m1",
+              "e2",
+              "e3"
+            ]
+          },
+          {
+            "caption": "결제는 하루에 다 못 만들었습니다. 지영은 다음 조각을 새 브랜치에서 잇습니다.",
+            "show": [
+              "b2"
+            ],
+            "mark": [
+              "b2"
+            ]
+          },
+          {
+            "caption": "덜 된 결제도 화요일에 main에 합칩니다.",
+            "show": [
+              "m2"
+            ],
+            "mark": [
+              "m2",
+              "e6"
+            ]
+          },
+          {
+            "caption": "결제 코드는 main에 들어 있지만, 기능 플래그로 꺼 두어 사용자에게 안 보입니다.",
+            "mark": [
+              "b1",
+              "b2"
+            ]
+          }
+        ]
+      },
+      "body": [
+        "트렁크(trunk)는 나무의 굵은 줄기라는 뜻입니다. 트렁크 기반 개발에서는 모두가 브랜치 하나, 보통 `main`에 일을 모읍니다. `develop` 같은 두 번째 줄기가 없습니다. 브랜치를 따더라도 보통 하루나 이틀 안에 합칩니다. 출시할 때 release 브랜치를 따는 팀도 있지만, 거기서 새 기능을 만들지는 않습니다.",
+        "자주 합치는 까닭은 충돌(merge conflict)에 있습니다. 충돌은 두 사람이 같은 곳을 고쳐 Git이 저절로 합치지 못하는 상태입니다. 브랜치를 2주 두면 그사이 `main`이 많이 바뀌어 겹치는 곳도 늘어납니다. 하루치는 바뀐 줄이 적어서 충돌이 나도 금방 풉니다. 대신 `main`은 늘 배포할 수 있어야 하므로, 합칠 때마다 테스트가 자동으로 돌아야 합니다.",
+        "하루에 못 끝낸 기능은 기능 플래그(feature flag)로 가립니다. 설정 값 하나로 기능을 켜고 끄는 스위치입니다. 지영의 결제 코드는 반쯤 만든 채 `main`에 들어가 배포되지만, 꺼져 있어 화면에 나오지 않습니다. 다 만든 날 플래그만 켜면 됩니다. 다 쓴 플래그는 지워야 켜고 끄는 갈래가 코드에 쌓이지 않습니다."
+      ],
+      "ask": "트렁크 기반 개발이 무엇이고 덜 만든 기능은 어떻게 다루는지 설명해 주세요.",
+      "answer": "모든 사람이 main 같은 브랜치 하나에 작은 단위로 자주 합치는 방식입니다. 브랜치를 따더라도 보통 하루나 이틀 안에 합쳐서, 바뀐 양이 적고 충돌도 작습니다. 하루에 못 끝내는 기능은 기능 플래그로 꺼 둔 채 합칩니다. 배포는 되지만 사용자에게는 보이지 않습니다. 대신 합칠 때마다 테스트가 자동으로 돌아 main을 늘 배포할 수 있게 지켜야 합니다.",
+      "checks": [
+        "한 브랜치에 작게 자주 합친다",
+        "덜 만든 기능은 기능 플래그로 꺼 둔다",
+        "합칠 때마다 테스트가 자동으로 돈다"
+      ],
+      "terms": [
+        {
+          "term": "trunk",
+          "note": "모두가 함께 쓰는 중심 브랜치"
+        },
+        {
+          "term": "feature flag",
+          "note": "코드를 바꾸지 않고 기능을 켜고 끄는 스위치"
+        },
+        {
+          "term": "merge conflict",
+          "note": "같은 곳을 고쳐 저절로 합쳐지지 않는 상태"
+        }
+      ]
+    },
+    {
+      "title": "풀 리퀘스트는 어떻게 흘러가나요?",
+      "summary": "브랜치를 올리고 합쳐 달라고 요청한 뒤, 자동 테스트와 동료 리뷰를 거쳐 main에 합칩니다.",
+      "figure": {
+        "kind": "exchange",
+        "alt": "민수, GitHub, 지영 셋이 주고받는다. 민수가 브랜치를 올리고 PR을 열면 GitHub이 테스트 통과를 알리고 지영에게 리뷰를 요청한다. 지영이 고칠 점을 남기자 민수가 고친 커밋을 올리고 테스트가 다시 통과한다. 지영이 승인하면 민수가 main에 합친다.",
+        "actors": [
+          "민수",
+          "GitHub",
+          "지영"
+        ],
+        "scenes": [
+          {
+            "caption": "민수가 main에서 딴 브랜치에 로그인을 만들어 GitHub에 올립니다.",
+            "send": [
+              {
+                "from": "민수",
+                "to": "GitHub",
+                "label": "로그인 브랜치 올림"
+              }
+            ]
+          },
+          {
+            "caption": "합쳐 달라는 요청인 풀 리퀘스트, 줄여서 PR을 엽니다.",
+            "send": [
+              {
+                "from": "민수",
+                "to": "GitHub",
+                "label": "PR 열기"
+              }
+            ]
+          },
+          {
+            "caption": "GitHub이 테스트를 자동으로 돌려 결과를 PR에 붙입니다.",
+            "send": [
+              {
+                "from": "GitHub",
+                "to": "민수",
+                "label": "테스트 통과"
+              }
+            ]
+          },
+          {
+            "caption": "리뷰를 맡은 지영에게 알림이 갑니다.",
+            "send": [
+              {
+                "from": "GitHub",
+                "to": "지영",
+                "label": "리뷰 요청"
+              }
+            ]
+          },
+          {
+            "caption": "지영이 바뀐 줄을 읽고 고칠 점을 남깁니다.",
+            "send": [
+              {
+                "from": "지영",
+                "to": "민수",
+                "label": "이름을 바꿔 주세요"
+              }
+            ]
+          },
+          {
+            "caption": "민수가 고친 커밋을 같은 브랜치에 올립니다. PR에 저절로 더해집니다.",
+            "send": [
+              {
+                "from": "민수",
+                "to": "GitHub",
+                "label": "고친 커밋 올림"
+              }
+            ]
+          },
+          {
+            "caption": "고친 커밋에도 테스트가 다시 돌아 통과합니다.",
+            "send": [
+              {
+                "from": "GitHub",
+                "to": "민수",
+                "label": "테스트 다시 통과"
+              }
+            ]
+          },
+          {
+            "caption": "지영이 승인합니다.",
+            "send": [
+              {
+                "from": "지영",
+                "to": "GitHub",
+                "label": "승인"
+              }
+            ]
+          },
+          {
+            "caption": "승인과 테스트 통과가 모두 있으니 main에 합치고 브랜치를 지웁니다.",
+            "send": [
+              {
+                "from": "민수",
+                "to": "GitHub",
+                "label": "main에 합치기"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        "풀 리퀘스트(pull request, PR)는 내 브랜치를 `main`에 합쳐 달라는 요청입니다. GitHub의 이름이고, GitLab에서는 머지 리퀘스트(merge request)라고 부릅니다. PR을 열면 바뀐 줄이 한 화면에 모이고, 동료가 줄마다 의견을 답니다. 이 일을 코드 리뷰(code review)라고 합니다. 고칠 점은 같은 브랜치에 커밋을 더 올려 반영하고, 합친 뒤에는 브랜치를 지웁니다. 트렁크 기반의 짧은 브랜치도 대개 PR로 합칩니다.",
+        "약속만으로는 누군가 `main`에 직접 올리는 것을 막지 못합니다. 그래서 GitHub에서는 `main`에 브랜치 보호 규칙(branch protection rule)을 겁니다. 예를 들어 직접 올리기를 막고, 승인(approve) 한 명과 테스트 통과가 있어야만 합칠 수 있게 정합니다.",
+        "합칠 때는 GitHub에서 세 방법 중 하나를 고릅니다. 합쳤다는 커밋을 하나 더 만드는 merge, 커밋 여럿을 하나로 뭉쳐 올리는 squash, 커밋을 `main` 끝에 옮겨 붙이는 rebase입니다. 팀이 하나로 정해 두면 기록이 고르게 쌓입니다. PR은 작게 나눕니다. 바뀐 줄이 많을수록 꼼꼼히 읽기 어렵고 리뷰도 늦어집니다."
+      ],
+      "ask": "풀 리퀘스트로 코드를 합치는 흐름과 main을 지키는 방법을 설명해 주세요.",
+      "answer": "main에서 딴 브랜치에서 일한 뒤 GitHub에 올리고 풀 리퀘스트를 엽니다. 그러면 테스트가 자동으로 돌고, 동료가 바뀐 줄을 읽으며 의견을 답니다. 고친 커밋을 같은 브랜치에 올리면 PR에 더해집니다. 승인을 받으면 main에 합치고 브랜치를 지웁니다. main에 보호 규칙을 걸어 두면 승인과 테스트 통과 없이는 합칠 수 없습니다.",
+      "checks": [
+        "브랜치를 올리고 PR을 연다",
+        "자동 테스트와 동료 리뷰를 거친다",
+        "보호 규칙으로 main에 직접 올리는 것을 막는다"
+      ],
+      "terms": [
+        {
+          "term": "pull request",
+          "note": "내 브랜치를 합쳐 달라는 요청"
+        },
+        {
+          "term": "merge request",
+          "note": "GitLab에서 풀 리퀘스트를 부르는 이름"
+        },
+        {
+          "term": "code review",
+          "note": "동료가 바뀐 코드를 읽고 의견을 다는 일"
+        },
+        {
+          "term": "squash",
+          "note": "커밋 여러 개를 하나로 뭉치기"
+        }
+      ]
+    }
+  ]
+}
