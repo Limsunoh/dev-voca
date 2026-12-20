@@ -24,7 +24,7 @@
   "cards": [
     {
       "title": "IAM 정책은 어떻게 읽나요?",
-      "summary": "Effect, Action, Resource 세 칸으로 무엇을 어디에 해도 되는지 적습니다. 정책을 붙인 쪽이 그 권한의 주인입니다.",
+      "summary": "AWS 권한을 다루는 IAM 의 정책은 Effect, Action, Resource 세 칸으로 무엇을 어디에 해도 되는지 적습니다. 붙인 쪽이 권한의 주인입니다.",
       "figure": {
         "kind": "code",
         "alt": "S3 버킷 photo-app 의 uploads 아래 파일을 읽고 올리도록 허락하는 13줄짜리 정책. Version, Statement, Effect, Action, Resource 를 차례로 짚으며 옆에 허락, 파일 읽기와 올리기, uploads 아래 파일을 정리한다. 마지막에 누구에게 주는 권한인지는 적혀 있지 않고 정책을 붙인 쪽이 주인이라는 것을 더한다.",
@@ -110,7 +110,7 @@
             "speak": "Resource 는 대상입니다. 포토 앱 버킷의 uploads 아래 파일입니다."
           },
           {
-            "caption": "누구에게 주는지는 적혀 있지 않습니다. 이 정책을 붙인 사용자나 역할입니다.",
+            "caption": "누구에게 주는지는 적혀 있지 않습니다. 이 정책을 붙인 사용자나, 서버 등이 빌려 쓰는 신분인 역할입니다.",
             "side": [
               {
                 "label": "효과",
