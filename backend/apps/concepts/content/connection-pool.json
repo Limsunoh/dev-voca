@@ -36,17 +36,17 @@
               {
                 "from": "앱",
                 "to": "DB",
-                "label": "SYN"
+                "label": "SYN 연결할까요"
               },
               {
                 "from": "DB",
                 "to": "앱",
-                "label": "SYN-ACK"
+                "label": "SYN-ACK 좋아요"
               },
               {
                 "from": "앱",
                 "to": "DB",
-                "label": "ACK"
+                "label": "ACK 알겠어요"
               }
             ]
           },
