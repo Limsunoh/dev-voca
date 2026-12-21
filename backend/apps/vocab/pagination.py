@@ -69,7 +69,7 @@ class TailReversingPaginator(Paginator):
             found = caches["counts"].get(self._count_key)
         except EmptyResultSet:
             # .none() 처럼 결과가 없는 게 정해진 조건은 SQL 이 만들어지지 않는다.
-            # 지금 익히기 목록에서는 안 나오고, 다른 목록에 갖다 쓸 때를 막는다.
+            # 문장 검색이 붙여 넣은 에러로도 못 찾으면(loose_search) 여기로 온다.
             return 0
         if found is None:
             return self._count_now()
