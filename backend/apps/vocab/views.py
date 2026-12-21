@@ -22,10 +22,12 @@ from rest_framework.permissions import (
 )
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
 from apps.learning.record import note_practice_answer
 
-from .models import DailyPhrase, LearningItem, PhraseScene, Sentence, Word
+from . import loose_search
+from .models import DailyPhrase, LearningItem, PhraseScene, Sentence, SentenceKind, Word
 from .pagination import ContentPagination
 from .quiz import (
     TARGET_SENTENCE,
@@ -132,12 +134,23 @@ class CappedSearchFilter(filters.SearchFilter):
     SearchFilter 는 낱말마다 검색 칸 넷을 LIKE 로 묻고 순위 계산(_rank_by_search)도
     낱말마다 붙인다. 낱말 수에 상한이 없으면 `?search=a b c ...` 처럼 수천 낱말을 보내
     쿼리 하나를 10초 상한까지 돌릴 수 있었다. 사람이 찾는 말은 몇 낱말이다.
+
+    view.loose 가 참이면 붙여 넣은 에러로 찾는다(loose_search.closest). 그때 낱말 상한은 그쪽
+    MAX_TERMS 를 따른다.
     """
 
     MAX_TERMS = 10
 
     def get_search_terms(self, request) -> list[str]:
         return super().get_search_terms(request)[: self.MAX_TERMS]
+
+    def filter_queryset(self, request, queryset, view):
+        # 보통 검색이 0건이라 다시 묻는 길(SentenceViewSet.list)이면 붙여 넣은 에러로 찾는다.
+        if getattr(view, "loose", False):
+            pasted = request.query_params.get(self.search_param, "")
+            found = loose_search.closest(queryset, view.search_fields[0], pasted)
+            return queryset.none() if found is None else found
+        return super().filter_queryset(request, queryset, view)
 
 
 class LearningItemViewSet(viewsets.ModelViewSet):
@@ -681,6 +694,25 @@ class SentenceViewSet(LearningItemViewSet):
     # 조회할 뿐이다. 단어 쪽 grade 와 같은 이유로 익명에게 연다. 문제풀이는
     # 로그인 없이 둘러보는 경로에도 있다.
     SAFE_POST_ACTIONS = ("grade",)
+
+    # 참이면 검색이 붙여 넣은 에러로 찾는다(CappedSearchFilter).
+    loose = False
+
+    def get_queryset(self) -> QuerySet:
+        queryset = super().get_queryset()
+        # 붙여 넣은 글로 다시 찾을 때는 에러 문장만 본다. 실무 표현은 붙여 넣을 원문이 없다.
+        return queryset.filter(kind=SentenceKind.ERROR) if self.loose else queryset
+
+    def list(self, request: Request, *args, **kwargs) -> Response:
+        """검색이 0건이면 붙여 넣은 에러로 보고 가장 비슷한 문장을 한 번 더 찾는다(loose_search.py).
+
+        0건인지는 쪽 나누기가 어차피 세는 개수로 안다. 걸리는 검색에는 쿼리가 하나도 늘지 않는다.
+        """
+        response = super().list(request, *args, **kwargs)
+        if response.data.get("count") == 0 and request.query_params.get(api_settings.SEARCH_PARAM):
+            self.loose = True
+            response = super().list(request, *args, **kwargs)
+        return response
 
     @action(detail=False)
     def kinds(self, request: Request) -> Response:
