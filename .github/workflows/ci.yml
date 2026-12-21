@@ -11,6 +11,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# 이 CI 는 코드를 읽기만 한다. 적지 않으면 저장소 설정의 기본 권한을 받는데, 그 설정이 바뀌면
+# 쓰기 권한까지 딸려 온다.
+permissions:
+  contents: read
+
+# 액션은 태그(v4)가 아니라 커밋 해시로 적는다. 태그는 액션을 만든 쪽에서 다른 커밋으로 옮길 수
+# 있어서, 그쪽 계정이 털리면 바뀐 코드가 여기서 그대로 돈다. 올릴 때는 해시와 옆의 버전 주석을
+# 같이 바꾼다.
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -69,9 +77,9 @@ jobs:
       ANTHROPIC_API_KEY: ""
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           # 운영(Railway)이 읽는 파일을 같이 읽어 버전이 따로 놀지 않게 한다.
           python-version-file: .python-version
@@ -119,9 +127,9 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
