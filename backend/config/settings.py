@@ -614,6 +614,18 @@ REST_FRAMEWORK = {
         # 잡는다(이유는 apps.accounts.throttles 에 적어뒀다). 서명을 맞히는
         # 것은 이 정도 횟수로 될 일이 아니라 무차별 시도는 그대로 막힌다.
         "email_change_confirm": "2000/min" if sys.argv[1:2] == ["test"] else "120/min",
+        # 비밀번호 재설정 숫자 받기(apps.accounts.password_reset). 메일이 나가는 자리다.
+        # 전체 상한은 메일을 실제로 보낼 때만 센다. 이메일 변경 전체(15)와 합쳐 하루
+        # 480통이라 Gmail 하루 한도(약 500통) 안에 든다. 둘 다 꽉 차는 날은 삭제 안내와
+        # 오류 알림 몫이 하루 20통쯤 남는다. 접속 IP 는 같은 IP 를 여럿이 쓰는 경우를
+        # 생각해 넉넉히 둔다.
+        "password_reset_email": "2000/min" if sys.argv[1:2] == ["test"] else "3/hour",
+        "password_reset_total": "2000/min" if sys.argv[1:2] == ["test"] else "5/hour",
+        "password_reset_ip": "2000/min" if sys.argv[1:2] == ["test"] or DEBUG else "10/hour",
+        # 숫자 넣기. 이메일당 시간당 5번이 숫자 추측의 상한이다(password_reset 머리말의
+        # "맞힐 확률"). 숫자 하나당 틀린 횟수는 password_reset.MAX_ATTEMPTS 가 따로 막는다.
+        "password_reset_confirm_email": "2000/min" if sys.argv[1:2] == ["test"] else "5/hour",
+        "password_reset_confirm_ip": "2000/min" if sys.argv[1:2] == ["test"] or DEBUG else "30/hour",
         # 비밀번호 변경. 현재 비밀번호를 대조하는 자리라 반복해서 찔러볼 수
         # 있다. 로그인 통(auth_email)과 따로 두는 이유는 세는 단위가 달라서다 -
         # 저쪽은 이메일, 여기는 이미 로그인한 계정이다.

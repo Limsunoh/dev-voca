@@ -4,10 +4,11 @@
  * 실행: cd frontend && npx tsx --test --experimental-test-module-mocks src/app/privacy/changes-section-dynamic.test.mts
  *
  * 계약:
- *   - 14절 목록은 열 항목이다. 공고일, 시행일, 바뀐 내용 여덟(v7 일 때만 본다). v7 의
+ *   - 14절 목록은 열한 항목이다. 공고일, 시행일, 바뀐 내용 아홉(v7 일 때만 본다). v7 의
  *     바뀐 내용은 Android 앱의 처리 방식 다섯(요약, 음성 인식, 앱 저장 공간, 오류 알림,
  *     로그인과 요청 경로), 같은 날 바뀌는 이용약관 한 줄, 12-16 에 더한 한 줄, 12-18 에
- *     더한 개념 한 줄이다. v6 은 시행(12-02)이 끝나 14절에서 뺐다.
+ *     더한 개념 한 줄, 12-23 에 더한 비밀번호 재설정 한 줄이다. v6 은 시행(12-02)이 끝나
+ *     14절에서 뺐다.
  *   - 앞 버전 이력("이전 버전" 줄, v2~v6 과 그 시행일)은 14절에 없다.
  *   - 공고일·시행일 칸은 PRIVACY_CHANGE 에서 온다. 시행일은 공고일보다 7일 이상 뒤다
  *     (14절 첫 문장이 "시행 7일 전부터 알립니다" 를 약속한다).
@@ -42,11 +43,11 @@ function items(section: string): string[] {
 }
 
 describe("처리방침 14절", () => {
-  // 바뀐 내용이 여덟인 것은 v7 의 사정이다. 다음 개정 때 항목 수를 새 버전에 맞춘다.
-  it("목록은 열 항목이고 공고일·시행일이 맨 앞 둘이다", { skip: DOC_VERSION !== "v7" }, () => {
+  // 바뀐 내용이 아홉인 것은 v7 의 사정이다. 다음 개정 때 항목 수를 새 버전에 맞춘다.
+  it("목록은 열한 항목이고 공고일·시행일이 맨 앞 둘이다", { skip: DOC_VERSION !== "v7" }, () => {
     const list = items(changesSection());
 
-    assert.equal(list.length, 10, list.join("\n"));
+    assert.equal(list.length, 11, list.join("\n"));
     assert.equal(list[0], `공고일: ${koreanDate(PRIVACY_CHANGE.announced)}`);
     assert.equal(list[1], `시행일: ${koreanDate(PRIVACY_CHANGE.effective)}`);
     for (const item of list.slice(2)) {

@@ -563,3 +563,61 @@ class GoogleIpThrottle(_ClientIpThrottle):
     """
 
     scope = "google_ip"
+
+
+class PasswordResetIpThrottle(_ClientIpThrottle):
+    """비밀번호 재설정 숫자 받기를 접속 IP 로 센다. 이메일을 바꿔 가며 남의 메일함을 채우는 것."""
+
+    scope = "password_reset_ip"
+
+
+class PasswordResetEmailThrottle(EmailRateThrottle):
+    """같은 이메일로 숫자를 몇 번 받나. 주인의 메일함에 숫자 메일이 쌓이는 것을 막는다.
+
+    대가: 이메일만 알면 남이 이 통을 채워 그 계정의 재설정을 한 시간 막을 수 있다. 로그인은
+    막지 않는다.
+    """
+
+    scope = "password_reset_email"
+
+
+class PasswordResetTotalThrottle(EmailRateThrottle):
+    """재설정 메일의 서비스 전체 상한. EmailChangeTotalThrottle 과 같은 이유로 둔다(Gmail 하루 한도).
+
+    throttle_classes 에 두지 않고, 뷰가 메일을 실제로 보내기 직전에만 부른다. 요청마다 세면
+    가입하지 않은 이메일을 다섯 번 넣는 것만으로 한 시간 동안 모두의 재설정이 막힌다.
+    비밀번호를 잊은 사람이 가입한 주소를 몰라 여러 개 넣어 보는 것만으로도 그렇다.
+
+    대가: 계정을 두 개 만들어 숫자를 받으면 여전히 이 통을 채울 수 있다. 가입이 무료라 막을
+    길이 없고, 상한이 없으면 대신 Gmail 한도가 차 그날 모든 메일이 멈춘다. 또 이 통에 막힌
+    429 는 메일을 받을 계정에만 나온다. 가입 여부는 가입 API 도 알려 주지만, 관리자·정지
+    계정은 이 통이 찬 동안(그리고 메일이 실패할 때의 답과 응답 시간으로) 일반 회원과
+    갈린다. 관리자 로그인은 기기 쿠키로 따로 막혀 있어 받아들였다.
+    """
+
+    scope = "password_reset_total"
+
+    def get_cache_key(self, request, view) -> str | None:
+        if super().get_cache_key(request, view) is None:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": "all"}
+
+
+class PasswordResetConfirmIpThrottle(_ClientIpThrottle):
+    """숫자 넣기를 접속 IP 로 센다. 여러 계정의 숫자를 한꺼번에 대보는 것."""
+
+    scope = "password_reset_confirm_ip"
+
+
+class PasswordResetConfirmEmailThrottle(EmailRateThrottle):
+    """같은 이메일로 숫자를 몇 번 넣나. 숫자를 새로 받으면 틀린 횟수가 0 이 되므로 이것이
+    숫자 추측의 상한이다(password_reset 머리말의 "맞힐 확률").
+
+    새 비밀번호가 검사에서 떨어져 다시 보내는 것도 센다. 사람이 한 시간에 다섯 번을 넘길
+    일은 드물다.
+
+    대가: 이메일만 알면 남이 틀린 숫자를 다섯 번 넣어 주인이 받은 숫자를 죽이고, 이 통을
+    채워 한 시간 동안 주인이 숫자를 못 넣게 할 수 있다. 비밀번호는 바뀌지 않는다.
+    """
+
+    scope = "password_reset_confirm_email"

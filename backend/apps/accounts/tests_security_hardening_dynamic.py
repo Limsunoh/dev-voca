@@ -81,6 +81,11 @@ class ProductionValuesTest(TestCase):
         self.assertEqual(rates["email_change_total"], "15/hour")
         self.assertEqual(rates["admin_login"], "10/hour")
         self.assertEqual(rates["practice_grade"], "120/min")
+        # 비밀번호 재설정. password_reset 머리말의 "맞힐 확률" 과 settings 주석의 하루 480통이
+        # 이 값에 기댄다. 접속 IP 쪽은 DEBUG 에서 풀려 여기서 보지 않는다.
+        self.assertEqual(rates["password_reset_email"], "3/hour")
+        self.assertEqual(rates["password_reset_total"], "5/hour")
+        self.assertEqual(rates["password_reset_confirm_email"], "5/hour")
 
 
 # ---- 이메일 변경 신청 --------------------------------------------------------
