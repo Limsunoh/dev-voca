@@ -518,6 +518,13 @@ CACHES = {
 
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "config.exceptions.exception_handler",
+    # 셋 다 DRF 기본을 이어받아, 짝 없는 대리 문자(셋 모두)와 너무 깊게 겹친 JSON(JSON 파서)을
+    # 500 대신 400 으로 돌려보낸다(config/parsers.py). 순서는 DRF 기본과 같다.
+    "DEFAULT_PARSER_CLASSES": [
+        "config.parsers.SafeJSONParser",
+        "config.parsers.SafeFormParser",
+        "config.parsers.SafeMultiPartParser",
+    ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     # 토큰이 먼저다. API 요청은 Next 서버가 Authorization 헤더로 보낸다.
