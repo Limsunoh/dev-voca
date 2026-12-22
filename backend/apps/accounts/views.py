@@ -21,6 +21,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.utils import timezone
 from rest_framework import exceptions, status
@@ -47,15 +48,25 @@ from .email_change import (
 )
 from .google import GoogleAuthError, fetch_google_user, verify_google_credential
 from .mail import MailNotConfigured, send_account_mail
-from .models import AVATAR_PHOTO, TERMS_VERSION, LoginToken, free_display_name
+from .models import AVATAR_PHOTO, TERMS_VERSION, LoginToken, User, free_display_name
+from .password_reset import (
+    InvalidCode,
+    build_code_mail,
+    build_google_guide_mail,
+    issue_code,
+    use_code,
+)
 from .serializers import (
     PLAIN_EMAIL_MESSAGE,
     AvatarPhotoSerializer,
     EmailChangeRequestSerializer,
     LoginSerializer,
     PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     SignUpSerializer,
     UserSerializer,
+    check_new_password,
 )
 from .throttles import (
     AdminLoginThrottle,
@@ -69,6 +80,11 @@ from .throttles import (
     GoogleIpThrottle,
     LoginIpThrottle,
     PasswordChangeThrottle,
+    PasswordResetConfirmEmailThrottle,
+    PasswordResetConfirmIpThrottle,
+    PasswordResetEmailThrottle,
+    PasswordResetIpThrottle,
+    PasswordResetTotalThrottle,
     ProfileUpdateThrottle,
     SignUpIpThrottle,
     issue_admin_device,
@@ -131,8 +147,8 @@ class FirstThrottleWins:
     IP 제한에 막힌 요청도 피해자 이메일의 횟수를 채워 그 계정을 잠그고, 이메일을 바꿔
     가며 보내면 캐시 표에 행이 쌓인다(넘쳐도 살아 있는 행은 안 지우지만 표가 커진다,
     config/throttle_cache.py 의 _cull).
-    가입·로그인은 접속 IP 제한을, 이메일 변경은 계정 제한을 맨 앞에 둔다(계정에 막힌
-    요청이 서비스 전체 통을 채우지 않게).
+    가입·로그인·비밀번호 재설정은 접속 IP 제한을, 이메일 변경은 계정 제한을 맨 앞에 둔다
+    (계정에 막힌 요청이 서비스 전체 통을 채우지 않게).
 
     반대 방향은 남는다. 앞의 제한은 통과해 기록을 남겼는데 뒤의 제한에 막히면, 앞의 횟수는
     이미 한 번 쓴 것이다. 이메일 변경 전체 통이 찬 동안 세 번 시도한 사람은, 통이 풀린 뒤
@@ -485,6 +501,116 @@ class PasswordChangeView(APIView):
         # 응답이라 빼지 않는다(CLAUDE.md 의 Kotlin 앱 절).
         response.data["created"] = False
         return response
+
+
+def _resettable_users() -> QuerySet[User]:
+    """재설정을 받을 수 있는 계정. 관리자는 뺀다(password_reset 머리말의 "관리자 계정")."""
+    return User.objects.filter(is_active=True, is_staff=False, is_superuser=False)
+
+
+# 숫자를 받은 적이 없을 때, 틀렸을 때, 시간이 지났을 때 모두 이 문구다. 나누면 그 이메일로
+# 숫자를 받았는지가 드러난다(password_reset.use_code).
+RESET_CODE_WRONG = "숫자가 맞지 않거나 쓸 수 없게 되었습니다. 다시 확인하거나 새 숫자를 받아 주세요."
+
+
+class PasswordResetRequestView(FirstThrottleWins, APIView):
+    """비밀번호 재설정 숫자 받기. 로그인 없이 이메일만 받는다(password_reset.py 머리말).
+
+    가입된 이메일이든 아니든 같은 답을 준다. 메일은 가입된 계정에만 간다. 비밀번호가 없는
+    계정에는 숫자 대신 구글로 로그인하라는 안내가 간다. 관리자 계정은 없는 계정과 같다.
+
+    메일은 입력한 값이 아니라 계정에 적힌 주소로 보낸다. 대소문자나 "ſ" 같은 글자로 다르게
+    적어도 같은 계정으로 찾히는데(email__iexact), 그 값으로 보내면 남의 주소로 갈 수 있다.
+    """
+
+    permission_classes = [AllowAny]
+    # 접속 IP 가 맨 앞이다. IP 에 막힌 요청이 남의 이메일 통을 채우지 않게 한다. 서비스
+    # 전체 통은 메일을 보낼 때만 센다(아래 post, PasswordResetTotalThrottle).
+    throttle_classes = [PasswordResetIpThrottle, PasswordResetEmailThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+
+        user = _resettable_users().filter(email__iexact=email).first()
+        if user is not None:
+            total = PasswordResetTotalThrottle()
+            if not total.allow_request(request, self):
+                self.throttled(request, total.wait())
+            if user.has_usable_password():
+                subject, body = build_code_mail(code=issue_code(user))
+            else:
+                subject, body = build_google_guide_mail()
+            # 실패를 숨기지 않는다. 숨기면 오지 않을 메일을 기다린다(EmailChangeRequestView 와 같다).
+            # 가입된 이메일에서만 날 수 있는 답이지만, 가입 여부는 가입 API 로도 알 수 있다.
+            try:
+                send_account_mail(to=user.email, subject=subject, body=body)
+            except MailNotConfigured:
+                logger.exception("비밀번호 재설정 메일을 보내지 못했습니다")
+                return Response(
+                    {"detail": "지금은 메일을 보낼 수 없습니다. 잠시 후 다시 시도해주세요."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            except OSError:
+                logger.exception("비밀번호 재설정 메일 발송에 실패했습니다")
+                return Response(
+                    {"detail": "메일을 보내지 못했습니다. 잠시 후 다시 시도해주세요."},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+
+        return Response(
+            {"detail": "가입된 이메일이면 메일을 보냈습니다. 메일함을 확인해 주세요."},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class PasswordResetConfirmView(FirstThrottleWins, APIView):
+    """재설정 숫자를 넣고 새 비밀번호를 정한다. 맞으면 로그인 응답을 그대로 준다.
+
+    비밀번호를 저장하면 User.save 가 이 계정의 로그인을 모두 끊는다. 숫자를 넣은 기기만 새
+    토큰을 받는다. 비밀번호를 잊었다는 것은 누가 바꿔 놓았을 수도 있다는 뜻이라, 다른 기기의
+    로그인을 남기지 않는다(PasswordChangeView 와 같다).
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetConfirmIpThrottle, PasswordResetConfirmEmailThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        code = serializer.validated_data["code"]
+        new_password = serializer.validated_data["new_password"]
+
+        user = _resettable_users().filter(email__iexact=email).first()
+        # 비밀번호가 없는 계정은 숫자를 받지 않는다. 여기서 한 번 더 막는 것은 관리자가 그
+        # 사이에 비밀번호를 지운 경우다. 첫 비밀번호 만들기를 열지 않는다(PasswordChangeSerializer).
+        if user is None or not user.has_usable_password():
+            raise exceptions.ValidationError({"code": [RESET_CODE_WRONG]})
+
+        with transaction.atomic():
+            # 회원 행을 먼저 잠근다. 이메일 변경 확인·계정 삭제가 회원 → 숫자 순서로 잠그는데
+            # (User.save 가 숫자를 지운다), 여기서 숫자를 먼저 잠그면 서로 기다리다 교착이 난다.
+            LoginToken.lock_member(user.pk)
+            try:
+                reset = use_code(user, code)
+            except InvalidCode:
+                # 틀린 횟수를 남겨야 해서 이 블록 안에서 예외를 올리지 않는다. 올리면 되돌려진다.
+                # 숫자가 맞은 뒤 비밀번호 검사가 올리는 예외는 되돌려져도 잃을 것이 없다.
+                reset = None
+            if reset is not None:
+                check_new_password(user, new_password)
+                user.set_password(new_password)
+                user.save(update_fields=["password"])
+                # save 가 토큰과 숫자를 이미 지웠다. 여기서 끝난다는 것을 보이려고 둔다(end_all).
+                LoginToken.end_all(user.pk)
+                reset.delete()
+
+        if reset is None:
+            raise exceptions.ValidationError({"code": [RESET_CODE_WRONG]})
+        # 새 토큰은 save 뒤에 낸다. 먼저 내면 save 가 함께 지운다(PasswordChangeView).
+        return _auth_response(user)
 
 
 class MeView(APIView):

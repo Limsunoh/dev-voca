@@ -38,7 +38,7 @@ from django.utils import timezone
 
 from apps.accounts import purge
 from apps.accounts.authentication import _mark_seen
-from apps.accounts.models import LoginToken
+from apps.accounts.models import LoginToken, PasswordReset
 from apps.accounts.throttles import EmailRateThrottle, sweep_expired_counters
 from apps.learning import review, session
 from apps.learning.models import (
@@ -891,6 +891,33 @@ class LoginTokenExpiryTest(PurgeTestBase):
         self.assertEqual(LoginToken.LIFETIME, timedelta(days=30))
         self.assertIn("export const RENEW_AFTER_SECONDS = 60 * 60 * 24;", text)
         self.assertEqual(LoginToken.RENEW_AFTER, timedelta(days=1))
+
+
+class PasswordResetExpiryTest(PurgeTestBase):
+    """쓸 수 있는 시간(10분)이 지난 재설정 숫자만 지운다. 처리방침 3절이 약속한 정리다."""
+
+    def _seed(self):
+        def reset(name, expires_in):
+            return PasswordReset.objects.create(
+                user=self.member(name), digest="d" * 64, expires_at=self.clock + expires_in
+            )
+
+        self.ended = reset("ended", timedelta(0))
+        self.alive = reset("alive", timedelta(seconds=1))
+
+    def test_apply_removes_only_expired_codes(self):
+        self._seed()
+
+        self.assertIn("재설정 숫자 1개", self.apply())
+        self.assertEqual(
+            set(PasswordReset.objects.values_list("pk", flat=True)), {self.alive.pk}
+        )
+
+    def test_preview_counts_them_and_keeps_them(self):
+        self._seed()
+
+        self.assertIn("재설정 숫자 1개", self.run_cleanup())
+        self.assertEqual(PasswordReset.objects.count(), 2)
 
 
 class CounterSweepRealClockTest(TestCase):

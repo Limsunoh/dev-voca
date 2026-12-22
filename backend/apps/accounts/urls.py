@@ -10,6 +10,8 @@ from .views import (
     LogoutView,
     MeView,
     PasswordChangeView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
     SignUpView,
     TokenRenewView,
 )
@@ -35,6 +37,13 @@ urlpatterns = [
         name="email-change-confirm",
     ),
     path("password/", PasswordChangeView.as_view(), name="password"),
+    # 비밀번호 재설정. 로그인 없이 부른다. Android 앱 로그인 화면이 쓴다(웹 화면은 없다).
+    path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path(
+        "password-reset/confirm/",
+        PasswordResetConfirmView.as_view(),
+        name="password-reset-confirm",
+    ),
     path("photo/", AvatarPhotoView.as_view(), name="photo"),
     # 그림을 그대로 내려주는 자리. 위의 photo/ 와 달리 로그인이 필요 없다
     # (순위표가 남의 아바타를 그린다).
