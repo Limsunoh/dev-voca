@@ -8,7 +8,6 @@ tests_bad_input 과 따로 쓴 시험이다. 경로를 모두 돌고, 반쪽 문
 """
 
 import json
-import sys
 from unittest import mock
 
 from apps.accounts.models import LoginToken
@@ -141,20 +140,34 @@ class DeepBodyEveryRouteTest(BadBodyCase):
     def test_every_depth_up_to_the_limit_is_never_500(self):
         """깊이 한도 바로 앞뒤를 한 겹씩 다 보낸다. 읽기는 지났는데 그 뒤(반쪽 검사의 dumps, 직렬화)에서
         깊이 한도에 닿는 겹 수가 있으면 거기서 500 이 난다. 어느 겹에서든 400 이고 둘 중 하나여야 한다.
+
+        한도는 실제로 보내 찾는다. json 이 끊는 깊이는 sys.getrecursionlimit() 와 다르고(Python 3.13
+        은 그 값이 1천인데 약 1만 겹에서 끊는다) 버전과 OS 마다 다르다.
         """
-        seen_parse_error = False
-        for depth in range(sys.getrecursionlimit() // 2, sys.getrecursionlimit() + 100):
+
+        def grade(depth: int):
             body = '{"token": ' + "[" * depth + "]" * depth + "}"
             res = self.send("POST", "/api/vocab/words/grade/", body, JSON)
+            self.assertEqual(res.status_code, 400, f"{depth}겹")
+            return res.json().get("detail", "")
+
+        def rejected(depth: int) -> bool:
+            return "nested too deeply" in grade(depth)
+
+        # 두 배씩 늘려 처음 막히는 깊이를 넘긴 뒤, 그 사이를 반씩 좁힌다.
+        low, high = 100, 200
+        while not rejected(high):
+            low, high = high, high * 2
+            self.assertLess(high, 1_000_000, "100만 겹까지 막지 않았다")
+        while high - low > 1:
+            mid = (low + high) // 2
+            low, high = (low, mid) if rejected(mid) else (mid, high)
+
+        for depth in range(high - 50, high + 50):
             with self.subTest(depth=depth):
-                self.assertEqual(res.status_code, 400)
-                detail = res.json().get("detail", "")
-                if "nested too deeply" in detail:
-                    seen_parse_error = True
-                else:
+                detail = grade(depth)
+                if "nested too deeply" not in detail:
                     self.assertNotIn("parse error", detail.lower())
-        # 범위 안에서 한도를 실제로 넘겼는지. 못 넘겼다면 이 시험은 경계를 보지 못한 것이다.
-        self.assertTrue(seen_parse_error)
 
 
 class RejectHelperTest(SimpleTestCase):
