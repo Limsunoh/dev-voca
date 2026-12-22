@@ -504,8 +504,13 @@ class CandidateLimitTest(TestCase):
         self.assertIsNone(_term_candidates(log))
         self.assertLess(time.perf_counter() - started, 1.0)
 
-    def test_twelve_sentences_near_the_cap_in_one_query(self):
-        """뽑힌 12문장이 모두 상한 근처여도 쿼리 하나로 묻고 터지지 않는다(SQLite 변수 상한)."""
+    def test_a_batch_over_the_cap_drops_only_the_overflowing_sentences(self):
+        """한 묶음의 후보 합이 상한을 넘으면 넘치는 문장만 빼고 만든다.
+
+        문장 하나가 후보 1,500~1,900개다. 묶음(4문장) 합이 지금 상한에 안 닿아서 상한을
+        5,000 으로 낮춰 셋째 문장부터 넘치게 한다. 한 번에 묻는 조각이 상한을 넘으면
+        SQLite 에서 변수 수 상한에 걸린다.
+        """
         rng = random.Random(7)
         letters = "abcdefghijklmnopqrstuvwxyz"
         for term in ["commit", "zzfill1", "zzfill2", "zzfill3"]:
@@ -522,12 +527,15 @@ class CandidateLimitTest(TestCase):
             total += len(_term_candidates(text))
             Sentence.objects.create(text=text, translation="해석", category="git", is_reviewed=True)
         self.assertGreater(total, 12 * 1500)
-        with CaptureQueriesContext(connection) as ctx:
+        with (
+            mock.patch.object(quiz, "_MAX_CANDIDATES", 5000),
+            mock.patch.object(quiz, "_terms_for", wraps=quiz._terms_for) as lookup,
+        ):
             q = make_blank_question(Sentence.objects.visible(), Word.objects.visible())
         self.assertIsNotNone(q)
         self.assertEqual(answer_text(q), "commit")
-        lookups = [x for x in ctx.captured_queries if "LOWER(TRIM(" in x["sql"].upper()]
-        self.assertEqual(len(lookups), 1)
+        self.assertEqual(lookup.call_count, 1)
+        self.assertLessEqual(len(lookup.call_args.args[1]), 5000)
 
 
 class BlankQuestionApiPathsTest(TestCase):

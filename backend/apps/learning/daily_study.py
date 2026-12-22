@@ -255,8 +255,7 @@ def start(user, length: str) -> tuple[DailyStudy, str, dict]:
     # 첫 묶음을 먼저 뽑는다. 안 뽑으면 learned_ids 가 비어 있어 첫 문제가
     # 전체에서 나온다. 화면은 학습 카드를 보여주는데 문제는 그것과 무관한
     # 단어가 된다.
-    issue_chunk(study)
-    study.refresh_from_db()
+    _draw_chunk(study)
 
     token, question = _next_question(study, [], [])
     if question is None:
@@ -341,8 +340,7 @@ def resume(study: DailyStudy) -> tuple[str, dict] | None:
         logger.info("저장된 문제가 없어 새로 냅니다. study=%s", study.pk)
 
     # 여기서도 묶음을 먼저 뽑는다. start·answer 와 같은 이유다.
-    issue_chunk(study)
-    study.refresh_from_db()
+    _draw_chunk(study)
 
     token, question = _next_question(study, [], [])
     if question is None:
@@ -451,8 +449,7 @@ def answer(
             # 다음 묶음을 먼저 뽑는다. 안 뽑으면 learned_ids 가 비어
             # 있어 _study_scope 가 None 을 주고, 방금 본 것이 아니라
             # 전체에서 문제가 나온다.
-            issue_chunk(study)
-            study.refresh_from_db()
+            _draw_chunk(study)
 
             token, question = _next_question(
                 study, state.get("r", []), state.get("rs", [])
@@ -546,7 +543,7 @@ def finish_topic(user, topic_id: int) -> tuple[DailyStudy, list[dict]]:
 def _now_chunk(study: DailyStudy) -> int | None:
     """지금 순번이 속한 묶음 번호. 학습분 밖이면 None.
 
-    같은 판정을 is_chunk_start / issue_chunk / _study_scope 세 곳이 쓴다.
+    같은 판정을 is_chunk_start / _draw_chunk / _study_scope 세 곳이 쓴다.
     복붙해두면 chunk_count 규칙을 바꿀 때 한 곳을 빠뜨린다.
     """
     if study.chunk_size < 1 or study.is_done:
@@ -586,9 +583,26 @@ def learn_targets(study: DailyStudy) -> list[Word]:
 
 
 def issue_chunk(study: DailyStudy) -> list[Word]:
-    """다음 묶음을 뽑아 저장하고 돌려준다. 뽑을 것이 없으면 빈 목록.
+    """다음 묶음을 뽑아 저장하고 그 단어를 돌려준다. 뽑을 것이 없으면 빈 목록.
 
     이미 그 묶음을 뽑아뒀으면 저장된 것을 그대로 준다.
+
+    뽑기는 _draw_chunk 가 한다. 단어가 필요 없는 곳(start·resume·answer)은 그쪽을
+    바로 불러, 이미 뽑은 묶음의 단어를 읽었다 버리지 않는다.
+    """
+    picked = _draw_chunk(study)
+    return learn_targets(study) if picked is None else picked
+
+
+def _draw_chunk(study: DailyStudy) -> list[Word] | None:
+    """issue_chunk 의 뽑기. 돌려주는 값은 셋이다.
+
+        새로 뽑았다                                  그 단어
+        이미 뽑혀 있다(동시에 온 요청이 먼저 뽑은 것 포함)  None. 단어는 읽지 않는다
+        학습분 밖이거나 묶음을 못 채웠다                  빈 목록
+
+    판 행을 바꿨으면 study 도 DB 값으로 다시 읽어 둔다. 부르는 쪽이 따로 다시 읽을
+    필요가 없다.
 
     판정을 issued_chunks 로 한다. learn_targets 가 비었는지로 보면 안
     된다. 저기는 visible() 을 거치므로, 뽑아둔 단어가 미검수로 내려가면
@@ -608,7 +622,7 @@ def issue_chunk(study: DailyStudy) -> list[Word]:
         return []
 
     if study.issued_chunks > now_chunk:
-        return learn_targets(study)  # 이미 뽑았다
+        return None  # 이미 뽑았다
 
     picked = _pick_for_study(study)
     if len(picked) < study.chunk_size:
@@ -664,7 +678,7 @@ def issue_chunk(study: DailyStudy) -> list[Word]:
     study.refresh_from_db()
 
     if not updated:
-        return learn_targets(study)
+        return None  # 동시에 온 다른 요청이 먼저 뽑았다
     return picked
 
 
@@ -728,7 +742,7 @@ def preview_words(user_id: int, day: date, size: int) -> list[Word]:
     제약이, 고쳐 쓰기는 "읽은 목록 그대로일 때만 바꾸기" 가 하나로 지킨다.
     진 쪽은 처음부터 다시 읽는다. 이긴 쪽이 더 작은 묶음으로 채웠으면 진 쪽이
     모자란 만큼 다시 채워야 한다 - 그냥 자르기만 하면 시작한 판이 첫 묶음을
-    못 채워 그날 학습이 통째로 꺼진다(issue_chunk 의 부분 묶음 처리).
+    못 채워 그날 학습이 통째로 꺼진다(_draw_chunk 의 부분 묶음 처리).
 
     자정 직전에 홈을 보고 자정 뒤에 시작하면 다른 날 줄이라 다른 단어가
     나온다. 날짜가 바뀌었으니 맞는 동작이다.
@@ -873,7 +887,7 @@ def _pick_words(user_id: int, size: int, seen: set[int]) -> list[Word]:
         # 여유다. 복습 상태는 남아 있는데 그 단어가 미검수로 내려간
         # 경우가 있어서, 딱 need 개만 가져오면 몇 개는 빈손이 된다.
         # 미검수가 2/3 를 넘으면 이 여유로도 모자라는데, 그때는 묶음
-        # 발급이 실패하고 issue_chunk 가 학습분을 거기서 끝낸다.
+        # 발급이 실패하고 _draw_chunk 가 학습분을 거기서 끝낸다.
         found = {
             w.pk: w
             for w in Word.objects.visible().filter(pk__in=old_ids[: need * 3])
@@ -892,7 +906,7 @@ def _study_scope(study: DailyStudy) -> list[int] | None:
     묶음의 단어 id 를 준다.
 
     아직 안 뽑은 묶음이면 None 을 준다. 여기서 뽑지 않는 이유는 책임을
-    나누기 위해서다. 뽑아서 저장하는 것은 issue_chunk 하나이고,
+    나누기 위해서다. 뽑아서 저장하는 것은 _draw_chunk 하나이고,
     여기는 뽑힌 것을 읽기만 한다. 양쪽이 다 뽑으면 어느 쪽이 넣었는지에
     따라 learned_ids 가 달라진다.
 
@@ -907,7 +921,7 @@ def _study_scope(study: DailyStudy) -> list[int] | None:
         return None
 
     if study.issued_chunks <= now_chunk:
-        return None  # 아직 안 뽑았다. issue_chunk 가 뽑는다
+        return None  # 아직 안 뽑았다. _draw_chunk 가 뽑는다
 
     start = now_chunk * study.chunk_size
     ids = study.learned_ids[start : start + study.chunk_size]
