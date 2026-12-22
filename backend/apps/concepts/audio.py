@@ -2,7 +2,8 @@
 
 topic_audio 명령이 카드마다 mp3 하나를 만들어 Railway 버킷에 올리고, 장면 시작 초를 audio.json 에
 적는다. 앱은 이 서버를 거쳐 받는다(TopicAudioView). 버킷이 Tigris 위에 있어서, 폰이 버킷에서 바로
-받으면 폰의 IP 가 Tigris 로 간다. 그러면 처리방침에 업체를 더 적어야 한다.
+받으면 폰의 IP 가 Tigris 로 간다. 그러면 처리방침에 업체를 더 적어야 한다. 서버는 버킷에서 받은
+파일을 디스크에 두고 다음부터는 거기서 준다(fetch).
 
 audio.json 은 {slug: [카드마다 {"voice", "digest", "scenes"} 또는 null]} 이다. 글 파일에 넣지 않는
 것은 load_topics 가 카드가 바뀐 것으로 쳐서 주제를 검수 대기로 내리기 때문이다.
@@ -14,15 +15,19 @@ audio.json 은 {slug: [카드마다 {"voice", "digest", "scenes"} 또는 null]} 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import http.client
 import json
 import logging
+import os
+import tempfile
+import threading
 import time
 import urllib.request
 from datetime import UTC, datetime
-from functools import cache, lru_cache
+from functools import cache
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -40,6 +45,10 @@ FEMALE = "en-US-EmmaMultilingualNeural"
 TIMEOUT = 3
 # 버킷이 한 번 실패하면 이 동안은 부르지 않고 바로 실패를 돌려준다. 앱은 소리 없이 넘긴다.
 REST = 30
+# 버킷에서 받은 소리를 두는 곳. 운영 컨테이너의 /tmp 는 메모리가 아니라 디스크(overlay)다(12-23 확인).
+# 열쇠는 TopicAudioView 가 audio.json 과 맞춰 본 것만 오므로 지금 소리 수(871장, 약 130MB)를 넘지 않는다.
+# 새로 배포하면 비워진다. 다시 띄우기만 하면 남을 수 있지만, 이름에 지문이 있어 틀린 소리는 안 나간다.
+CACHE_DIR = Path(tempfile.gettempdir()) / "devvoca-topic-audio"
 # 소리를 만드는 방식(장면 사이, 음량, 비트레이트)을 바꾸면 올린다. 지문이 모두 바뀌어 새 주소로
 # 올라가므로, 폰에 캐시된 옛 mp3 가 새 장면 시작 초와 어긋나지 않는다.
 MAKE = "1"
@@ -174,22 +183,28 @@ class Bucket:
 
 
 _rest_until = 0.0
-
-
-class _Resting(Exception):
-    pass
+# 디스크에 못 쓴 것을 이 프로세스가 이미 기록했는지. 계속 못 쓰면 소리 요청마다 Sentry 오류가 쌓여
+# 무료 한도를 다 쓰므로 처음 한 번만 남긴다.
+_disk_failed = False
 
 
 def fetch(key: str) -> bytes | None:
-    """버킷에서 소리 파일 하나를 받는다. 버킷이 실패하면 None 이고, REST 초 동안 다시 부르지 않는다.
+    """소리 파일 하나. 디스크에 있으면 거기서, 없으면 버킷에서 받아 디스크에 두고 준다.
 
-    쉬는 동안에도 이미 받아 둔 파일은 준다.
+    버킷에서 받는 동안(0.4~0.6초) 요청을 받는 스레드 하나가 묶인다. 스레드가 8개뿐이라 소리를 듣는
+    사람이 많으면 다른 요청이 줄을 섰다. 디스크에 두면 카드마다 배포 뒤 한 번만 묶인다.
+    버킷이 실패하면 None 이고, REST 초 동안 다시 부르지 않는다. 쉬는 동안에도 디스크에 있는 파일은 준다.
     """
     global _rest_until
+    path = CACHE_DIR / key
     try:
-        return _fetch(key)
-    except _Resting:
+        return path.read_bytes()
+    except OSError:
+        pass
+    if time.monotonic() < _rest_until:
         return None
+    try:
+        data = Bucket(**settings.TOPIC_AUDIO_BUCKET).get(key)
     except (OSError, http.client.HTTPException) as exc:
         # urllib 의 HTTPError·URLError 와 시간 초과는 OSError, 받다 끊긴 것은 HTTPException 이다.
         # 열쇠는 메시지에 없다. 파일 하나가 없는 것(404)은 버킷이 멈춘 것이 아니라 쉬지 않는다.
@@ -197,12 +212,28 @@ def fetch(key: str) -> bytes | None:
         if getattr(exc, "code", None) != 404:
             _rest_until = time.monotonic() + REST
         return None
+    _keep(path, data)
+    return data
 
 
-# ponytail: 프로세스마다 최근 64개를 들고 있는다. 카드 하나가 64~200KB 라 많아야 13MB 다. 이름에
-# 지문이 들어 있어 같은 이름이면 내용이 같다. 작업자를 늘려 메모리가 모자라면 줄인다.
-@lru_cache(maxsize=64)
-def _fetch(key: str) -> bytes:
-    if time.monotonic() < _rest_until:
-        raise _Resting
-    return Bucket(**settings.TOPIC_AUDIO_BUCKET).get(key)
+def _keep(path: Path, data: bytes) -> None:
+    """받은 소리를 디스크에 둔다. 못 두어도 이번 응답은 나가고, 다음 요청이 버킷에서 다시 받는다.
+
+    다른 이름으로 다 쓴 뒤 바꿔 넣는다. 같은 파일을 동시에 받은 다른 스레드나 작업자가 반쯤 쓴
+    파일을 읽지 않게 하려는 것이다. 이름에 지문이 들어 있어 누가 쓰든 내용은 같다.
+    """
+    global _disk_failed
+    part = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part.write_bytes(data)
+        os.replace(part, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            part.unlink()
+        # Windows 는 다른 스레드가 읽고 있는 파일 위로 바꿔 넣지 못한다. 이미 누가 둔 파일이라
+        # 괜찮다. 운영(Linux)은 읽는 중에도 바꿔 넣을 수 있어 이 까닭으로는 여기 오지 않는다.
+        if path.is_file() or _disk_failed:
+            return
+        _disk_failed = True
+        logger.exception("개념 소리를 디스크에 두지 못함(이 작업자는 다시 기록하지 않음): %s", path)
