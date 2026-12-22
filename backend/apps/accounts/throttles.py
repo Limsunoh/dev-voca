@@ -49,9 +49,17 @@ def email_ident(email: str) -> str:
     (memcached 는 250자 제한). 길이가 고정되면 그 걱정이 없고, 캐시에 이메일 원문이
     남지도 않는다. 서버 비밀값을 섞는 이유: 그냥 해시면 후보 이메일 목록과 대조해 캐시
     표의 키에서 원래 이메일을 알아낼 수 있다.
+
+    바이트로 바꿀 때 surrogatepass 를 쓰는 이유: 짝 없는 대리 문자("\\ud800" 처럼 혼자서는 글자가
+    안 되는 반쪽)는 보통 방법으로는 UTF-8 로 못 바꿔 500 이 났다. API 본문은 파서가 먼저 400 으로
+    막지만(config/parsers.py), DRF 를 거치지 않는 Admin 로그인 폼은 여기까지 온다. 그런 이메일도
+    키를 만들어 똑같이 센다. 그 뒤 계정 조회와 비밀번호 해시에서는 아직 500 이 나지만, 기기 쿠키
+    없는 시도 전체를 AdminLoginTotalThrottle 이 먼저 세므로 시간당 30번을 넘지 않는다. 보통
+    이메일은 strict 로 바꿀 때와 같은 바이트라, 쌓인 횟수가 그대로 이어진다.
     """
     folded = unicodedata.normalize("NFKC", email.strip()).upper()
-    return salted_hmac("accounts.throttles.email", folded, algorithm="sha256").hexdigest()
+    raw = folded.encode("utf-8", "surrogatepass")
+    return salted_hmac("accounts.throttles.email", raw, algorithm="sha256").hexdigest()
 
 
 def sweep_expired_counters(*, apply: bool) -> int:
