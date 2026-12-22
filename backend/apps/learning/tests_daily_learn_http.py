@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest import mock
 
 from django.core.cache import cache
 from django.test import TestCase
@@ -222,6 +223,26 @@ class HttpFlowTest(TestCase):
             [c["id"] for c in res.json()["learning"]],
             "검수가 취소된 단어가 카드에 남았다",
         )
+
+    def test_an_answer_inside_a_chunk_does_not_read_the_cards(self):
+        """묶음 안에서 이어 푸는 답은 카드 단어를 DB 에서 읽지 않는다.
+
+        그 응답의 learning 은 빈 목록이라 읽어도 버린다. 예전에는 답마다 읽었다.
+        """
+        token = self.start()["token"]
+
+        with mock.patch.object(
+            daily_study, "_words_in_order", wraps=daily_study._words_in_order
+        ) as read:
+            res = self.client.post(
+                ANSWER_URL,
+                {"token": token, "choice_id": answer_id_of(token)},
+                "application/json",
+            )
+
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["learning"], [], "첫 답이 묶음 경계가 됐다. 시험 전제가 깨졌다")
+        self.assertEqual(read.call_count, 0)
 
 
 class TokenAbuseTest(TestCase):

@@ -629,13 +629,16 @@ _ASCII_LETTERS = frozenset(string.ascii_letters)
 # 용어가 될 수 있는 조각의 최대 길이. Word.term 이 이보다 길 수 없다.
 _TERM_MAX_LENGTH = Word._meta.get_field("term").max_length
 
-# 한 번에 DB 에 묻는 후보 조각 수의 상한(뽑은 문장들 합). 더하면 넘치는 문장은
+# 한 번에 DB 에 묻는 후보 조각 수의 상한(한 묶음, _BLANK_BATCH 문장의 합). 더하면 넘치는 문장은
 # 이번 문제에서 빼고 다음 문장을 본다. 혼자 넘치는 문장은 빈칸 후보가 아니다.
 # SQLite 의 변수 수 상한(32,766)보다 아래로 둔다. Postgres 는 상한이 없지만
 # 숫자·기호가 많은 긴 로그(UUID 여럿, 16진수 스택 트레이스)는 수십만 개가 되어
 # 쿼리 하나에 수십 MB 가 실린다. 시드 문장 하나는 중앙값 67개, 최대 888개다.
-# ponytail: 넘치면 뺀다. 그런 문장도 빈칸으로 내야 하면 IN 을 나눠 묻는다.
+# ponytail: 넘치면 뺀다. 그런 문장도 빈칸으로 내야 하면 문장 하나의 IN 도 나눠 묻는다.
 _MAX_CANDIDATES = 20000
+
+# 빈칸 문제를 만들 때 한 쿼리로 대 보는 문장 수(make_blank_question).
+_BLANK_BATCH = 4
 
 # 후보를 만들어 볼 문장의 최대 길이. 길면 빈칸 후보에서 뺀다. 같은 글자가 길게
 # 이어지면(구분선 "-----", "0000") 후보 수는 적은데 만드는 데 길이 x 100 번이
@@ -733,12 +736,23 @@ def make_blank_question(
     if not picked:
         return None
 
-    # 뽑은 문장 전부의 후보 조각으로 쿼리를 한 번만 한다. 문장마다 물으면
-    # 실패가 이어질 때 쿼리가 12번이 된다. 더해서 상한을 넘기는 문장은 빼고
-    # 다음 문장을 본다(_MAX_CANDIDATES).
+    # 뽑은 문장을 _BLANK_BATCH 개씩 나눠 그 후보 조각으로 묻는다. 문장마다 물으면 실패가
+    # 이어질 때 쿼리가 12번이 되고, 12개를 한 번에 물으면 조각이 1,000개가 넘어 SQL 을
+    # 짜는 데 CPU 를 쓴다(12-21 점검에서 빈칸 문제 하나를 만드는 CPU 가 단어 문제의 3배쯤).
+    # 단어가 든 문장이 절반쯤이라 첫 묶음에서 대개 끝난다. 상한을 넘기는 문장은 빼고 다음
+    # 문장을 본다(_MAX_CANDIDATES).
+    for start in range(0, len(picked), _BLANK_BATCH):
+        made = _blank_from(picked[start : start + _BLANK_BATCH], words)
+        if made is not None:
+            return made
+    return None
+
+
+def _blank_from(batch: list[Sentence], words: QuerySet[Word]) -> Question | None:
+    """make_blank_question 의 한 묶음. 이 문장들로 못 만들면 None."""
     usable: list[tuple[Sentence, set[str]]] = []
     asking: set[str] = set()
-    for sentence in picked:
+    for sentence in batch:
         mine = _term_candidates(sentence.text)
         if mine is None or len(asking | mine) > _MAX_CANDIDATES:
             continue
