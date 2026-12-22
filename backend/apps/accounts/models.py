@@ -645,7 +645,9 @@ class User(AbstractUser):
 
     def save(self, *args, **kwargs) -> None:
         """이메일과 닉네임을 저장 직전에 정리하고, 비밀번호·이메일이 바뀌었으면 저장 뒤
-        그 계정의 로그인을 모두 끊는다(_credentials_changed).
+        그 계정의 로그인을 모두 끊고 받아 둔 비밀번호 재설정 숫자도 지운다
+        (_credentials_changed). 숫자를 안 지우면 옛 주소로 간 숫자가 이메일을 바꾼 뒤에도
+        10분 동안 산다.
 
         매니저가 아니라 여기서 하는 이유: Admin 의 계정 추가 폼은
         create_user 를 거치지 않고 곧바로 save() 를 부른다. 매니저에만
@@ -670,13 +672,15 @@ class User(AbstractUser):
         # 새 토큰은 반드시 이 save 뒤에 낸다. 먼저 내면 여기서 함께 지워진다.
         if credentials_changed:
             LoginToken.end_all(self.pk)
+            PasswordReset.objects.filter(user_id=self.pk).delete()
         if fields is None or "password" in fields:
             self._password_dropped = False
         if fields is None or "email" in fields:
             self._loaded_email = self.email
 
     def _credentials_changed(self, fields) -> bool:
-        """이번 저장으로 비밀번호나 이메일이 바뀌는가. 바뀌면 save 가 로그인을 모두 끊는다.
+        """이번 저장으로 비밀번호나 이메일이 바뀌는가. 바뀌면 save 가 로그인을 모두 끊고
+        재설정 숫자를 지운다.
 
         API 의 변경 화면은 뷰가 따로 끊고 새 토큰을 주지만, Admin 에서 바꾸면 그 길을 안
         타서 옛 토큰이 30일 동안 살아 있었다. 비밀번호가 새어 관리자가 바꿔 준 계정이
@@ -1018,7 +1022,7 @@ class LoginToken(models.Model):
     def end_all(cls, user_id: int) -> None:
         """그 계정의 토큰을 모두 지운다. User.save 가 비밀번호·이메일이 바뀌었을 때 부른다.
 
-        비밀번호 변경·이메일 변경 뷰도 부르지만, 그때는 save 가 이미 지운 뒤라 남은 것이
+        비밀번호 변경·이메일 변경·비밀번호 재설정 뷰도 부르지만, 그때는 save 가 이미 지운 뒤라 남은 것이
         없다. 뷰의 호출은 "여기서 끊는다" 를 읽는 사람에게 보이려고 둔다.
 
         뒤이어 내주는 새 토큰은 새 로그인(device)이라 renew 와 겹치지 않는다. 그래서 새
@@ -1145,3 +1149,26 @@ class LoginToken(models.Model):
         ).update(replaced_at=timezone.now())
         LoginToken.objects.filter(pk=self.pk).update(delivered=True)
         self.delivered = True
+
+
+class PasswordReset(models.Model):
+    """비밀번호 재설정 숫자. 계정마다 하나만 둔다(password_reset.py 머리말).
+
+    숫자 원문은 두지 않고 대조값(digest)만 둔다. 이 표가 새어도 숫자를 알 수 없다.
+    다시 받으면 같은 행을 덮어써 앞 숫자가 죽고 틀린 횟수도 0 이 된다. 그래서 받는 횟수를
+    요청 제한(PasswordResetEmailThrottle)이 막는다.
+
+    쓰거나 틀린 횟수를 다 쓰면 바로 지운다. 시간이 지난 행은 매일 정리(daily_cleanup)가
+    지운다. 처리방침 3절의 "비밀번호 재설정 숫자" 보관 기간이 이 동작을 적고 있다.
+    """
+
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, primary_key=True, related_name="+"
+    )
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    @classmethod
+    def expired(cls) -> models.QuerySet[PasswordReset]:
+        return cls.objects.filter(expires_at__lte=timezone.now())

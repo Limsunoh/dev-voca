@@ -7,7 +7,7 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 여덟 항목이다(v7, 12-16·12-18 에 더한
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 아홉 항목이다(v7, 12-16·12-18·12-23 에 더한
  *     줄 포함). 앞 버전 이력은 "이전
  *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
@@ -191,8 +191,8 @@ describe("입력칸은 글자만 바뀌었다", () => {
 describe("처리방침 14절", V7_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 여덟 항목 - 열 항목뿐이다", () => {
-    assert.equal(lis.length, 10, lis.join("\n"));
+  it("공고일·시행일, 바뀐 내용 아홉 항목 - 열한 항목뿐이다", () => {
+    assert.equal(lis.length, 11, lis.join("\n"));
     assert.equal(lis[0], "공고일: 2026년 12월 12일");
     assert.equal(lis[1], "시행일: 2026년 12월 19일");
     assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
@@ -234,6 +234,17 @@ describe("처리방침 14절", V7_ONLY, () => {
     assert.match(items2, /개념 주제마다 마지막으로 본 카드, 다 본 때, 마지막으로 본 때\(Android 앱 2\.1\.0 이상\)/);
     assert.match(text(section(html.privacy, "destruction")), /Android 앱에서 개념 주제를 본 위치/);
     assert.match(text(section(html.privacy, "purpose")), /Android 앱의\s*개념\(개발 개념을 카드와 그림으로 배우는 기능\)에서 주제를 본 위치/);
+  });
+
+  // 비밀번호 재설정도 v8 없이 v7 에 합쳤다(2026-12-22 사용자 결정). 적용일은 더한 날이다(12-23 결정).
+  it("12-23 에 더한 비밀번호 재설정 항목이 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
+    assert.match(lis[10], /^2026년 12월 23일에 더한 내용: 비밀번호를 잊은 회원이 메일로 받은 숫자 6자리로 비밀번호를 다시 정하는 기능이 생겨/);
+    assert.match(lis[10], /구글로만 가입해 비밀번호가 없는 계정에는 숫자를 보내지 않습니다\. 이 내용은 이 날부터 적용합니다\.$/);
+    assert.match(text(section(html.privacy, "purpose")), /비밀번호 재설정 숫자\(구글로만 가입한 계정에는 구글로 로그인하라는 안내\)/);
+    assert.match(text(section(html.privacy, "items")), /비밀번호 재설정 숫자의 대조용 해시값·쓸\s*수 있는 마감 시각·틀린 횟수/);
+    assert.match(text(section(html.privacy, "retention")), /메일로 보낸 숫자는 10분 동안 쓸 수 있습니다\./);
+    assert.match(text(section(html.privacy, "processors")), /비밀번호 재설정 메일 본문에는 재설정 숫자가 들어 있습니다\./);
+    assert.match(text(section(html.privacy, "security")), /비밀번호 재설정/);
   });
 });
 

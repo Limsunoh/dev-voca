@@ -537,6 +537,38 @@ class PasswordChangeSerializer(serializers.Serializer):
         user.save(update_fields=["password"])
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """재설정 숫자 받기. 이메일만 받는다(apps.accounts.password_reset)."""
+
+    email = serializers.EmailField(max_length=254)
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """재설정 숫자 넣기. 숫자 대조와 비밀번호 검사는 뷰가 차례를 정해 부른다.
+
+    숫자를 먼저 맞춰 본 뒤 비밀번호를 검사한다. 검사기에는 계정(이메일과 비슷한
+    비밀번호 막기)을 넘겨야 하는데, 계정은 숫자가 맞은 뒤에야 믿고 쓸 수 있다.
+    """
+
+    email = serializers.EmailField(max_length=254)
+    # 숫자만 받는다. 앞의 0 이 살아야 해서 문자열이다. 앞뒤 공백은 서버가 지우고, 가운데
+    # 공백(123 456)은 앱이 지워 보낸다.
+    code = serializers.RegexField(r"^[0-9]{6}$", error_messages={"invalid": "숫자 6자리를 넣어 주세요."})
+    new_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+
+def check_new_password(user: User, new_password: str) -> None:
+    """재설정의 새 비밀번호 검사. 가입·비밀번호 변경과 같은 검사기를 태운다.
+
+    지금 비밀번호와 같은 값은 막지 않는다. 잊어서 다시 정하는 자리라 그 값을 떠올려
+    넣는 사람도 있고, 막으면 "지금 쓰는 비밀번호" 를 알려 주는 셈이다.
+    """
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({"new_password": list(exc.messages)}) from exc
+
+
 class AvatarPhotoSerializer(serializers.Serializer):
     """프로필 사진 업로드.
 

@@ -250,6 +250,9 @@ PASSWORD_CHANGED = {"token": str, "user": USER, "created": bool}
 # POST email-change/(202). 확인 메일을 보낸 주소.
 EMAIL_CHANGE_ASKED = {"sent_to": str}
 
+# POST password-reset/(202). 가입된 이메일이든 아니든 같은 안내 글이 온다.
+PASSWORD_RESET_ASKED = {"detail": str}
+
 
 class SignInContractTest(ContractCase):
     def test_signup(self):
@@ -291,6 +294,32 @@ class SignInContractTest(ContractCase):
         token = self.token_for(self.make_user())
         res = self.call("post", "/api/accounts/token/renew/", token=token)
         self.assert_shape(res.json(), TOKEN_RENEWED)
+
+    def test_password_reset(self):
+        # 로그인 없이 부른다. 숫자를 받고(202), 숫자와 새 비밀번호를 보내면 로그인 응답이 온다.
+        # 숫자가 틀리거나 시간이 지났으면 400 이고 오류는 code 칸 아래 글 목록이다.
+        user = self.make_user()
+        with mock.patch("apps.accounts.views.send_account_mail") as sent:
+            asked = self.call(
+                "post", "/api/accounts/password-reset/", {"email": user.email}, expect=202
+            )
+        self.assert_shape(asked.json(), PASSWORD_RESET_ASKED)
+        code = next(
+            line for line in sent.call_args.kwargs["body"].splitlines() if line.isdigit()
+        )
+        wrong = self.call(
+            "post",
+            "/api/accounts/password-reset/confirm/",
+            {"email": user.email, "code": f"{(int(code) + 1) % 10**6:06d}", "new_password": PASSWORD + "-x"},
+            expect=400,
+        )
+        self.assert_shape(wrong.json(), {"code": ListOf(str)})
+        done = self.call(
+            "post",
+            "/api/accounts/password-reset/confirm/",
+            {"email": user.email, "code": code, "new_password": PASSWORD + "-x"},
+        )
+        self.assert_shape(done.json(), AUTH_RESULT)
 
 
 class ProfileContractTest(ContractCase):
