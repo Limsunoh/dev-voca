@@ -547,6 +547,22 @@ class TopicApiTest(WithTopics):
 BUCKET = {"endpoint": "https://t3.example.dev", "name": "box", "key_id": "id", "secret": "s"}
 
 
+def empty_audio_cache(test: SimpleTestCase) -> Path:
+    """소리를 두는 디스크 폴더를 시험마다 새 빈 폴더로 바꾼다. 다른 시험이 받아 둔 파일을 보지 않는다.
+
+    디스크에 못 쓴 것을 기록했는지도 처음 상태로 돌린다. 앞 시험이 기록했으면 뒤 시험에서 안 남는다.
+    """
+    folder = tempfile.TemporaryDirectory()
+    test.addCleanup(folder.cleanup)
+    for patch in (
+        mock.patch.object(audio, "CACHE_DIR", Path(folder.name)),
+        mock.patch.object(audio, "_disk_failed", False),
+    ):
+        patch.start()
+        test.addCleanup(patch.stop)
+    return Path(folder.name)
+
+
 @override_settings(TOPIC_AUDIO_BUCKET=BUCKET)
 class TopicAudioTest(WithTopics):
     """카드 소리. audio.json 을 흉내 내고 버킷은 부르지 않는다."""
@@ -564,8 +580,7 @@ class TopicAudioTest(WithTopics):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        audio._fetch.cache_clear()
-        self.addCleanup(audio._fetch.cache_clear)
+        self.cache = empty_audio_cache(self)
 
     def cards(self) -> list[dict]:
         return self.call("get", f"{URL}{self.topic.pk}/").json()["cards"]
@@ -599,7 +614,40 @@ class TopicAudioTest(WithTopics):
         self.assertEqual(res.content, b"ID3data")
         self.assertEqual(res["Content-Type"], "audio/mpeg")
         self.assertIn("immutable", res["Cache-Control"])
-        get.assert_called_once_with(f"topics/tcp-vs-udp/1-{self.entries[0]['digest']}.mp3")
+        key = f"topics/tcp-vs-udp/1-{self.entries[0]['digest']}.mp3"
+        get.assert_called_once_with(key)
+        kept = [p.name for p in (self.cache / key).parent.iterdir()]
+        self.assertEqual(kept, [key.split("/")[-1]])
+        self.assertEqual((self.cache / key).read_bytes(), b"ID3data")
+
+    def test_file_on_disk_is_served_without_the_bucket(self):
+        """디스크에 있는 소리는 버킷을 부르지 않고 준다. 작업자가 둘이라 다른 작업자가 둔 파일도 이렇게 읽는다."""
+        key = self.cache / f"topics/tcp-vs-udp/1-{self.entries[0]['digest']}.mp3"
+        key.parent.mkdir(parents=True)
+        key.write_bytes(b"ID3disk")
+        with mock.patch.object(audio.Bucket, "get") as get:
+            res = self.client.get(self.url())
+        self.assertEqual((res.status_code, res.content), (200, b"ID3disk"))
+        get.assert_not_called()
+
+    def test_disk_failure_still_serves_the_file(self):
+        """디스크에 못 써도 이번 소리는 나간다. 다음 요청은 버킷에서 다시 받는다.
+
+        기록은 작업자마다 처음 한 번만 남긴다. 요청마다 남기면 Sentry 무료 한도를 다 쓴다.
+        """
+        blocked = self.cache / "blocked"
+        blocked.write_bytes(b"")
+        with (
+            mock.patch.object(audio, "CACHE_DIR", blocked),
+            mock.patch.object(audio.Bucket, "get", return_value=b"ID3data") as get,
+        ):
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                res = self.client.get(self.url())
+            with self.assertNoLogs("apps.concepts.audio", "ERROR"):
+                self.client.get(self.url())
+        self.assertEqual((res.status_code, res.content), (200, b"ID3data"))
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual([p.name for p in self.cache.iterdir()], ["blocked"])
 
     def test_bucket_failure_rests_before_trying_again(self):
         """버킷이 실패하면 503 이고, 잠시 동안은 버킷을 다시 부르지 않는다."""

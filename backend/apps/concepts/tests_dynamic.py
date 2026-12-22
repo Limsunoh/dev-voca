@@ -23,7 +23,7 @@ from apps.vocab.models import Word
 from . import audio, schema
 from .management.commands import topic_audio
 from .models import Topic
-from .tests import BUCKET, URL, WithFiles, WithTopics, card, entry, topic
+from .tests import BUCKET, URL, WithFiles, WithTopics, card, empty_audio_cache, entry, topic
 
 
 def with_scenes(kind: str, *scenes: dict, **figure) -> dict:
@@ -240,8 +240,7 @@ class AudioGateTest(WithTopics):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        audio._fetch.cache_clear()
-        self.addCleanup(audio._fetch.cache_clear)
+        empty_audio_cache(self)
 
     def url(self, number: int = 1) -> str:
         return f"{AUDIO}/tcp-vs-udp/{number}-{self.digests[number - 1]}.mp3"
@@ -375,8 +374,7 @@ class AudioFetchThreadTest(SimpleTestCase):
     """같은 파일을 여러 스레드가 동시에 받는다. DB 없이 audio.fetch 만 부른다."""
 
     def setUp(self):
-        audio._fetch.cache_clear()
-        self.addCleanup(audio._fetch.cache_clear)
+        empty_audio_cache(self)
         patch = mock.patch.object(audio, "_rest_until", 0.0)
         patch.start()
         self.addCleanup(patch.stop)
