@@ -239,12 +239,15 @@ describe("처리방침 14절", V7_ONLY, () => {
   // 비밀번호 재설정도 v8 없이 v7 에 합쳤다(2026-12-22 사용자 결정). 적용일은 더한 날이다(12-23 결정).
   it("12-23 에 더한 비밀번호 재설정 항목이 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
     assert.match(lis[10], /^2026년 12월 23일에 더한 내용: 비밀번호를 잊은 회원이 메일로 받은 숫자 6자리로 비밀번호를 다시 정하는 기능이 생겨/);
-    assert.match(lis[10], /구글로만 가입해 비밀번호가 없는 계정에는 숫자를 보내지 않습니다\. 이 내용은 이 날부터 적용합니다\.$/);
+    assert.match(lis[10], /구글로만 가입해 비밀번호가 없는 계정에는 숫자를 보내지 않습니다\./);
+    assert.match(lis[10], /이 내용은 이 날부터 적용합니다\.$/);
     assert.match(text(section(html.privacy, "purpose")), /비밀번호 재설정 숫자\(구글로만 가입한 계정에는 구글로 로그인하라는 안내\)/);
     assert.match(text(section(html.privacy, "items")), /비밀번호 재설정 숫자의 대조용 해시값·쓸\s*수 있는 마감 시각·틀린 횟수/);
     assert.match(text(section(html.privacy, "retention")), /메일로 보낸 숫자는 10분 동안 쓸 수 있습니다\./);
     assert.match(text(section(html.privacy, "processors")), /비밀번호 재설정 메일 본문에는 재설정 숫자가 들어 있습니다\./);
     assert.match(text(section(html.privacy, "security")), /비밀번호 재설정/);
+    // 탭 위치도 같은 날 이 항목에 합쳤다(2026-12-23 사용자 결정). 10절 쪽은 "줄이면 안 되는 사실" 에 있다.
+    assert.match(lis[10], /넓은 화면의 탭 위치\(오른쪽·왼쪽\)를\s*고르면 폰의 앱 저장 공간에 두고 서비스 서버로 보내지 않으며, 로그아웃이나 계정 삭제\s*뒤에도 남습니다\(10절\)\./);
   });
 });
 
@@ -254,8 +257,8 @@ describe("계정 삭제 안내", () => {
   });
 
   // 처리방침 10절이 "계정을 삭제해도 남는다" 고 적는 것은 이 화면의 남는 것 목록에도 있어야 한다.
-  it("남는 것 목록에 개념 소리 설정이 있다", () => {
-    assert.match(text(html["delete-account"]), /Android 앱에서 개념 그림의 소리를 껐는지: 서버에는 없고 폰에만 남습니다\./);
+  it("남는 것 목록에 개념 소리 설정과 탭 위치가 있다", () => {
+    assert.match(text(html["delete-account"]), /Android 앱에서 개념 그림의 소리를 껐는지와 넓은 화면의 탭 위치\(오른쪽·왼쪽\):\s*서버에는 없고 폰에만 남습니다\./);
   });
 });
 
@@ -378,6 +381,18 @@ describe("처리방침에서 줄이면 안 되는 사실", () => {
     assert.ok(five, "다섯 가지 목록이 없다");
     assert.equal(five[1].match(/<li/g)?.length, 5);
     assert.doesNotMatch(five[1], /소리/);
+  });
+
+  // 탭 위치(앱 #63)도 소리 설정과 같이 백업에 들어가므로 다섯 가지 목록 밖에 둔다.
+  it("앱이 넓은 화면의 탭 위치를 두는 것을 10절이 적고, 다섯 가지 목록에는 넣지 않는다", () => {
+    const cookies = text(section(html.privacy, "cookies"));
+    assert.match(cookies, /내정보의 "탭 위치" 에서 오른쪽과 왼쪽 중 하나를 고르면 그것도 앱\s*저장 공간에 둡니다\. 고르지 않으면 오른쪽입니다\./);
+    assert.match(cookies, /서비스 서버로는 보내지 않습니다\.\s*로그인하지 않아도 고를 수 있습니다\./);
+    assert.match(cookies, /로그아웃하거나\s*계정을 삭제해도 남고, 폰 백업과 기기 옮기기에 함께 들어갑니다\./);
+    const raw = section(html.privacy, "cookies");
+    const five = raw.slice(raw.indexOf("다음 다섯 가지를 둡니다")).match(/<ul[^>]*>([\s\S]*?)<\/ul>/);
+    assert.ok(five, "다섯 가지 목록이 없다");
+    assert.doesNotMatch(five[1], /탭/);
   });
 
   it("운영자가 로그인을 끊는 경우를 3절, 4절, 계정 삭제 안내가 같이 적는다", () => {
