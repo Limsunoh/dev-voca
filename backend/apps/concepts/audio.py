@@ -186,6 +186,10 @@ _rest_until = 0.0
 # 디스크에 못 쓴 것을 이 프로세스가 이미 기록했는지. 계속 못 쓰면 소리 요청마다 Sentry 오류가 쌓여
 # 무료 한도를 다 쓰므로 처음 한 번만 남긴다.
 _disk_failed = False
+# 버킷에 없다고(404) 이미 기록한 열쇠. 그 카드를 누를 때마다 기록하면 Sentry 무료 한도를 다 쓰므로 열쇠마다
+# 처음 한 번만 남긴다. 버킷은 계속 부르므로 파일을 다시 올리면 배포 없이 바로 나간다. 열쇠는
+# TopicAudioView 가 audio.json 과 맞춰 본 것만 오므로 카드 수를 넘지 않는다.
+_missing_logged: set[str] = set()
 
 
 def fetch(key: str) -> bytes | None:
@@ -194,6 +198,7 @@ def fetch(key: str) -> bytes | None:
     버킷에서 받는 동안(0.4~0.6초) 요청을 받는 스레드 하나가 묶인다. 스레드가 8개뿐이라 소리를 듣는
     사람이 많으면 다른 요청이 줄을 섰다. 디스크에 두면 카드마다 배포 뒤 한 번만 묶인다.
     버킷이 실패하면 None 이고, REST 초 동안 다시 부르지 않는다. 쉬는 동안에도 디스크에 있는 파일은 준다.
+    파일 하나가 없는 것(404)은 쉬지 않고, 오류 기록은 열쇠마다 처음 한 번만 남긴다.
     """
     global _rest_until
     path = CACHE_DIR / key
@@ -207,10 +212,15 @@ def fetch(key: str) -> bytes | None:
         data = Bucket(**settings.TOPIC_AUDIO_BUCKET).get(key)
     except (OSError, http.client.HTTPException) as exc:
         # urllib 의 HTTPError·URLError 와 시간 초과는 OSError, 받다 끊긴 것은 HTTPException 이다.
-        # 열쇠는 메시지에 없다. 파일 하나가 없는 것(404)은 버킷이 멈춘 것이 아니라 쉬지 않는다.
-        logger.exception("개념 소리를 버킷에서 받지 못함: %s", key)
-        if getattr(exc, "code", None) != 404:
+        if getattr(exc, "code", None) == 404:
+            # 파일 하나가 없는 것은 버킷이 멈춘 것이 아니라 쉬지 않는다. 기록은 열쇠마다 한 번이다.
+            if key in _missing_logged:
+                return None
+            _missing_logged.add(key)
+        else:
             _rest_until = time.monotonic() + REST
+        # 예외 메시지에는 열쇠가 없어 기록에 따로 넣는다.
+        logger.exception("개념 소리를 버킷에서 받지 못함: %s", key)
         return None
     _keep(path, data)
     return data

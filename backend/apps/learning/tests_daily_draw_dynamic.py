@@ -125,6 +125,49 @@ class DrawReturnTest(_StudyCase):
         self.assertEqual(study.issued_chunks, 1)
 
 
+class DrawnWordsReuseTest(_StudyCase):
+    """방금 뽑은 묶음은 learn_targets 가 다시 읽지 않는다. 묶음이 다르면 DB 에서 읽는다."""
+
+    def test_a_fresh_draw_is_given_back_without_a_query(self):
+        self.start()
+        DailyStudy.objects.filter(user=self.user).update(answered=2)
+        study = self.study()
+        picked = daily_study._draw_chunk(study)
+
+        with self.assertNumQueries(0):
+            words = daily_study.learn_targets(study)
+
+        self.assertEqual([w.pk for w in words], chunk_ids(study, 1))
+        self.assertEqual([w.pk for w in words], [w.pk for w in picked])
+
+    def test_another_chunk_is_read_from_the_db(self):
+        """판이 다음 묶음으로 넘어간 뒤에는 붙여 둔 옛 묶음을 쓰지 않는다."""
+        self.start()
+        DailyStudy.objects.filter(user=self.user).update(answered=2)
+        study = self.study()
+        daily_study._draw_chunk(study)
+        DailyStudy.objects.filter(user=self.user).update(answered=4)
+        daily_study._draw_chunk(self.study())
+        study.refresh_from_db()
+
+        words = daily_study.learn_targets(study)
+
+        self.assertEqual([w.pk for w in words], chunk_ids(study, 2))
+
+    def test_the_boundary_answer_does_not_read_the_cards_again(self):
+        """묶음이 넘어가는 답의 카드는 방금 저장한 묶음이고, 단어를 다시 읽지 않는다."""
+        token = self.start()["token"]
+        token = answer_through_http(self.client, token, answer_id_of(token))["token"]
+
+        with mock.patch.object(
+            daily_study, "_words_in_order", wraps=daily_study._words_in_order
+        ) as read:
+            data = answer_through_http(self.client, token, answer_id_of(token))
+
+        self.assertEqual(read.call_count, 0)
+        self.assertEqual([c["id"] for c in data["learning"]], chunk_ids(self.study(), 1))
+
+
 class LostRaceTest(_StudyCase):
     """동시에 온 다른 요청이 같은 묶음을 먼저 뽑았을 때. 순서를 고정해 재현한다.
 

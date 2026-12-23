@@ -12,6 +12,8 @@ import os
 from django.core.wsgi import get_wsgi_application
 from django.db.backends.signals import connection_created
 
+from config.charset import reject_unreadable_content_type
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 
 # 웹 요청의 DB 쿼리는 하나에 10초까지만 기다린다. 행 잠금을 기다리는 시간도 든다.
@@ -45,4 +47,6 @@ def _cap_statement_time(sender, connection, **kwargs) -> None:
 
 connection_created.connect(_cap_statement_time)
 
-application = get_wsgi_application()
+# Content-Type 을 읽다 Django 가 터지는 요청은 Django 앞에서 400 으로 돌려보낸다(config/charset.py).
+# ASGI 로 옮기면 이 감싸개도 asgi.py 로 옮긴다.
+application = reject_unreadable_content_type(get_wsgi_application())

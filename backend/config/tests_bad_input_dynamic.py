@@ -19,6 +19,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.exceptions import ParseError
 
 from config.parsers import _reject_lone_surrogates
+from config.tests_bad_input import WITHOUT_CHARSET_CHECK
 
 User = get_user_model()
 
@@ -87,7 +88,7 @@ MULTIPART_BODIES = {
     "unicode_escape 칸 이름": multipart('name="\\ud800"', "x", "unicode_escape"),
     "utf-7 값": multipart('name="token"', "+2AA-", "utf-7"),
 }
-# 글자 코덱이 아닌 charset. DRF 가 원래 "Unsupported charset" 으로 막는다. 새 파서가 그 길을 깨지 않았는지 본다.
+# 글자 코덱이 아닌 charset. charset 미들웨어(config/charset.py)가 "Unsupported charset" 으로 막는다.
 NON_TEXT_CHARSETS = {
     "폼 base64": (f"{FORM}; charset=base64", b"dG9rZW49eA=="),
     "폼 rot13": (f"{FORM}; charset=rot13", b"token=x"),
@@ -211,12 +212,31 @@ class LoneSurrogateEveryRouteTest(BadBodyCase):
                     self.assertRegex(res.json()["detail"], "lone surrogate|JSON parse error")
 
     def test_charset_tricks_are_400(self):
+        """charset 미들웨어(config/charset.py)가 먼저 막는다."""
+        for name, (content_type, body) in {**CHARSET_BODIES, **MULTIPART_BODIES}.items():
+            for url, res in self.every_route(body, content_type):
+                with self.subTest(body=name, url=url):
+                    self.assert_parse_error(res, "Unsupported charset")
+
+    # 시험 클라이언트는 첫 요청 때 미들웨어를 읽어 둔다. 요청을 보낸 뒤 설정을 바꾸면 반영되지 않아
+    # 검사를 끈 경우는 메서드를 따로 둔다.
+    @WITHOUT_CHARSET_CHECK
+    def test_parsers_alone_still_catch_charset_tricks(self):
+        """charset 미들웨어를 꺼도 파서가 반쪽 문자를 막는다."""
         for name, (content_type, body) in {**CHARSET_BODIES, **MULTIPART_BODIES}.items():
             for url, res in self.every_route(body, content_type):
                 with self.subTest(body=name, url=url):
                     self.assert_parse_error(res, "lone surrogate")
 
     def test_non_text_charsets_stay_400(self):
+        for name, (content_type, body) in NON_TEXT_CHARSETS.items():
+            for url, res in self.every_route(body, content_type):
+                with self.subTest(body=name, url=url):
+                    self.assert_parse_error(res, "Unsupported charset")
+
+    @WITHOUT_CHARSET_CHECK
+    def test_parsers_alone_still_reject_non_text_charsets(self):
+        """charset 미들웨어가 빠져도 새 파서가 DRF 의 Unsupported charset 길을 깨지 않았다."""
         for name, (content_type, body) in NON_TEXT_CHARSETS.items():
             for url, res in self.every_route(body, content_type):
                 with self.subTest(body=name, url=url):

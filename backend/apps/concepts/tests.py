@@ -550,13 +550,15 @@ BUCKET = {"endpoint": "https://t3.example.dev", "name": "box", "key_id": "id", "
 def empty_audio_cache(test: SimpleTestCase) -> Path:
     """소리를 두는 디스크 폴더를 시험마다 새 빈 폴더로 바꾼다. 다른 시험이 받아 둔 파일을 보지 않는다.
 
-    디스크에 못 쓴 것을 기록했는지도 처음 상태로 돌린다. 앞 시험이 기록했으면 뒤 시험에서 안 남는다.
+    디스크에 못 쓴 것과 버킷에 없는 열쇠를 기록했는지도 처음 상태로 돌린다. 앞 시험이 기록했으면 뒤
+    시험에서 안 남는다.
     """
     folder = tempfile.TemporaryDirectory()
     test.addCleanup(folder.cleanup)
     for patch in (
         mock.patch.object(audio, "CACHE_DIR", Path(folder.name)),
         mock.patch.object(audio, "_disk_failed", False),
+        mock.patch.object(audio, "_missing_logged", set()),
     ):
         patch.start()
         test.addCleanup(patch.stop)
@@ -672,6 +674,20 @@ class TopicAudioTest(WithTopics):
             with self.assertLogs("apps.concepts.audio", "ERROR"):
                 self.assertEqual(self.client.get(self.url(2)).status_code, 503)
         self.assertEqual(self.client.get(self.url()).content, b"ID3data")
+
+    def test_missing_file_is_logged_once_per_file(self):
+        """버킷에 없는 파일은 누를 때마다 버킷을 다시 부르지만 기록은 파일마다 한 번이다."""
+        missing = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        with mock.patch.object(audio.Bucket, "get", side_effect=missing) as get:
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url()).status_code, 503)
+            with self.assertNoLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url()).status_code, 503)
+            with self.assertLogs("apps.concepts.audio", "ERROR"):
+                self.assertEqual(self.client.get(self.url(2)).status_code, 503)
+        self.assertEqual(get.call_count, 3)
+        with mock.patch.object(audio.Bucket, "get", return_value=b"ID3back"):
+            self.assertEqual(self.client.get(self.url()).content, b"ID3back")
 
     def test_other_files_are_not_found(self):
         digest = self.entries[0]["digest"]
