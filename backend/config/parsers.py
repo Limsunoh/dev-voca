@@ -42,7 +42,11 @@ class SafeJSONParser(JSONParser):
 
 
 class SafeFormParser(FormParser):
-    """폼 본문도 Content-Type 에 charset=unicode_escape 처럼 적어 보내면 대리 문자가 들어온다."""
+    """폼 본문도 Content-Type 에 charset=unicode_escape 처럼 적어 보내면 대리 문자가 들어온다.
+
+    그런 요청은 앞의 charset 미들웨어(config/charset.py)가 utf-8 이 아니라서 먼저 막는다. 여기와
+    아래 multipart 는 그 미들웨어가 빠지거나 다른 charset 을 받게 바뀌어도 버티도록 겹쳐 둔 것이다.
+    """
 
     def parse(self, stream, media_type=None, parser_context=None):
         data = super().parse(stream, media_type, parser_context)

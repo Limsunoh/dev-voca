@@ -229,6 +229,8 @@ MIDDLEWARE = [
     # 본문을 읽는 어떤 것보다 앞이어야 한다(CSRF 검사도 본문을 읽는다). 위 둘은 본문을 안
     # 읽고, 그 뒤에 두어야 413 응답에도 보안 머리(nosniff, HSTS)가 붙는다. config/body_limit.py
     "config.body_limit.body_limit_middleware",
+    # 쿼리 문자열이나 폼 값을 읽는 어떤 것보다 앞이어야 한다(CSRF 검사도 폼 값을 읽는다). config/charset.py
+    "config.charset.utf8_only_middleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
