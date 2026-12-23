@@ -26,9 +26,9 @@ python backend/manage.py migrate --noinput && python backend/manage.py collectst
 다른 사람 요청이 다 멈춘다. 스레드로 바꿔도 되는지는 2026-11-12 에 봤다
 (backend/config/tests_threads.py 가 같은 꼴로 동시에 부른다).
 
-- 요청 중에 바뀌는 모듈 전역 값은 셋이다. 개념 소리의 `_rest_until`·`_disk_failed`(`apps/concepts/audio.py`)와
-  이미 경고한 중계 비밀값 지문 `_WARNED`(`apps/accounts/throttles.py`)다. 여러 스레드가 같이 써도 늦게
-  쓴 값이 남거나 기록이 한 번 더 남을 뿐이다. 정규식 등 `functools` 캐시(`lru_cache`, `cache`)는 스레드에 안전하다.
+- 요청 중에 바뀌는 모듈 전역 값은 넷이다. 개념 소리의 `_rest_until`·`_disk_failed`·`_missing_logged`
+  (`apps/concepts/audio.py`)와 이미 경고한 중계 비밀값 지문 `_WARNED`(`apps/accounts/throttles.py`)다.
+  여러 스레드가 같이 써도 늦게 쓴 값이 남거나 기록이 한 번 더 남을 뿐이다. 정규식 등 `functools` 캐시(`lru_cache`, `cache`)는 스레드에 안전하다.
 - 개념 소리는 두 작업자가 같은 디스크 폴더(`/tmp/devvoca-topic-audio`)에 둔다. 다른 이름으로 다 쓴 뒤
   바꿔 넣어, 다른 작업자가 반쯤 쓴 파일을 읽지 않는다(`_keep`).
 - Gmail 은 보낼 때마다 새로 연결한다.
