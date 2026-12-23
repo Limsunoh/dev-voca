@@ -577,9 +577,19 @@ def learn_targets(study: DailyStudy) -> list[Word]:
     대신 learned_ids 의 길이로 진행을 센다. 이미 뽑아둔 묶음이면 그것을
     그대로 돌려준다 - 화면을 새로 열 때마다 다른 단어가 나오면 방금 본
     것과 문제가 어긋난다.
+
+    같은 요청에서 _draw_chunk 가 방금 뽑은 묶음이면 DB 를 다시 읽지 않고 그 단어를
+    준다. 묶음이 넘어가는 답과 시작·이어 풀기가 카드를 싣느라 쿼리를 하나 더 썼다.
     """
     ids = _study_scope(study)
-    return _words_in_order(ids) if ids else []
+    if not ids:
+        return []
+    drawn = getattr(study, "_drawn", None)
+    if drawn is not None:
+        drawn_ids, drawn_words = drawn
+        if drawn_ids == ids:
+            return list(drawn_words)
+    return _words_in_order(ids)
 
 
 def issue_chunk(study: DailyStudy) -> list[Word]:
@@ -602,7 +612,8 @@ def _draw_chunk(study: DailyStudy) -> list[Word] | None:
         학습분 밖이거나 묶음을 못 채웠다                  빈 목록
 
     판 행을 바꿨으면 study 도 DB 값으로 다시 읽어 둔다. 부르는 쪽이 따로 다시 읽을
-    필요가 없다.
+    필요가 없다. 새로 뽑았으면 study._drawn 에 (묶음 id, 단어) 를 붙여 둔다. 같은 요청의
+    learn_targets 가 카드를 싣느라 다시 읽지 않게 하려는 것이다.
 
     판정을 issued_chunks 로 한다. learn_targets 가 비었는지로 보면 안
     된다. 저기는 visible() 을 거치므로, 뽑아둔 단어가 미검수로 내려가면
@@ -679,6 +690,9 @@ def _draw_chunk(study: DailyStudy) -> list[Word] | None:
 
     if not updated:
         return None  # 동시에 온 다른 요청이 먼저 뽑았다
+    # 이 요청이 곧 learn_targets 로 같은 단어를 읽는다. 판 객체에 붙여 두면 다시 읽지
+    # 않는다. 묶음 id 를 같이 두어, 판이 바뀐 뒤에는 쓰이지 않는다.
+    study._drawn = (ids, picked)
     return picked
 
 
