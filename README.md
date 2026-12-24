@@ -24,6 +24,8 @@
 
 Django REST framework, PostgreSQL, Next.js, Android TWA. 백엔드와 DB 는 Railway, 화면은 Vercel 에서 돕니다. 기술 버전과 운영 구성, 설계에서 정한 것, 성능 측정 기록은 [docs/architecture.md](docs/architecture.md) 에 있습니다.
 
+Play 의 앱은 2.0.0(2026-12-16)부터 Kotlin(Jetpack Compose)으로 다시 만든 앱이고, 코드는 별도 저장소에 있습니다. 새 앱은 Django API 를 바로 부릅니다. 아래 시스템 구조는 그 전의 웹을 감싼 앱(TWA) 기준입니다.
+
 ## 시스템 구조
 
 <img src="docs/images/architecture.png" alt="시스템 구조. Android 앱(TWA)이 HTTPS 로 Vercel 의 Next.js 화면 서버를 부르고, 화면 서버가 로그인 토큰을 httpOnly 쿠키에 든 채 Railway(싱가포르)의 Django REST API 를 부르며, API 는 PostgreSQL 을 읽고 쓴다. 화면 서버와 API 의 오류는 Sentry 로 간다. Railway 에서는 매일 새벽 두 작업이 DB 를 다룬다. db-backup 은 02:30 에 pg_dump 로 백업해 새 DB 에 되살려 검사하고 14일 보관하며, cleanup 은 03:00 에 만료된 로그인 기록과 오래 안 쓴 계정을 정리한다.">
