@@ -40,7 +40,7 @@ class PushDevice(models.Model):
     # 그 시각 알림을 마지막으로 처리한 날(한국 날짜). 크론이 같은 시각에 두 번 돌아도
     # 한 번만 보내고, 시각을 늦춰도 그날 두 번 받지 않는다.
     reminded_on = models.DateField("시각 알림 처리한 날", null=True, blank=True)
-    # 22시 연속 기록 알림을 마지막으로 처리한 날.
+    # 22시 저녁 알림(연속 기록·복습)을 마지막으로 처리한 날. 처음엔 연속 알림만 있어 이름이 rescued 다.
     rescued_on = models.DateField("연속 알림 처리한 날", null=True, blank=True)
 
     created_at = models.DateTimeField("만든 때", auto_now_add=True)

@@ -39,10 +39,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:
         now = timezone.now()
         if not options["apply"]:
-            due, rescue = reminders.targets(now)
+            due, evening = reminders.targets(now)
             self.stdout.write(
                 f"[미리 보기] {calendar_kst.to_kst(now).hour}시 후보 {due.count()}대, "
-                f"22시 연속 알림 후보 {rescue.count()}대"
+                f"22시 저녁 알림 후보 {evening.count()}대"
             )
             return
         swept = reminders.sweep(now)
