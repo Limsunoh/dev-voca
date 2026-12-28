@@ -216,6 +216,8 @@ INSTALLED_APPS = [
     "apps.learning",
     # AI 콘텐츠 생성. 관리자 배치 전용 - 사용자 요청 경로에서 호출하지 않는다.
     "apps.ai_pipeline",
+    # 폰 공부 알림(FCM). 학습 기록을 읽어 보낼 문구를 고른다.
+    "apps.push",
 ]
 
 MIDDLEWARE = [
@@ -671,3 +673,7 @@ REST_FRAMEWORK = {
         "review_answer": "5000/min" if sys.argv[1:2] == ["test"] else "120/min",
     },
 }
+
+# 공부 알림을 보낼 Firebase 서비스 계정 열쇠(JSON 그대로). 매시 알림 서비스(push)에만 둔다.
+# 비어 있으면 send_reminders --apply 가 오류로 끝난다. DEPLOY.md "공부 알림".
+FCM_SERVICE_ACCOUNT_JSON = os.getenv("FCM_SERVICE_ACCOUNT_JSON", "")
