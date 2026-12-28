@@ -3,9 +3,8 @@
  *
  * 실행: cd frontend && npm test
  *
- * Android 앱(TWA) 껍데기를 만드는 Bubblewrap 이 manifest 의 아이콘 주소를 그대로
- * 받아 간다. 파일이 없거나 적힌 크기와 실제 크기가 다르면 껍데기를 만들 때에야
- * 깨지거나, 런처 아이콘이 흐리게 나온다.
+ * 브라우저가 이 웹을 홈 화면에 둘 때 manifest 의 아이콘 주소를 그대로 받아 간다.
+ * 파일이 없거나 적힌 크기와 실제 크기가 다르면 아이콘이 흐리게 나온다.
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -77,14 +76,12 @@ describe("앱 설치 정보", () => {
   });
 });
 
-describe("Android 앱(TWA)과 웹을 잇는 확인 파일", () => {
-  const twa = JSON.parse(readFileSync(join(HERE, "../../../android/twa-manifest.json"), "utf8"));
+describe("옛 Android 앱(TWA)과 웹을 잇는 확인 파일", () => {
   const links = JSON.parse(readFileSync(join(PUBLIC, ".well-known/assetlinks.json"), "utf8"));
 
   it("assetlinks.json 의 패키지 이름이 Android 앱과 같다", () => {
     // 다르면 앱 위에 주소창이 뜬다. 패키지 이름은 스토어에 올린 뒤 못 바꾼다.
-    assert.equal(links[0].target.package_name, twa.packageId);
-    assert.equal(twa.packageId, "com.devvoca.app");
+    assert.equal(links[0].target.package_name, "com.devvoca.app");
   });
 
   it("서명 지문이 SHA-256 형식이다", () => {
@@ -95,8 +92,16 @@ describe("Android 앱(TWA)과 웹을 잇는 확인 파일", () => {
 
   it("업로드 키와 Play 앱 서명 키 셋의 지문이 모두 있다", () => {
     // Play 에서 받은 앱은 Google 의 키로 다시 서명되고, 폰의 Android 버전마다
-    // 확인하는 키가 다르다(android/README.md). 하나가 빠지면 그 버전의 폰에서만
-    // 앱 위에 주소창이 떠서 놓치기 쉽다.
+    // 확인하는 키가 다르다. 하나가 빠지면 그 버전의 폰에서만 앱 위에 주소창이 떠서
+    // 놓치기 쉽다. assetlinks.json 은 손으로 관리하고, Play 가 키를 바꾸면 이 표와
+    // 같이 고친다.
+    // - upload: 이 PC 에서 서명해 폰에 직접 설치한 앱(업로드 키).
+    // - playAndroid16AndLower: Play Console 앱 서명 화면의 Digital Asset Links JSON 에
+    //   나오는 값. Play Console 의 JSON 에는 이 키 하나만 있다.
+    // - playHybridClassical, playHybridPqc: Android 17 이상용. Play 가 양자 내성 하이브리드
+    //   서명을 기본으로 켜서 생겼다. 같은 화면에서 받은 hybrid_classical_cert.der,
+    //   hybrid_pqc_cert.der 의 SHA-256 이다.
+    //   openssl x509 -inform DER -in hybrid_pqc_cert.der -noout -fingerprint -sha256
     const prints: string[] = links[0].target.sha256_cert_fingerprints;
     const keys = {
       upload: "55:46:6F:41:B6:46:8B:C8:8B:52:A9:C5:17:F3:28:70:EE:B7:A6:96:09:EA:5E:C9:D1:D1:1D:4C:50:1D:9A:91",
@@ -107,20 +112,6 @@ describe("Android 앱(TWA)과 웹을 잇는 확인 파일", () => {
     for (const [name, print] of Object.entries(keys)) {
       assert.ok(prints.includes(print), `${name} 지문이 빠졌다`);
     }
-  });
-
-  it("Android 앱이 이 웹의 이름·시작 주소를 쓴다", () => {
-    assert.equal(twa.host, "dev-voca.vercel.app");
-    assert.equal(twa.startUrl, data.start_url);
-    assert.equal(twa.name, data.name);
-    // 폰 아이콘 밑에 뜨는 이름. 웹의 짧은 이름과 같은 자리다.
-    assert.equal(twa.launcherName, data.short_name);
-    assert.equal(twa.backgroundColor.toLowerCase(), data.background_color);
-    assert.equal(twa.themeColor.toLowerCase(), data.theme_color);
-    // 웹은 밝은 화면만 있다. 폰이 다크 모드여도 앱 테두리가 검게 바뀌지 않아야 한다.
-    assert.equal(twa.themeColorDark, twa.themeColor);
-    assert.equal(twa.navigationColorDark, twa.navigationColor);
-    assert.equal(twa.navigationDividerColorDark, twa.navigationDividerColor);
   });
 });
 
