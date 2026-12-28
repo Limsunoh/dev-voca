@@ -289,6 +289,7 @@ Sentry 조직 `lim-sun-oh` 의 프로젝트 둘로 보낸다. 값이 없으면 S
 | Railway `web` | `SENTRY_DSN` | `devvoca-backend` 프로젝트의 DSN |
 | Railway `cleanup` | `SENTRY_DSN` | `${{web.SENTRY_DSN}}` (새벽 정리가 터져도 알림이 온다) |
 | Railway `db-backup` | `SENTRY_DSN` | `${{web.SENTRY_DSN}}` (백업이 끝났다는 신호를 보낸다. 아래 "DB 백업" 절) |
+| Railway `push` | `SENTRY_DSN` | `${{web.SENTRY_DSN}}` (공부 알림을 못 보내면 알림이 온다. 아래 "공부 알림" 절) |
 | Vercel Production | `NEXT_PUBLIC_SENTRY_DSN` | `devvoca-frontend` 프로젝트의 DSN. 빌드 때 화면 코드에 박히므로 바꾸면 다시 배포 |
 | Vercel Production | `SENTRY_AUTH_TOKEN` | Sentry 조직 토큰(소스맵 올리기 전용, sensitive). 없으면 소스맵만 안 올라가고 빌드는 된다 |
 
@@ -752,6 +753,50 @@ railway ssh --service web "python backend/manage.py shell -c 'from apps.accounts
 ```
 
 실패하면 `GmailSendError` 와 함께 원인(`invalid_grant` 등)이 찍힌다.
+
+## 공부 알림
+
+`send_reminders` 명령이 매시 정각에 돈다. Android 앱(2.4.0 이상)에서 알림을 켠 폰마다 고른
+시각(6~23시)에 그날 상황에 맞는 알림을 하나 보낸다. 연속 기록이 걸려 있으면 그것, 일일공부를
+안 끝냈으면 그것, 다 했는데 복습이 한 판(20개) 이상 쌓였으면 그것이다. 고른 시각이 22시보다
+이른데 연속 기록이 걸린 채 아직 안 했으면 22시에 한 번 더 보낸다. 고르는 규칙은
+`backend/apps/push/reminders.py` 머리말에 있다.
+
+로그인이 끝난 폰(로그아웃, 30일 미사용, 비밀번호·이메일 변경)의 줄은 같은 명령이 매시 지운다.
+처리방침 3절의 "매시 정각에 하는 정리" 가 이 동작이다. 명령이 멈추면 이것도 멈춘다.
+
+```
+python backend/manage.py send_reminders            # 지금 시각에 보낼 폰 수만 센다
+python backend/manage.py send_reminders --apply    # 실제로 보낸다
+```
+
+### Railway 서비스 `push`
+
+`cleanup` 서비스를 복제해 만든다(같은 저장소, 같은 변수).
+
+| 설정 | 값 |
+|---|---|
+| Custom Start Command | `python backend/manage.py send_reminders --apply` |
+| Cron Schedule | `0 * * * *` (UTC 매시 정각. 한국 시간과 시 단위로 맞물린다) |
+| 변수 | `cleanup` 과 같은 값에 `FCM_SERVICE_ACCOUNT_JSON` 을 더한다. 메일 변수(`GMAIL_*`, `EMAIL_HOST_USER`)는 쓰지 않는다 |
+
+`FCM_SERVICE_ACCOUNT_JSON` 은 Firebase 콘솔(프로젝트 `devoca-fbd97`) > 프로젝트 설정 > 서비스 계정 >
+"새 비공개 키 생성" 으로 받은 JSON 파일 내용 그대로다. 비밀값이라 이 서비스에만 넣는다. 파일은
+저장소 밖에 둔다.
+
+```
+railway variables --service push --set "FCM_SERVICE_ACCOUNT_JSON=$(cat <받은 JSON 파일>)"
+```
+
+비어 있거나 구글이 거절하면 명령이 실패로 끝나고 Sentry 로 오류가 간다(`send_reminders` 의
+`execute`). 열쇠를 콘솔에서 지우면 거절당하므로 새로 받아 넣는다. 열쇠는 받아 주는데 FCM 이
+보내기를 거절하면(서비스 계정 권한, 꺼진 FCM API) 기기마다 "FCM 인증 거절" 오류가 Sentry 로
+가고, 다른 Firebase 프로젝트의 열쇠라 모든 기기가 실패하면 둘 이상 실패하고 하나도 못 보낸
+시각에 명령이 실패로 끝난다. 이 실패는 회원도 일으킬 수 있다. 한 사람이 두 폰에서 가짜
+토큰으로 아무도 안 고른 시각을 켜면 두 기기가 모두 실패한다. 열쇠는 그대로인데 한 시각만
+실패하면 이 경우다. 크론이 아예 안 돌면 오류가 없으니, 알림을 켠 폰으로 가끔 받는지 본다.
+
+Railway 의 크론은 앞 실행이 아직 돌고 있으면 그 시각을 건너뛴다. 한 번은 몇 초면 끝난다.
 
 ## DB 백업
 
