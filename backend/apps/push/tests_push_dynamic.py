@@ -23,7 +23,7 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 
 from apps.accounts.models import LoginToken
-from apps.learning.models import DailyScore, ReviewState
+from apps.learning.models import DailyScore, DailyStudy, ReviewState
 from apps.vocab.models import Word
 
 from . import fcm, reminders
@@ -282,7 +282,7 @@ class SendDueBoundaryTest(TestCase):
         reminders.send_due(sender, AT_22)
         reminders.send_due(sender, AT_22 + timedelta(minutes=30))
         self.assertEqual(len(sender.sent), 1)
-        self.assertIn("2일 연속", sender.sent[0][1])
+        self.assertIn("2일 연속", sender.sent[0][2])
         self.assertIsNone(PushDevice.objects.get().rescued_on)
 
     def test_23_device_gets_no_rescue_at_22(self):
@@ -301,8 +301,8 @@ class SendDueBoundaryTest(TestCase):
         reminders.send_due(sender, AT_22 + timedelta(minutes=1))
         # 문구는 바뀔 수 있어 고르는 함수가 낸 제목과 맞춘다.
         expected = [
-            reminders.note_for(self.user.pk, TODAY).title,
-            reminders.rescue_for(self.user.pk, TODAY).title,
+            reminders.note_for(self.user.pk, TODAY, 20).title,
+            reminders.evening_for(self.user.pk, TODAY).title,
         ]
         self.assertEqual([title for _, title, _ in sender.sent], expected)
 
@@ -459,28 +459,28 @@ class StreakTest(TestCase):
         self.day(1, -5, 10)
         self.day(2, -5, 6)
         self.assertEqual(reminders._streak(self.user.pk, TODAY), (False, 2))
-        self.assertIn("2일 연속", reminders.note_for(self.user.pk, TODAY).title)
+        self.assertIn("2일 연속", reminders.note_for(self.user.pk, TODAY, 8).title)
 
     def test_exactly_zero_total_is_not_scored(self):
         self.day(0, -10, 10)
         self.day(1, 3)
         self.day(2, 3)
         self.assertEqual(reminders._streak(self.user.pk, TODAY), (False, 2))
-        self.assertIsNotNone(reminders.rescue_for(self.user.pk, TODAY))
+        self.assertIsNotNone(reminders.evening_for(self.user.pk, TODAY))
 
     def test_negative_today_does_not_count_as_scored(self):
         self.day(0, -3)
         self.day(1, 3)
         self.day(2, 3)
-        self.assertIn("2일 연속", reminders.rescue_for(self.user.pk, TODAY).body)
+        self.assertIn("2일 연속", reminders.evening_for(self.user.pk, TODAY).body)
 
     def test_scored_today_suppresses_streak_and_rescue(self):
         self.day(0, 1)
         self.day(1, 3)
         self.day(2, 3)
         self.assertEqual(reminders._streak(self.user.pk, TODAY), (True, 2))
-        self.assertIsNone(reminders.rescue_for(self.user.pk, TODAY))
-        self.assertNotIn("연속", reminders.note_for(self.user.pk, TODAY).title)
+        self.assertIsNone(reminders.evening_for(self.user.pk, TODAY))
+        self.assertNotIn("연속", reminders.note_for(self.user.pk, TODAY, 8).title)
 
     def test_future_rows_ignored(self):
         self.day(-1, 5)
@@ -494,7 +494,7 @@ class StreakTest(TestCase):
             for n in range(1, 451)
         )
         self.assertEqual(reminders._streak(self.user.pk, TODAY), (False, 400))
-        self.assertIn("400일 연속", reminders.note_for(self.user.pk, TODAY).title)
+        self.assertIn("400일 연속", reminders.note_for(self.user.pk, TODAY, 8).title)
 
     def test_other_users_scores_do_not_count(self):
         other = make_user("b")
@@ -510,10 +510,10 @@ class StreakTest(TestCase):
             ReviewState(user=self.user, target_type="word", target_id=w.pk, is_wrong=True)
             for w in Word.objects.filter(term__startswith="hidden")
         )
-        self.assertIsNone(reminders.note_for(self.user.pk, TODAY))
+        self.assertIsNone(reminders.evening_for(self.user.pk, TODAY))
 
         Word.objects.filter(term__startswith="hidden").update(is_reviewed=True)
-        self.assertIn("25개", reminders.note_for(self.user.pk, TODAY).body)
+        self.assertIn("25개", reminders.evening_for(self.user.pk, TODAY).body)
 
 
 # ---------------------------------------------------------------------------
@@ -790,3 +790,233 @@ class CommandTest(TestCase):
         self.assertIn("보냄 1", out)
         self.assertIn("로그인 끝난 기기 1", out)
         fake.__exit__.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# 하루 시나리오: 아침 알림과 22시 저녁 알림이 하루 동안 어떻게 이어지나
+# ---------------------------------------------------------------------------
+
+# KST 2026-12-28 08:00 / 2026-12-29 08:00 / 2026-12-29 22:00
+AT_8 = datetime(2026, 12, 27, 23, 0, tzinfo=UTC)
+AT_8_NEXT = AT_8 + timedelta(days=1)
+AT_22_NEXT = AT_22 + timedelta(days=1)
+
+# 사용자가 정한 문구를 글자 그대로 옮긴다. 코드의 문구를 읽어 와 비교하지 않는다.
+MORNING = ("오늘의 공부", "오늘도 잊지 말고 일일공부를 해 주세요.")
+
+
+def morning_streak(n: int) -> tuple[str, str]:
+    return (f"{n}일 연속 공부 중", f"오늘도 일일공부나 한 판을 하면 {n + 1}일 연속이 됩니다.")
+
+
+def evening_streak(n: int) -> tuple[str, str]:
+    return (
+        "연속 기록이 곧 끊깁니다",
+        f"{n}일 연속 기록입니다. 자정 전에 일일공부나 한 판을 하면 이어집니다.",
+    )
+
+
+def evening_review(m: int) -> tuple[str, str]:
+    return ("복습할 것이 쌓였습니다", f"복습할 단어·문장이 {m}개 쌓였습니다.")
+
+
+class DayScenarioTest(TestCase):
+    """한 사람의 하루를 시각 순서대로 돌려 받는 알림을 본다. 복습은 흉내 내지 않고 실제 줄로 쌓는다."""
+
+    def setUp(self):
+        self.user = make_user("a")
+        self.login = LoginToken.objects.create(user=self.user)
+        LoginToken.objects.filter(pk=self.login.pk).update(created=AT_8 - timedelta(days=1))
+        self.sender = FakeSender()
+
+    def device(self, hour: int) -> PushDevice:
+        return PushDevice.objects.create(
+            user=self.user, device=self.login.device, token="fcm-1", hour=hour
+        )
+
+    def pile_review(self, n: int) -> None:
+        """검수된 단어 n 개를 틀린 것으로 쌓는다."""
+        Word.objects.bulk_create(
+            Word(term=f"rv{i}", meaning="m", category="git", is_reviewed=True) for i in range(n)
+        )
+        ReviewState.objects.bulk_create(
+            ReviewState(user=self.user, target_type="word", target_id=w.pk, is_wrong=True)
+            for w in Word.objects.filter(term__startswith="rv")
+        )
+
+    def run_at(self, *moments: datetime) -> list[tuple[str, str]]:
+        for moment in moments:
+            reminders.send_due(self.sender, moment)
+        return [(title, body) for _, title, body in self.sender.sent]
+
+    def run_whole_day(self, day_start: datetime) -> list[tuple[str, str]]:
+        """6시부터 23시까지 매시 정각에 두 번씩(겹친 크론) 돌린다."""
+        for hour in range(0, 18):
+            moment = day_start + timedelta(hours=hour)
+            reminders.send_due(self.sender, moment)
+            reminders.send_due(self.sender, moment + timedelta(minutes=1))
+        return [(title, body) for _, title, body in self.sender.sent]
+
+    def test_morning_then_daily_done_then_review_at_22(self):
+        self.device(8)
+        self.pile_review(20)
+        self.run_at(AT_8)
+        finish_daily(self.user)  # 낮(18시)에 끝냄
+        scored(self.user, 0)
+        self.assertEqual(self.run_at(AT_20, AT_22), [MORNING, evening_review(20)])
+
+    def test_review_below_round_size_sends_nothing_at_22(self):
+        self.device(8)
+        self.pile_review(19)
+        finish_daily(self.user)
+        scored(self.user, 0)
+        self.assertEqual(self.run_at(AT_8, AT_22), [])
+
+    def test_skipped_morning_streak_then_rescue_at_22(self):
+        scored(self.user, 1, 2, 3)
+        self.device(8)
+        self.assertEqual(self.run_at(AT_8, AT_22), [morning_streak(3), evening_streak(3)])
+
+    def test_streak_beats_review_at_22(self):
+        """연속이 끊길 참이면 복습이 쌓여 있어도 연속 알림이다(일일공부는 안 끝냈다)."""
+        scored(self.user, 1, 2)
+        self.pile_review(30)
+        self.device(8)
+        self.assertEqual(self.run_at(AT_22), [evening_streak(2)])
+
+    def test_one_day_streak_is_plain_morning_and_no_rescue(self):
+        scored(self.user, 1)
+        self.device(8)
+        self.assertEqual(self.run_at(AT_8, AT_22), [MORNING])
+
+    def test_played_round_but_not_daily(self):
+        """한 판으로 점수만 냈으면 아침은 '오늘의 공부', 22시는 연속도 복습도 아니다."""
+        scored(self.user, 0, 1, 2)
+        self.pile_review(25)
+        self.device(8)
+        self.assertEqual(self.run_at(AT_8, AT_22), [MORNING])
+
+    def test_hour_22_gets_one_note_evening_first(self):
+        cases = {
+            "streak": (lambda: scored(self.user, 1, 2), [evening_streak(2)]),
+            "review": (
+                lambda: (finish_daily(self.user), scored(self.user, 0), self.pile_review(20)),
+                [evening_review(20)],
+            ),
+            "plain": (lambda: None, [MORNING]),
+            "done": (lambda: (finish_daily(self.user), scored(self.user, 0)), []),
+        }
+        for name, (arrange, expected) in cases.items():
+            with self.subTest(name):
+                DailyScore.objects.all().delete()
+                ReviewState.objects.all().delete()
+                Word.objects.all().delete()
+                DailyStudy.objects.all().delete()
+                PushDevice.objects.all().delete()
+                self.sender = FakeSender()
+                self.device(22)
+                arrange()
+                self.assertEqual(self.run_whole_day(AT_8 - timedelta(hours=2)), expected)
+
+    def test_hour_23_is_not_evening_target_and_gets_evening_note_at_23(self):
+        scored(self.user, 1, 2, 3, 4)
+        self.device(23)
+        self.assertEqual(self.run_at(AT_22), [])
+        self.assertEqual(self.run_at(AT_23), [evening_streak(4)])
+
+    def test_at_most_two_per_phone_over_whole_day(self):
+        """매시 두 번씩 돌려도, 무엇이 걸려 있어도 하루 두 번을 넘지 않는다."""
+        scored(self.user, 1, 2)
+        self.pile_review(40)
+        for hour in (6, 8, 21):
+            with self.subTest(hour=hour):
+                PushDevice.objects.all().delete()
+                self.sender = FakeSender()
+                self.device(hour)
+                self.assertEqual(
+                    self.run_whole_day(AT_8 - timedelta(hours=2)),
+                    [morning_streak(2), evening_streak(2)],
+                )
+
+    def test_changing_hour_to_22_after_morning_does_not_add_third(self):
+        scored(self.user, 1, 2)
+        row = self.device(8)
+        self.run_at(AT_8)
+        PushDevice.objects.filter(pk=row.pk).update(hour=22)
+        self.assertEqual(self.run_at(AT_22, AT_23), [morning_streak(2)])
+
+    def test_changing_hour_late_after_evening_does_not_add_third(self):
+        scored(self.user, 1, 2)
+        row = self.device(8)
+        self.run_at(AT_8, AT_22)
+        PushDevice.objects.filter(pk=row.pk).update(hour=23)
+        self.assertEqual(len(self.run_at(AT_23)), 2)
+
+    def test_next_day_starts_fresh_and_counts_yesterday(self):
+        """자정을 넘기면 다시 두 번까지다. 어제 한 날이 연속에 들어가고 어제 끝낸 일일공부는 오늘 것이 아니다."""
+        scored(self.user, 1, 2)
+        self.device(8)
+        self.pile_review(20)
+        self.run_at(AT_8)
+        finish_daily(self.user)
+        scored(self.user, 0)
+        self.run_at(AT_22, AT_MIDNIGHT)
+        sent = self.run_at(AT_8_NEXT, AT_22_NEXT)
+        self.assertEqual(
+            sent,
+            [morning_streak(2), evening_review(20), morning_streak(3), evening_streak(3)],
+        )
+        row = PushDevice.objects.get()
+        self.assertEqual((row.reminded_on, row.rescued_on), (TOMORROW, TOMORROW))
+
+    def test_same_hour_twice_sends_once_each(self):
+        scored(self.user, 1, 2)
+        self.device(8)
+        sent = self.run_at(AT_8, AT_8 + timedelta(minutes=30), AT_22, AT_22 + timedelta(minutes=59))
+        self.assertEqual(sent, [morning_streak(2), evening_streak(2)])
+
+
+class DayCommandTest(TestCase):
+    """send_reminders 명령의 미리 보기와 --apply 를 아침·저녁 시각에 돌린다."""
+
+    def setUp(self):
+        self.user = make_user("a")
+        for hour, token in ((8, "fcm-8"), (22, "fcm-22"), (23, "fcm-23")):
+            login = LoginToken.objects.create(user=self.user)
+            LoginToken.objects.filter(pk=login.pk).update(created=AT_8 - timedelta(days=1))
+            PushDevice.objects.create(user=self.user, device=login.device, token=token, hour=hour)
+        scored(self.user, 1, 2)
+
+    def run_command(self, now: datetime, *args) -> tuple[str, FakeSender]:
+        sender = FakeSender()
+        fake = mock.MagicMock()
+        fake.__enter__.return_value = sender
+        out = StringIO()
+        with (
+            mock.patch("django.utils.timezone.now", return_value=now),
+            mock.patch.object(fcm, "Sender", return_value=fake),
+        ):
+            call_command("send_reminders", *args, stdout=out)
+        return out.getvalue(), sender
+
+    def test_preview_at_22_counts_and_changes_nothing(self):
+        out, sender = self.run_command(AT_22)
+        self.assertIn("22시 후보 1대", out)
+        # 22시 저녁 알림 후보는 22시보다 이른 시각을 고른 폰(8시)뿐이다.
+        self.assertRegex(out, r"후보 1대, 22시 .*알림 후보 1대")
+        self.assertEqual(sender.sent, [])
+        self.assertFalse(PushDevice.objects.exclude(reminded_on=None, rescued_on=None).exists())
+
+    def test_apply_morning_then_evening(self):
+        out, sender = self.run_command(AT_8, "--apply")
+        self.assertEqual([(t, a, b) for t, a, b in sender.sent], [("fcm-8", *morning_streak(2))])
+        self.assertIn("보냄 1", out)
+        out, sender = self.run_command(AT_22, "--apply")
+        self.assertEqual(
+            sorted(sender.sent), [("fcm-22", *evening_streak(2)), ("fcm-8", *evening_streak(2))]
+        )
+        self.assertIn("보냄 2", out)
+        out, sender = self.run_command(AT_22 + timedelta(minutes=5), "--apply")
+        self.assertEqual(sender.sent, [])
+        out, sender = self.run_command(AT_23, "--apply")
+        self.assertEqual(sender.sent, [("fcm-23", *evening_streak(2))])

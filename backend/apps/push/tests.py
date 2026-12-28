@@ -141,8 +141,11 @@ class NoteTest(TestCase):
 
     def test_streak_first(self):
         scored(self.user, 1, 2, 3)
-        note = reminders.note_for(self.user.pk, TODAY)
-        self.assertEqual(note.title, "3일 연속 공부 중")
+        note = reminders.note_for(self.user.pk, TODAY, 8)
+        self.assertEqual(
+            note,
+            reminders.Note("3일 연속 공부 중", "오늘도 일일공부나 한 판을 하면 4일 연속이 됩니다."),
+        )
 
     def test_streak_counts_only_days_with_score(self):
         scored(self.user, 1)
@@ -152,27 +155,53 @@ class NoteTest(TestCase):
 
     def test_daily_when_not_finished(self):
         scored(self.user, 1)  # 하루는 연속이 아니다
-        note = reminders.note_for(self.user.pk, TODAY)
-        self.assertEqual(note.title, "오늘의 일일공부")
+        note = reminders.note_for(self.user.pk, TODAY, 8)
+        self.assertEqual(
+            note, reminders.Note("오늘의 공부", "오늘도 잊지 말고 일일공부를 해 주세요.")
+        )
 
     def test_daily_when_scored_today_but_not_finished(self):
         scored(self.user, 0, 1, 2)
-        note = reminders.note_for(self.user.pk, TODAY)
-        self.assertEqual(note.title, "오늘의 일일공부")
+        note = reminders.note_for(self.user.pk, TODAY, 8)
+        self.assertEqual(note.title, "오늘의 공부")
 
-    def test_review_after_daily(self):
+    def test_review_in_evening_after_daily(self):
         finish_daily(self.user)
         with mock.patch.object(reminders.review, "count_due", return_value=25):
-            note = reminders.note_for(self.user.pk, TODAY)
-        self.assertEqual(note.body, "복습할 단어·문장이 25개 쌓였습니다.")
+            # 아침 알림은 일일공부를 끝냈으면 없다. 복습은 저녁에 간다.
+            self.assertIsNone(reminders.note_for(self.user.pk, TODAY, 8))
+            note = reminders.evening_for(self.user.pk, TODAY)
+        self.assertEqual(
+            note, reminders.Note("복습할 것이 쌓였습니다", "복습할 단어·문장이 25개 쌓였습니다.")
+        )
         with mock.patch.object(reminders.review, "count_due", return_value=19):
-            self.assertIsNone(reminders.note_for(self.user.pk, TODAY))
+            self.assertIsNone(reminders.evening_for(self.user.pk, TODAY))
 
-    def test_rescue(self):
+    def test_no_review_note_before_daily(self):
+        with mock.patch.object(reminders.review, "count_due", return_value=25):
+            self.assertIsNone(reminders.evening_for(self.user.pk, TODAY))
+
+    def test_evening_streak(self):
         scored(self.user, 1, 2)
-        self.assertIn("2일 연속", reminders.rescue_for(self.user.pk, TODAY).body)
+        self.assertEqual(
+            reminders.evening_for(self.user.pk, TODAY),
+            reminders.Note(
+                "연속 기록이 곧 끊깁니다",
+                "2일 연속 기록입니다. 자정 전에 일일공부나 한 판을 하면 이어집니다.",
+            ),
+        )
         scored(self.user, 0)
-        self.assertIsNone(reminders.rescue_for(self.user.pk, TODAY))
+        self.assertIsNone(reminders.evening_for(self.user.pk, TODAY))
+
+    def test_late_hour_takes_evening_note_first(self):
+        """22·23시를 고른 사람은 저녁 알림이 따로 없어 고른 시각에 저녁 것을 먼저 받는다."""
+        finish_daily(self.user)
+        with mock.patch.object(reminders.review, "count_due", return_value=25):
+            self.assertEqual(
+                reminders.note_for(self.user.pk, TODAY, 23).title, "복습할 것이 쌓였습니다"
+            )
+        other = make_user("b")
+        self.assertEqual(reminders.note_for(other.pk, TODAY, 22).title, "오늘의 공부")
 
 
 class SendDueTest(TestCase):
@@ -193,7 +222,7 @@ class SendDueTest(TestCase):
         sender = FakeSender()
         counts = reminders.send_due(sender, AT_20)
         self.assertEqual(counts["sent"], 1)
-        self.assertEqual(sender.sent[0][:2], ("fcm-1", "오늘의 일일공부"))
+        self.assertEqual(sender.sent[0][:2], ("fcm-1", "오늘의 공부"))
 
         # 같은 시각에 또 돌아도 다시 안 보낸다.
         reminders.send_due(sender, AT_20 + timedelta(minutes=5))
@@ -221,8 +250,16 @@ class SendDueTest(TestCase):
         reminders.send_due(sender, AT_22)
         titles = sorted((token, title) for token, title, _ in sender.sent)
         self.assertEqual(
-            titles, [("fcm-1", "연속 기록이 곧 끊깁니다"), ("fcm-late", "2일 연속 공부 중")]
+            titles, [("fcm-1", "연속 기록이 곧 끊깁니다"), ("fcm-late", "연속 기록이 곧 끊깁니다")]
         )
+
+    def test_review_at_22_after_daily(self):
+        self.device(8)
+        finish_daily(self.user)
+        sender = FakeSender()
+        with mock.patch.object(reminders.review, "count_due", return_value=25):
+            reminders.send_due(sender, AT_22)
+        self.assertEqual([title for _, title, _ in sender.sent], ["복습할 것이 쌓였습니다"])
 
     def test_logged_out_device_gets_nothing_and_is_swept(self):
         self.device(20)
