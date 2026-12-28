@@ -1,5 +1,10 @@
 # DeVoca Android 앱 (TWA)
 
+2.0.0(2026-12-16)부터 Play 의 앱은 Kotlin 으로 다시 만든 앱이고, 코드는 별도 저장소에 있다.
+이 폴더는 그 전 앱(TWA)이라 더 빌드하지 않는다. 업데이트하지 않은 폰에는 아직 이 앱이
+있으므로 아래 "웹과 앱을 잇는 확인 파일" 의 `assetlinks.json` 은 지우지 않는다. 이 아래는
+그 앱을 만들던 때의 기록이다.
+
 Google Play 에 올리는 Android 앱의 껍데기다. 화면은 없다. 폰의 Chrome 이
 `https://dev-voca.vercel.app/` 을 주소창 없이 띄운다(Trusted Web Activity).
 화면을 고치려면 `frontend/` 를 고친다. main 에 머지하면 앱에도 바로 나간다.
