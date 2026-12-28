@@ -7,9 +7,8 @@
  *   - "보여지는 이름" 은 "닉네임", "프로필 그림" 은 "프로필 사진" 이다. 옛 말이 화면 글자에도,
  *     속성(aria-label·title·alt·placeholder)에도 남지 않는다.
  *   - 입력칸은 글자만 바뀌었다. name="display_name", maxLength 12 는 그대로다.
- *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 아홉 항목이다(v7, 12-16·12-18·12-23 에 더한
- *     줄 포함). 앞 버전 이력은 "이전
- *     버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
+ *   - 처리방침 14절은 공고일·시행일과 바뀐 내용 열 항목이다(v7, 12-16·12-18·12-23·12-29 에
+ *     더한 줄 포함). 앞 버전 이력은 "이전 버전" 줄까지 모두 지웠다(2026-11-22 사용자 결정). v2~v6 이 다시 나오지 않는다.
  *   - 14절 밖의 본문에 남는 날짜는 버전 줄, 3절 백업 시작일, 7절 v5 공고일 셋뿐이다.
  *   - 처리방침 3·4절과 계정 삭제 안내 4절의 기간 숫자가 서로 맞다.
  *   - 문장을 줄여도 사실은 남는다: 요청 횟수 1분·1시간 단위와 최대 1시간, 관리자 화면
@@ -191,8 +190,8 @@ describe("입력칸은 글자만 바뀌었다", () => {
 describe("처리방침 14절", V7_ONLY, () => {
   const lis = items(changes);
 
-  it("공고일·시행일, 바뀐 내용 아홉 항목 - 열한 항목뿐이다", () => {
-    assert.equal(lis.length, 11, lis.join("\n"));
+  it("공고일·시행일, 바뀐 내용 열 항목 - 열두 항목뿐이다", () => {
+    assert.equal(lis.length, 12, lis.join("\n"));
     assert.equal(lis[0], "공고일: 2026년 12월 12일");
     assert.equal(lis[1], "시행일: 2026년 12월 19일");
     assert.match(lis[2], /^바뀐 내용: Android 앱에서 처리하는 방식을 적었습니다\. 웹에서 처리하는 방식은 바뀌지 않습니다\.$/);
@@ -249,11 +248,46 @@ describe("처리방침 14절", V7_ONLY, () => {
     // 탭 위치도 같은 날 이 항목에 합쳤다(2026-12-23 사용자 결정). 10절 쪽은 "줄이면 안 되는 사실" 에 있다.
     assert.match(lis[10], /넓은 화면의 탭 위치\(오른쪽·왼쪽\)를\s*고르면 폰의 앱 저장 공간에 두고 서비스 서버로 보내지 않으며, 로그아웃이나 계정 삭제\s*뒤에도 남습니다\(10절\)\./);
   });
+
+  // 공부 알림도 v8 없이 v7 에 합쳤다(2026-12-28 사용자 결정). 적용일은 더한 날이다.
+  it("12-29 에 더한 공부 알림 항목이 제 절을 가리키고, 그 절이 같은 말을 한다", () => {
+    assert.match(lis[11], /^2026년 12월 29일에 더한 내용: Android 앱 2\.4\.0 이상에 공부 알림이 생겨/);
+    assert.match(lis[11], /알림을 켜지 않으면 넘어가는 정보가\s*없습니다\./);
+    assert.match(lis[11], /이 내용은 이 날부터 적용합니다\.$/);
+    assert.match(text(section(html.privacy, "purpose")), /공부 알림 발송: Android 앱에서 공부 알림을 켠 회원에게/);
+    const section2 = text(section(html.privacy, "items"));
+    assert.match(section2, /앱이 묻는\s*권한은 마이크와 알림\(아목, Android 13 이상\) 둘입니다\./);
+    assert.match(section2, /켤 때만 처리합니다\. 켜지 않으면 아래 정보는 생기지 않습니다\./);
+    assert.match(section2, /이메일과\s*닉네임은 들어가지 않습니다\./);
+    assert.match(section2, /22시에 한 번 더 보냅니다/);
+    assert.match(text(section(html.privacy, "retention")), /알림을 끄면 바로 지웁니다\.[^]*매시 정각에 하는 정리 때 지우며/);
+    assert.match(text(section(html.privacy, "transfer")), /켜기 전에는 넘어가지\s*않습니다\./);
+    assert.match(text(section(html.privacy, "destruction")), /구글 사진 주소, 공부 알림 설정이 데이터베이스에서 함께\s*삭제됩니다/);
+    assert.match(text(section(html.privacy, "processors")), /Android\s*앱 공부 알림 전달\(Firebase 클라우드 메시징\)/);
+    assert.match(text(section(html.privacy, "transfer")), /Android 앱에서 공부 알림을 켜거나 끄거나 로그아웃할 때, 켜 둔 동안 앱을\s*켜거나 알림 주소가 바뀔 때/);
+    // 끄거나 로그아웃하면 Google 에 알림 주소를 지우라고 요청한다. 7절의 "로그아웃할 때" 가 이것이다.
+    assert.match(section2, /로그아웃하면 앱이 Google 에 알림 주소를 지우라고 요청하고 다시 만들지 않습니다\./);
+    // 알림 주소를 만들 때 IP 주소도 Google 에 간다. 2절과 6절이 같이 적는다.
+    assert.match(section2, /앱·기기 정보, 접속한 IP 주소가 Google 에 전달됩니다/);
+    assert.match(text(section(html.privacy, "processors")), /앱·기기 정보, 접속한 IP 주소가\s*넘어갑니다\(2절 아목\)/);
+    // 국외 이전을 거부하는 방법: 알림을 켜지 않거나 끈다.
+    assert.match(text(section(html.privacy, "transfer")), /알림을 켜지 않거나 Android 앱의 내정보에서 끄면 됩니다\./);
+    assert.match(text(section(html.privacy, "cookies")), /폰 백업과 기기 옮기기에서 뺍니다\. 앱 데이터를 지우면 지워집니다\./);
+  });
 });
 
 describe("계정 삭제 안내", () => {
   it("지워지는 학습 기록에 개념 주제를 본 위치가 있다", () => {
     assert.match(text(html["delete-account"]), /오답 노트,\s*Android 앱의 개념 주제를 본 위치/);
+  });
+
+  it("지워지는 것과 남는 것에 공부 알림이 있다", () => {
+    const page = text(html["delete-account"]);
+    assert.match(page, /공부 알림 설정: Android 앱의 알림 주소와 받을 시각/);
+    assert.match(page, /Android 앱이 공부 알림을 이미 물었는지 표시: 서버에는 없고 폰에만 남습니다\./);
+    assert.match(page, /폰 백업에서 빼므로 앱을 다시 설치해도 되살아나지 않습니다\./);
+    assert.match(page, /프로필 사진\s*주소, 공부 알림을 켰는지와 시각 등\)/);
+    assert.match(page, /Google 이 공부 알림 전달을 위해 보관하는 정보: Google 의 정책을 따릅니다/);
   });
 
   // 처리방침 10절이 "계정을 삭제해도 남는다" 고 적는 것은 이 화면의 남는 것 목록에도 있어야 한다.
