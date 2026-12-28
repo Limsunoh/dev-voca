@@ -25,6 +25,10 @@ out/
 # DB 재구축용 임시 덤프. 로컬에서 dumpdata 로 만들고 loaddata 후 지운다.
 backend/vocab_backup.json
 
+# 앱 서명 키. 키는 저장소 밖(~/.devvoca-android)에 두지만 실수로 끌어다 놓는 것을 막는다.
+*.jks
+*.keystore
+
 # 로컬 작업 노트 (커밋 안 함)
 .claude/TROUBLESHOOTING.md
 .claude/CODE_INSIGHTS.md
