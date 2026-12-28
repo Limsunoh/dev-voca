@@ -12,6 +12,7 @@ devvoca는 주니어 개발자들이 흔히 보는 개발 영어 용어들과 �
 - 익히기: 개발 단어·문장 목록과 상세, 검색
 - 문제풀기: 낱개 연습, 90초 한 판, 일일공부, 복습, 오답 노트, 순위표
 - 일상영어 소리내어 읽기, 회원(이메일·구글)
+- 개념: 개발 개념 216주제. 그림이 장면마다 바뀌는 카드와 소리. Android 앱에만 있다
 
 **이후 단계 후보**: 원문 아티클 학습, AI 튜터링
 
@@ -23,7 +24,7 @@ devvoca는 주니어 개발자들이 흔히 보는 개발 영어 용어들과 �
 | DB | PostgreSQL (로컬은 Docker) |
 | 프론트 | Next.js (App Router) + TypeScript |
 | AI | Anthropic Claude API (콘텐츠 생성 전용) |
-| 모바일 앱 | 지금 Google Play 에 나가 있는 것은 이 웹을 TWA(Trusted Web Activity)로 감싼 앱이다. 2026-12-08 부터 Kotlin(Jetpack Compose) 앱으로 다시 만드는 중이고, 그 코드는 별도 저장소 `Limsunoh/dev-voca-app` 에 있다. Apple 은 하지 않는다. **웹에는 Ionic 을 넣지 않는다** (이유는 `.claude/skills/devvoca-design/SKILL.md`) |
+| 모바일 앱 | Google Play 의 앱은 2.0.0(2026-12-16)부터 Kotlin(Jetpack Compose) 앱이고, 코드는 별도 저장소 `Limsunoh/dev-voca-app` 에 있다. 그 전 앱은 이 웹을 TWA(Trusted Web Activity)로 감싼 것이고, 업데이트하지 않은 폰에 남아 있다. Apple 은 하지 않는다. **웹에는 Ionic 을 넣지 않는다** (이유는 `.claude/skills/devvoca-design/SKILL.md`) |
 | 패키지 관리 | Python: pip + requirements.txt / JS: npm |
 | 배포 | 백엔드·DB Railway, 프론트 Vercel. 절차는 `DEPLOY.md` |
 
@@ -42,7 +43,7 @@ devvoca 는 단어장에서 시작해 문장과 문제풀기까지 넓혔고, �
 
 **AI 파이프라인 (`apps/ai_pipeline/`)**
 - 단어뿐 아니라 어떤 학습 콘텐츠 타입도 생성할 수 있게 일반화 (콘텐츠 타입을 인자로 받음)
-- 프롬프트 템플릿은 타입별로 나눈다. 지금은 `prompts/vocab.py`(단어), `prompts/reading.py`(한글 발음) 둘이다
+- 프롬프트 템플릿은 타입별로 나눈다. 지금은 `prompts/vocab.py`(단어), `prompts/reading.py`(한글 발음), `prompts/bulk.py`(단어·문장·일상 표현을 Message Batches 로 대량 생성), `prompts/topic.py`(개념 글 초안과 확인) 넷이다
 - AI 응답 파싱/검증 로직도 타입별 분리
 
 **프론트엔드**
@@ -55,35 +56,34 @@ devvoca 는 단어장에서 시작해 문장과 문제풀기까지 넓혔고, �
 - 단, **"이 자리에 다른 콘텐츠 타입이 들어올 수 있다"는 확장을 막는 설계는 피한다.** (예: 모델/엔드포인트/UI에 "단어"를 하드코딩하지 않기)
 - 추후 새 콘텐츠 타입 추가가 **반나절 이상 걸릴 것 같으면 지금 추상화 고려**, 30분 안에 끝날 것 같으면 그때 가서 추상화
 
-## 앱은 이 웹이다 (TWA)
+## 앱은 Kotlin 이고, 웹은 남아 있다
 
-devvoca 는 Google Play 에 먼저 낸다. 앱은 폰의 Chrome 이 `dev-voca.vercel.app` 을 주소창 없이 띄운 것(TWA)이다. 화면, 로그인, 소리내어 읽기가 모두 이 저장소의 웹 코드 그대로 돈다. 그래서 아래를 지킨다.
+코드 주석과 테스트 메시지의 "Kotlin 앱으로 옮기는 중" 은 이 절의 옛 이름이다(2026-12-28 에 바꿨다).
 
-- **`main` 에 머지하면 앱 사용자에게도 바로 나간다.** Vercel 배포가 곧 앱 업데이트다. 스토어 심사를 거치지 않고, 폰에 옛 화면이 남지도 않는다.
-- **웹 주소(origin)를 바꾸면 앱이 깨진다.** 앱은 `frontend/public/.well-known/assetlinks.json` 으로 "이 사이트의 주인" 임을 확인받는데(업로드 키 하나와 Play 앱 서명 키 세 개의 지문, `android/README.md`), 주소가 바뀌면 확인이 풀려 화면 위에 주소창이 뜬다. 쿠키도 주소마다 따로라 모두 한 번 로그아웃된다. 구글 콘솔의 "승인된 자바스크립트 원본" 에서도 빠져 구글 공식 버튼이 안 그려진다(DEPLOY.md 구글 콘솔 절). Vercel 프로젝트 이름·도메인을 바꾸는 일은 사용자에게 먼저 묻는다.
-- **브라우저에 없는 기능이 필요하면 웹 기능부터 찾는다.** 예: 앱 푸시 대신 웹 푸시(service worker).
-- **화면 안에 나가는 길이 있어야 한다.** 주소창과 브라우저 뒤로 가기 버튼이 없다. Android 시스템 뒤로 가기만 있다.
+Google Play 의 앱은 2.0.0(2026-12-16)부터 Kotlin + Jetpack Compose 앱이다. 사용자가 12-08 에 정했고, Android 만 한다. 앱 코드는 이 저장소가 아니라 `Limsunoh/dev-voca-app`(이 PC 에서는 `D:\backend\devvoca-app`)에 있다. 그 전 앱과 같은 패키지(`com.devvoca.app`)의 업데이트로 나갔다. 세션 분담과 세션 사이 약속은 `.claude/plans/2026-12-08-android-native.md` 에 있다.
 
-**왜 이렇게 정했나**: 8월에는 React Native(Expo)로 화면을 새로 짜기로 했었다. Apple 가이드라인 4.2 가 웹을 감싼 앱을 거절해서다. 11-10 에 Apple 을 보류하면서 그 이유가 사라졌고, 11-11 에 사용자가 "이미 만들어둔걸 왜 안써" 라며 TWA 로 정했다. 계획은 `.claude/plans/2026-11-10-app-release.md` 맨 위 절에 있다.
-
-## Kotlin 앱으로 옮기는 중 (2026-12-08~)
-
-사용자가 12-08 에 정했다. Android 만 하고, 화면을 Kotlin + Jetpack Compose 로 다시 짠다. 앱 코드는 이 저장소가 아니라 `Limsunoh/dev-voca-app`(이 PC 에서는 `D:\backend\devvoca-app`)에 있다. 세션 분담과 세션 사이 약속은 `.claude/plans/2026-12-08-android-native.md` 에 있다. 새 앱은 지금 앱과 같은 패키지(`com.devvoca.app`)의 업데이트로 올린다.
-
-**새 앱이 출시되기 전까지 위 절(TWA)의 규칙은 그대로다.** Play 의 앱은 여전히 이 웹이다. 출시 뒤에도 업데이트하지 않은 사람은 웹 화면을 쓴다. 그 위에 아래를 더 지킨다.
-
-- **웹과 앱이 같은 백엔드를 쓴다.** 새 앱은 Next 를 거치지 않고 Django 를 직접 부른다. 백엔드를 고칠 때 "Next 없이 불러도 되는가" 와 "Next 를 거친 웹이 그대로 도는가" 를 둘 다 본다.
+- **웹과 앱이 같은 백엔드를 쓴다.** 앱은 Next 를 거치지 않고 Django 를 직접 부른다. 백엔드를 고칠 때 "Next 없이 불러도 되는가" 와 "Next 를 거친 웹이 그대로 도는가" 를 둘 다 본다.
 - **앱이 쓰는 응답의 필드를 바꾸거나 빼지 않는다.** 웹은 머지하면 바로 바뀌지만 폰에 깔린 앱은 사용자가 업데이트할 때까지 옛 코드다. 필드를 더하는 것은 괜찮다. 이름을 바꾸거나 빼야 하면 옛 이름을 같이 내려 주고, 버전 확인 API 로 옛 버전을 올리게 한 뒤에 뺀다.
 - **운영 백엔드 주소를 바꾸지 않는다.** 주소가 앱 안에 들어간다. Railway 서비스의 도메인을 바꾸면 깔린 앱이 전부 서버에 닿지 못한다. 바꿔야 하면 사용자에게 먼저 묻는다.
-- **웹 화면에는 새 기능을 넣지 않는다.** 옮기는 동안 웹에 더한 것은 앱에도 다시 만들어야 한다. 버그 수정만 한다.
-- **Vercel 의 웹은 새 앱이 나간 뒤에도 내리지 않는다.** 처리방침(`/privacy`), 약관(`/terms`), 계정 삭제 안내(`/delete-account`)는 Play 가 공개 주소를 요구하고, 이메일 변경 확인 링크(`/profile/email/[token]`)는 메일에서 열린다.
+- **웹 화면에는 새 기능을 넣지 않는다.** 웹에 더한 것은 앱에도 다시 만들어야 한다. 버그 수정만 한다.
+- **Vercel 의 웹은 내리지 않는다.** 처리방침(`/privacy`), 약관(`/terms`), 계정 삭제 안내(`/delete-account`)는 Play 가 공개 주소를 요구하고, 이메일 변경 확인 링크(`/profile/email/[token]`)는 메일에서 열린다. 업데이트하지 않은 폰의 옛 앱도 이 웹을 띄운다(아래).
 
-11-10 에 "앱이 Django 를 직접 부른다" 는 전제로 코드를 맞춰 보니 웹만 보고 정한 것이 넷 나왔다. 지금 상태는 이렇다.
+### 옛 앱(TWA)은 아직 이 웹을 띄운다
+
+2.0.0 전의 앱은 폰의 Chrome 이 `dev-voca.vercel.app` 을 주소창 없이 띄운 것(TWA)이다. 업데이트하지 않은 폰에는 아직 이 앱이 있어서 아래가 그대로 걸린다.
+
+- **`main` 에 머지하면 그 폰들에도 바로 나간다.** Vercel 배포가 곧 그 앱의 업데이트다.
+- **웹 주소(origin)를 바꾸면 그 앱이 깨진다.** 그 앱은 `frontend/public/.well-known/assetlinks.json` 으로 "이 사이트의 주인" 임을 확인받는데(업로드 키 하나와 Play 앱 서명 키 세 개의 지문, `android/README.md`), 주소가 바뀌면 확인이 풀려 화면 위에 주소창이 뜬다. 쿠키도 주소마다 따로라 모두 한 번 로그아웃된다. 구글 콘솔의 "승인된 자바스크립트 원본" 에서도 빠져 구글 공식 버튼이 안 그려진다(DEPLOY.md 구글 콘솔 절). Vercel 프로젝트 이름·도메인을 바꾸는 일은 사용자에게 먼저 묻는다.
+- **화면 안에 나가는 길이 있어야 한다.** 주소창과 브라우저 뒤로 가기 버튼이 없다. Android 시스템 뒤로 가기만 있다.
+
+**어떻게 여기까지 왔나**: 8월에는 React Native(Expo)로 화면을 새로 짜기로 했었다. Apple 가이드라인 4.2 가 웹을 감싼 앱을 거절해서다. 11-10 에 Apple 을 보류하면서 그 이유가 사라졌고, 11-11 에 사용자가 "이미 만들어둔걸 왜 안써" 라며 TWA 로 정했다(`.claude/plans/2026-11-10-app-release.md`). 12-08 에 사용자가 Kotlin 앱으로 다시 만들기로 정했다.
+
+11-10 에 "앱이 Django 를 직접 부른다" 는 전제로 코드를 맞춰 보니 웹만 보고 정한 것이 넷 나왔다. 모두 끝났다.
 
 | 항목 | 상태 |
 |---|---|
-| 계정당 토큰 하나 | 11-13 에 기기별 토큰으로 바꿨다. 끝났다 |
-| 구글 로그인의 nonce | 백엔드는 `{credential, nonce}` 를 받아, 토큰 안 nonce 가 보낸 값의 sha256 인지 본다. 웹에서는 Next 서버 액션이 그 비밀값을 쿠키로 내 줬다. 앱에서는 앱이 비밀값을 만들고 그 sha256 을 Android 의 구글 로그인 요청에 넣으면 되므로 백엔드는 그대로 둘 수 있다고 본다. 실제로 되는지는 앱 쪽 작업에서 확인한다 |
+| 계정당 토큰 하나 | 11-13 에 기기별 토큰으로 바꿨다 |
+| 구글 로그인의 nonce | 백엔드는 `{credential, nonce}` 를 받아, 토큰 안 nonce 가 보낸 값의 sha256 인지 본다. 웹은 Next 서버 액션이 그 비밀값을 쿠키로 내 준다. 앱은 비밀값을 스스로 만들고 그 sha256 을 Android 의 구글 로그인 요청에 넣는다. 백엔드는 그대로 두었다 |
 | IP 기준 제한 | 12-08 에 고쳤다. 웹은 Next 가 비밀값과 함께 넘긴 IP 로, 백엔드를 바로 부른 요청(앱)은 Railway 앞단이 붙인 `X-Real-IP` 로 센다. Railway 가 지어 보낸 값을 덮어쓰는 것은 문서에 없어서 운영에서 쟀다(`backend/apps/accounts/throttles.py` 의 `edge_ip_bucket`, DEPLOY.md 의 RELAY_SECRET 절) |
 | 브라우저 음성 인식 | 앱은 Android 의 음성 인식을 직접 쓴다 |
 
@@ -224,7 +224,7 @@ py ~/.claude/hooks/record_verification.py --show
 | `review_skill` | `.claude/agents/devvoca-reviewer.md` (전역 code-reviewer 스킬 대신 — 도메인 규칙을 안다) |
 | `qa` | UI 를 건드린 변경이면 `impeccable` 로 채운다 — 절차는 `.claude/skills/devvoca-design/SKILL.md`. 백엔드·프론트 무관한 변경이면 `--skip` |
 
-**화면 QA 는 앱 화면으로 본다. 데스크톱 크기는 보지 않는다.** devvoca 는 이 웹을 감싼 앱(TWA)으로 출시한다. 사람들은 폰에서 본다.
+**화면 QA 는 앱 화면으로 본다. 데스크톱 크기는 보지 않는다.** 이 웹을 여는 사람은 거의 폰이다. 업데이트하지 않은 옛 앱(TWA)과 메일 속 링크로 연다.
 
 | 크기 | 용도 |
 |---|---|
@@ -291,7 +291,7 @@ GitHub 쪽 설정(`main` 보호 규칙): 필수 검사는 `test`·`frontend`·`G
 
 ## 코드 구조는 grep 말고 그래프에 묻는다
 
-`graphify-out/graph.json` 에 이 저장소의 **12,732 노드 / 23,755 엣지**(2026-11-23, 9c072e7 기준) 지도가 있다.
+`graphify-out/graph.json` 에 이 저장소의 지도가 있다. 노드·엣지 수와 기준 커밋은 `graphify-out/GRAPH_REPORT.md` 앞부분에 있다.
 "무엇이 무엇을 부르는가" 는 여기서 답이 나온다. 토큰 비용 0(로컬 AST)이고
 질문 하나에 몇 초다.
 
@@ -333,7 +333,7 @@ GRAPH_REPORT.md 머리에 `Built from commit:` 이 적혀 있다. `git rev-parse
 작업이든 걸린다.
 
 ```
-grep -n "^## " .claude/CODE_INSIGHTS.md      # 목록부터. 27개라 통독은 비싸다
+grep -n "^## " .claude/CODE_INSIGHTS.md      # 목록부터. 160개가 넘어 통독은 비싸다
 ```
 
 제목을 훑고 이번 작업에 걸릴 것만 펼쳐 읽는다. **맨 아래 "작업 시간 기록"
