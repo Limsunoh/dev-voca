@@ -15,10 +15,10 @@
  *     로그인 세기, 문제풀기 6시간 10분, 사목의 요청 방식.
  *     해시값을 "되돌릴 수 없다" 로 과장하지 않는다.
  *
- * v7 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄은 v7 의 날짜와 문장을 글자로 박아
+ * v7 전용 부분이 있다. 14절, 14절 밖 본문의 날짜, 버전 줄, 약관 부칙은 v7 의 날짜와 문장을 글자로 박아
  * 두어 DOC_VERSION 이 v7 이 아니면 건너뛴다. 다음 개정 때 이 파일의 v7 절을
  * 지우거나 새 버전에 맞춘다. 옛 말, 입력칸 속성, 기간 일치, 줄이면 안 되는 사실(14절 제외),
- * 해시 과장, 화면 문구는 버전과 무관해 늘 돈다.
+ * 해시 과장, 화면 문구, 약관 6조는 버전과 무관해 늘 돈다.
  */
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
@@ -325,7 +325,61 @@ describe("처리방침 본문(14절 밖)의 날짜", V7_ONLY, () => {
 
   it("약관에 남은 날짜는 버전 줄과 부칙의 시행일·공고일·더한 날뿐이다", () => {
     const found = [...text(html.terms).matchAll(/\d{4}년\s*\d{1,2}월\s*\d{1,2}일/g)].map((m) => m[0]);
-    assert.deepEqual(found.sort(), ["2026년 12월 12일", "2026년 12월 16일", "2026년 12월 19일", "2026년 12월 19일"]);
+    assert.deepEqual(found.sort(), ["2026년 12월 12일", "2026년 12월 16일", "2026년 12월 19일", "2026년 12월 19일", "2026년 12월 29일"]);
+  });
+});
+
+// 6조는 판이 바뀌어도 남는 문장이라 V7_ONLY 밖에 둔다.
+describe("약관 6조", () => {
+  const art6 = section(html.terms, "art6");
+
+  it("6조는 다섯 항이고, 1·4항 문장과 2·3항 앞머리가 제자리에 있다", () => {
+    const lis = items(art6);
+    assert.equal(lis.length, 5, lis.join("\n"));
+    assert.equal(lis[0], "회원은 자신의 비밀번호와 로그인한 기기를 관리할 책임이 있습니다.");
+    assert.match(lis[1], /^비밀번호가 있는 회원은 계정이 도용되면/);
+    assert.match(lis[2], /^구글로만 가입해 비밀번호가 없는 회원은 계정이 도용되면/);
+    assert.equal(lis[3], "운영자는 회원의 비밀번호를 알 수 없으며 묻지 않습니다.");
+  });
+
+  // 앱 2.3.0(재설정 화면)이 12-28 에 공개되어 고쳤다. 그 전에는 사실이 아니어서 미뤘다(12-23 사용자 결정).
+  // 문의 주소는 앱을 쓰는 사람에게도 남긴다. 메일을 못 받거나 옛 앱인 사람도 있다.
+  it("6조 5항은 앱의 재설정 화면을 안내하고, 누구에게나 문의 주소를 남긴다", () => {
+    const fifth = items(art6)[4] ?? "";
+    assert.match(
+      fifth,
+      /^비밀번호를 잊은 이메일 가입 회원은 Android 앱 2\.3\.0 이상의 로그인 화면에서 "비밀번호를 잊으셨나요\?" 를 눌러 메일로 받은 숫자 6자리로 비밀번호를 다시 정할 수 있습니다\. 다시 정하면 다른 기기의 로그인이 모두 끊깁니다\. \S+@\S+ ?로 문의할 수도 있습니다\.$/,
+    );
+  });
+
+  // 글자만 보면 주소가 링크가 아니어도 통과한다. 마크업에서 mailto 링크인지를 본다.
+  it("6조 5항의 문의 주소는 15조와 같은 mailto 링크 하나다", () => {
+    const fifth = [...art6.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)][4]?.[1] ?? "";
+    const links = [...fifth.matchAll(/<a href="mailto:([^"]+)">([^<]+)<\/a>/g)];
+    assert.equal(links.length, 1, fifth);
+    const [, href, label] = links[0];
+    assert.equal(href, label);
+    assert.match(section(html.terms, "art15"), new RegExp(`<a href="mailto:${href.replace(/\./g, "\\.")}">`));
+    // text() 는 태그를 빈칸으로 바꿔 "끊깁니다.<a>" 처럼 붙어도 통과한다. JSX 에서 링크 앞을
+    // 줄바꿈하면 빈칸이 사라지므로 마크업에서 직접 본다.
+    assert.match(fifth, /끊깁니다\. <a href="mailto:/, fifth);
+    assert.match(fifth, /<\/a>로 문의할 수도 있습니다\.$/, fifth);
+  });
+});
+
+describe("약관 부칙", V7_ONLY, () => {
+  it("부칙은 시행일 문단으로 시작하고, 고친 날 문단은 날짜가 오르는 순서로 시행일 뒤에 붙으며 12-29 가 마지막이다", () => {
+    const paras = [...section(html.terms, "addendum").matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => text(m[1]).trim());
+    assert.equal(paras[0], "이 약관은 2026년 12월 19일부터 시행합니다.");
+    const fixed = paras
+      .map((p) => p.match(/^(\d{4})년 (\d{1,2})월 (\d{1,2})일에는 /))
+      .filter((m): m is RegExpMatchArray => m !== null)
+      .map(([, y, mo, d]) => `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`);
+    assert.deepEqual(fixed, ["2026-12-16", "2026-12-29"]);
+    assert.match(paras.at(-1) ?? "", /^2026년 12월 29일에는 제6조 5항을 고쳤습니다\./);
+    // 시행일 전에 고친 것은 "위 시행일부터", 시행일 뒤에 고친 것은 "이 날부터" 적용한다.
+    assert.match(paras[2], /이 내용도 위 시행일부터 적용합니다\.$/);
+    assert.match(paras[3], /이 내용은 이 날부터 적용합니다\.$/);
   });
 });
 
